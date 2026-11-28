@@ -71,6 +71,30 @@ public class AltaPacienteDocumentosTests
         Assert.Empty(await db.Documentos.ToListAsync());
     }
 
+    [Fact]
+    public async Task NacimientoFuturo_SeRechazaAlCrearYEditarDesdeRepositorio()
+    {
+        await using var conexion = new SqliteConnection("Data Source=:memory:");
+        await conexion.OpenAsync();
+        await using var db = await CrearBase(conexion);
+        var repositorio = new PacienteRepositorio(db);
+        var hoy = DateTime.Today;
+        var alta = JsonSerializer.Deserialize<PacienteCrearDTO>(Paciente())!;
+        alta.FechaNacimiento = hoy.AddDays(1);
+
+        await Assert.ThrowsAsync<ApplicationException>(() => repositorio.InsertarPaciente(alta));
+        Assert.Empty(await db.Pacientes.ToListAsync());
+
+        alta.FechaNacimiento = hoy;
+        var id = await repositorio.InsertarPaciente(alta);
+        var editar = Assert.IsType<PacienteDTO>(await repositorio.SelectPorId(id));
+        editar.FechaNacimiento = hoy.AddDays(1);
+
+        await Assert.ThrowsAsync<ApplicationException>(() => repositorio.ActualizarPaciente(id, editar));
+        var guardado = await db.Pacientes.AsNoTracking().SingleAsync(p => p.Id == id);
+        Assert.Equal(hoy, guardado.FechaNacimiento);
+    }
+
     [Theory]
     [InlineData("tipo-inexistente")]
     [InlineData("sin-tipo")]
