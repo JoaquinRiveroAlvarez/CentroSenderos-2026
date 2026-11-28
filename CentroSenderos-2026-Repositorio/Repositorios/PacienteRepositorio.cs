@@ -3,6 +3,7 @@ using CentroSenderos_2026_BD.Datos.Entity;
 using CentroSenderos_2026_Shared.DTO;
 using CentroSenderos_2026_Shared.Enum;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Modelado2025_1Repositorio.Repositorios;
 
 namespace CentroSenderos_2026_Repositorio.Repositorios
@@ -137,6 +138,7 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
 
         public async Task<int> InsertarPaciente(PacienteCrearDTO dto)
         {
+            ValidarFechaNacimiento(dto.FechaNacimiento);
             var nombreLimpio =
                 NormalizarTexto(dto.Nombre);
 
@@ -216,6 +218,9 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                 );
             }
 
+            await using var transaccion = await IniciarTransaccionAfiliado();
+            await BloquearNumeracionAfiliados();
+
             var ultimoNumeroAfiliado = await context.Pacientes
                 .MaxAsync(p => (int?)p.NumeroAfiliado) ?? 0;
 
@@ -249,6 +254,8 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
             try
             {
                 await context.SaveChangesAsync();
+                if (transaccion is not null)
+                    await transaccion.CommitAsync();
             }
             catch (DbUpdateException ex)
             {
@@ -284,6 +291,8 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
 
             if (paciente == null)
                 return false;
+
+            ValidarFechaNacimiento(dto.FechaNacimiento);
 
             var nombreLimpio =
                 NormalizarTexto(dto.Nombre);
@@ -367,6 +376,9 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                 );
             }
 
+            await using var transaccion = await IniciarTransaccionAfiliado();
+            await BloquearNumeracionAfiliados();
+
             var numeroAfiliadoExiste =
                 await context.Pacientes
                     .AnyAsync(p =>
@@ -415,6 +427,8 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                 context.Pacientes.Update(paciente);
 
                 await context.SaveChangesAsync();
+                if (transaccion is not null)
+                    await transaccion.CommitAsync();
 
                 return true;
             }
@@ -439,6 +453,22 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                 throw;
             }
         }
+
+        private static void ValidarFechaNacimiento(DateTime? fechaNacimiento)
+        {
+            if (fechaNacimiento.HasValue && fechaNacimiento.Value.Date > DateTime.Today)
+                throw new ApplicationException("La fecha de nacimiento no puede ser posterior a hoy.");
+        }
+
+        private async Task<IDbContextTransaction?> IniciarTransaccionAfiliado() =>
+            context.Database.IsNpgsql() && context.Database.CurrentTransaction is null
+                ? await context.Database.BeginTransactionAsync(System.Data.IsolationLevel.ReadCommitted)
+                : null;
+
+        private Task BloquearNumeracionAfiliados() =>
+            context.Database.IsNpgsql()
+                ? context.Database.ExecuteSqlRawAsync("""LOCK TABLE "Pacientes" IN SHARE ROW EXCLUSIVE MODE""")
+                : Task.CompletedTask;
 
         public async Task<bool> DeletePaciente(int id)
         {
