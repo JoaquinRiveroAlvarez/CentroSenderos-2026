@@ -137,4 +137,38 @@
         transition: none;
     }
 }
+.proximos-huecos-franjas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.proximos-huecos-franjas button {
+    min-height: 34px;
+    padding: 5px 10px;
+    border: 1px solid #dce5d8;
+    border-radius: 8px;
+    background: #fff;
+    color: #3d5337;
+    font: inherit;
+    font-size: .8rem;
+    cursor: pointer;
+}
+
+.proximos-huecos-franjas button[aria-pressed="true"] {
+    border-color: #556f4f;
+    background: #556f4f;
+    color: #fff;
+}
+
+.proximos-huecos-franjas button:focus-visible {
+    outline: 2px solid #647b5b;
+    outline-offset: 2px;
+}
+
+.proximos-huecos-franjas button:disabled {
+    opacity: .65;
+    cursor: default;
+}
+
 /* #endregion */
