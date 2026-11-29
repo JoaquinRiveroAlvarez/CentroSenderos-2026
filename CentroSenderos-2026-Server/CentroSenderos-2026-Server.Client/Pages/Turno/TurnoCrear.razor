@@ -706,36 +706,41 @@
 
                     </div>
 
-                    <div class="proximos-huecos">
-                        <button type="button" class="proximos-huecos-buscar"
-                                disabled="@(!PuedeBuscarHuecos || buscandoHuecos || consultandoHorarios || guardando)"
-                                @onclick="BuscarProximosHuecos">
+                    <details class="proximos-huecos" open="@mostrarProximosHuecos">
+                        <summary @onclick="AlternarProximosHuecos" @onclick:preventDefault="true">
                             <i class="bi bi-calendar-search" aria-hidden="true"></i>
-                            @(buscandoHuecos ? "Buscando horarios…" : "Buscar próximos horarios")
-                        </button>
+                            <span>Buscar próximos horarios</span>
+                            <i class="bi bi-chevron-down proximos-huecos-chevron" aria-hidden="true"></i>
+                        </summary>
 
-                        @if (!PuedeBuscarHuecos)
-                        {
-                            <p>Elegí el tipo de turno y los participantes requeridos.</p>
-                        }
-                        @if (!string.IsNullOrEmpty(mensajeHuecos))
-                        {
-                            <p role="status">@mensajeHuecos</p>
-                        }
-                        @if (proximosHuecos.Count > 0)
-                        {
-                            <div class="proximos-huecos-resultados" aria-label="Próximos horarios disponibles">
-                                @foreach (var hueco in proximosHuecos)
-                                {
-                                    <button type="button" disabled="@(guardando || consultandoHorarios)"
-                                            @onclick="() => ElegirHueco(hueco)">
-                                        <strong>@hueco.Fecha.ToString("ddd dd/MM", CultureInfo.GetCultureInfo("es-AR")) · @hueco.Hora.ToString("HH:mm")</strong>
-                                        <span>@hueco.Consultorio</span>
-                                    </button>
-                                }
-                            </div>
-                        }
-                    </div>
+                        <div class="proximos-huecos-contenido" aria-busy="@buscandoHuecos.ToString().ToLowerInvariant()">
+                            @if (buscandoHuecos)
+                            {
+                                <p role="status">Buscando horarios…</p>
+                            }
+                            @if (!PuedeBuscarHuecos)
+                            {
+                                <p>Elegí el tipo de turno y los participantes requeridos.</p>
+                            }
+                            @if (!string.IsNullOrEmpty(mensajeHuecos))
+                            {
+                                <p role="status">@mensajeHuecos</p>
+                            }
+                            @if (proximosHuecos.Count > 0)
+                            {
+                                <div class="proximos-huecos-resultados" aria-label="Próximos horarios disponibles">
+                                    @foreach (var hueco in proximosHuecos)
+                                    {
+                                        <button type="button" disabled="@(guardando || consultandoHorarios)"
+                                                @onclick="() => ElegirHueco(hueco)">
+                                            <strong>@hueco.Fecha.ToString("ddd dd/MM", CultureInfo.GetCultureInfo("es-AR")) · @hueco.Hora.ToString("HH:mm")</strong>
+                                            <span>@hueco.Consultorio</span>
+                                        </button>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    </details>
 
                     @if (horaSugeridaAgenda is { } horaAgenda && !consultandoHorarios && string.IsNullOrEmpty(horaSeleccionada))
                     {
@@ -1118,6 +1123,7 @@
     private List<HuecoTurnoDTO> proximosHuecos = new();
     private string mensajeHuecos = string.Empty;
     private bool buscandoHuecos;
+    private bool mostrarProximosHuecos;
     private bool PuedeBuscarHuecos => TipoActual is not null && modelo.ProfesionalIds.Count > 0 && SeleccionPacientesValida;
     private int versionConsultaHorarios;
     private bool guardando;
@@ -1733,9 +1739,16 @@
         await CargarHorasDisponibles();
     }
 
+    private async Task AlternarProximosHuecos()
+    {
+        mostrarProximosHuecos = !mostrarProximosHuecos;
+        if (mostrarProximosHuecos)
+            await BuscarProximosHuecos();
+    }
+
     private async Task BuscarProximosHuecos()
     {
-        if (!PuedeBuscarHuecos || buscandoHuecos || consultandoHorarios || guardando)
+        if (!PuedeBuscarHuecos || buscandoHuecos || guardando)
             return;
 
         var version = versionConsultaHorarios;
@@ -1770,7 +1783,8 @@
         }
         finally
         {
-            buscandoHuecos = false;
+            if (version == versionConsultaHorarios)
+                buscandoHuecos = false;
         }
     }
 
@@ -1790,6 +1804,8 @@
     private async Task CargarHorasDisponibles()
     {
         var versionActual = ++versionConsultaHorarios;
+        mostrarProximosHuecos = false;
+        buscandoHuecos = false;
         proximosHuecos.Clear();
         mensajeHuecos = string.Empty;
 

@@ -1364,9 +1364,41 @@ button:focus-visible {
 
 /* #region Próximos horarios */
 .proximos-huecos {
+    margin-bottom: 14px;
+    border: 1px solid #d3dfcf;
+    border-radius: 8px;
+    background: #f5f8f3;
+}
+
+.proximos-huecos summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    color: #415e3b;
+    font-size: .85rem;
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+}
+
+.proximos-huecos summary::-webkit-details-marker {
+    display: none;
+}
+
+.proximos-huecos-chevron {
+    margin-left: auto;
+}
+
+.proximos-huecos[open] .proximos-huecos-chevron {
+    transform: rotate(180deg);
+}
+
+.proximos-huecos-contenido {
     display: grid;
     gap: 8px;
-    margin-bottom: 14px;
+    padding: 0 10px 10px;
 }
 
 .proximos-huecos p {
@@ -1375,7 +1407,6 @@ button:focus-visible {
     font-size: .8rem;
 }
 
-.proximos-huecos-buscar,
 .proximos-huecos-resultados button {
     border: 1px solid #d3dfcf;
     border-radius: 8px;
@@ -1387,15 +1418,12 @@ button:focus-visible {
     font-size: .85rem;
 }
 
-.proximos-huecos-buscar {
-    justify-self: start;
-    font-weight: 600;
-}
-
+.proximos-huecos summary:hover,
 .proximos-huecos button:hover:not(:disabled) {
     background: #e8f0e5;
 }
 
+.proximos-huecos summary:focus-visible,
 .proximos-huecos button:focus-visible {
     outline: 2px solid #647b5b;
     outline-offset: 2px;
