@@ -15,12 +15,14 @@ public sealed class CierreAutomaticoAislado : Migration
                 "IntervencionManual" boolean NOT NULL DEFAULT false,
                 "EstadoManual" boolean NOT NULL DEFAULT false,
                 "CerradoUtc" timestamptz,
+                "TransaccionCierre" xid8,
                 "PacientesAutomaticos" integer[] NOT NULL DEFAULT ARRAY[]::integer[]
             );
 
             CREATE FUNCTION senderos_registrar_estado_turno() RETURNS trigger LANGUAGE plpgsql AS $$
             BEGIN
-                IF current_setting('senderos.cierre_automatico', true) IS DISTINCT FROM 'on' THEN
+                IF NOT EXISTS (SELECT 1 FROM "CierresAutomaticosTurno" c
+                    WHERE c."TurnoId" = NEW."Id" AND c."TransaccionCierre" = pg_current_xact_id_if_assigned()) THEN
                     INSERT INTO "CierresAutomaticosTurno" ("TurnoId", "IntervencionManual", "EstadoManual")
                     VALUES (NEW."Id", true, true)
                     ON CONFLICT ("TurnoId") DO UPDATE SET "IntervencionManual" = true, "EstadoManual" = true;
@@ -34,10 +36,6 @@ public sealed class CierreAutomaticoAislado : Migration
                 turno integer;
                 paciente integer;
             BEGIN
-                IF current_setting('senderos.cierre_automatico', true) = 'on' THEN
-                    RETURN NULL;
-                END IF;
-
                 IF TG_OP = 'DELETE' THEN
                     IF OLD."Asistencia" IS NULL THEN RETURN NULL; END IF;
                     turno := OLD."TurnoId";
@@ -50,6 +48,11 @@ public sealed class CierreAutomaticoAislado : Migration
                     IF OLD."Asistencia" IS NOT DISTINCT FROM NEW."Asistencia" THEN RETURN NULL; END IF;
                     turno := NEW."TurnoId";
                     paciente := NEW."PacienteId";
+                END IF;
+
+                IF EXISTS (SELECT 1 FROM "CierresAutomaticosTurno" c
+                    WHERE c."TurnoId" = turno AND c."TransaccionCierre" = pg_current_xact_id_if_assigned()) THEN
+                    RETURN NULL;
                 END IF;
 
                 INSERT INTO "CierresAutomaticosTurno" ("TurnoId", "IntervencionManual")
@@ -70,7 +73,7 @@ public sealed class CierreAutomaticoAislado : Migration
             EXECUTE FUNCTION senderos_registrar_asistencia_turno();
 
             CREATE FUNCTION senderos_cerrar_turnos(desde timestamptz, limite timestamptz) RETURNS integer
-            LANGUAGE plpgsql SET senderos.cierre_automatico = 'on' AS $$
+            LANGUAGE plpgsql AS $$
             DECLARE
                 turno integer;
                 pacientes integer[];
@@ -100,6 +103,9 @@ public sealed class CierreAutomaticoAislado : Migration
                         CONTINUE;
                     END IF;
 
+                    INSERT INTO "CierresAutomaticosTurno" ("TurnoId", "CerradoUtc", "TransaccionCierre")
+                    VALUES (turno, clock_timestamp(), pg_current_xact_id());
+
                     UPDATE "Turnos" SET "EstadoTurno" = 3 WHERE "Id" = turno;
                     WITH actualizados AS (
                         UPDATE "TurnoPaciente" SET "Asistencia" = 1
@@ -108,8 +114,9 @@ public sealed class CierreAutomaticoAislado : Migration
                     )
                     SELECT coalesce(array_agg("PacienteId"), ARRAY[]::integer[]) INTO pacientes FROM actualizados;
 
-                    INSERT INTO "CierresAutomaticosTurno" ("TurnoId", "CerradoUtc", "PacientesAutomaticos")
-                    VALUES (turno, clock_timestamp(), pacientes);
+                    UPDATE "CierresAutomaticosTurno"
+                    SET "PacientesAutomaticos" = pacientes, "TransaccionCierre" = NULL
+                    WHERE "TurnoId" = turno;
                     cerrados := cerrados + 1;
                 END LOOP;
                 RETURN cerrados;
