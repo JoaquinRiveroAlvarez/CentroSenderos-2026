@@ -986,7 +986,7 @@
 @if (mostrarReprogramacion && turnoSeleccionado is not null)
 {
     <div class="modal-backdrop-custom reprogramacion-fondo" inert="@mostrarDescarteReprogramacion"
-         @onclick="SolicitarCierreReprogramacion">
+         @onclick="() => SolicitarCierreReprogramacion(desdeFondo: true)">
         <section class="reprogramacion-turno" role="dialog" aria-modal="true"
                  aria-labelledby="titulo-reprogramacion" @onclick:stopPropagation="true"
                  @onkeydown="ManejarTeclaReprogramacion">
@@ -1002,7 +1002,7 @@
                     }
                 </div>
                 <button type="button" class="reprogramacion-cerrar" aria-label="Cerrar reprogramación"
-                        disabled="@guardandoReprogramacion" @onclick="SolicitarCierreReprogramacion">
+                        disabled="@guardandoReprogramacion" @onclick="() => SolicitarCierreReprogramacion()">
                     <i class="bi bi-x-lg" aria-hidden="true"></i>
                 </button>
             </header>
@@ -1036,7 +1036,8 @@
             {
                 <SelectorHorario Horarios="@horariosReprogramacion" HoraSeleccionada="@horaReprogramacion"
                                  Disabled="@GuardandoDetalle" Seleccionado="SeleccionarHoraReprogramacion"
-                                 ConsultarHora="ConsultarHoraReprogramacion" />
+                                 ConsultarHora="ConsultarHoraReprogramacion"
+                                 HoraEscritaCambiada="ActualizarHoraEscritaReprogramacion" />
             }
 
             @if (errorReprogramacion)
@@ -1053,7 +1054,7 @@
                     </button>
                 }
                 <button type="button" class="detalle-btn-cerrar"
-                        disabled="@guardandoReprogramacion" @onclick="SolicitarCierreReprogramacion">
+                        disabled="@guardandoReprogramacion" @onclick="() => SolicitarCierreReprogramacion()">
                     Volver
                 </button>
                 <button type="button" class="detalle-estado-guardar"
@@ -1263,6 +1264,8 @@
     private bool errorReprogramacion;
     private DateTime fechaMinimaReprogramacion;
     private DateTime fechaReprogramacion;
+    private DateTime fechaInicialReprogramacion;
+    private bool hayHoraEscritaReprogramacion;
     private string horaReprogramacion = string.Empty;
     private string mensajeReprogramacion = string.Empty;
     private List<HorarioTurnoDTO> horariosReprogramacion = new();
@@ -2280,6 +2283,7 @@
             .ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, "America/Argentina/Cordoba").Date;
         var fechaActual = turnoSeleccionado.FechaInicio.Date;
         fechaReprogramacion = fechaActual < fechaMinimaReprogramacion ? fechaMinimaReprogramacion : fechaActual;
+        fechaInicialReprogramacion = fechaReprogramacion;
         mostrarReprogramacion = true;
         enfocarReprogramacion = true;
         await CargarHorariosReprogramacion();
@@ -2294,6 +2298,7 @@
             return;
 
         var version = ++versionReprogramacion;
+        hayHoraEscritaReprogramacion = false;
         horaReprogramacion = string.Empty;
         horariosReprogramacionCargados = false;
         mensajeReprogramacion = string.Empty;
@@ -2346,6 +2351,9 @@
 
         return respuesta.Respuesta?.SingleOrDefault();
     }
+
+    private void ActualizarHoraEscritaReprogramacion(string texto) =>
+        hayHoraEscritaReprogramacion = !string.IsNullOrWhiteSpace(texto);
 
     private void SeleccionarHoraReprogramacion(string hora)
     {
@@ -2412,10 +2420,19 @@
         errorReprogramacion = false;
     }
 
-    private void SolicitarCierreReprogramacion()
+    private void SolicitarCierreReprogramacion(bool desdeFondo = false)
     {
-        if (!guardandoReprogramacion)
+        if (guardandoReprogramacion)
+            return;
+
+        if (desdeFondo || fechaReprogramacion != fechaInicialReprogramacion ||
+            horaReprogramacion.Length > 0 || hayHoraEscritaReprogramacion)
+        {
             mostrarDescarteReprogramacion = true;
+            return;
+        }
+
+        DescartarReprogramacion();
     }
 
     private void ManejarTeclaReprogramacion(KeyboardEventArgs evento)
