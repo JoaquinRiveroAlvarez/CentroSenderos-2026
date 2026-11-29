@@ -1135,6 +1135,15 @@
     [SupplyParameterFromQuery(Name = "pacientes")]
     public string? PacientesDesdeUrl { get; set; }
 
+    [SupplyParameterFromQuery(Name = "areas")]
+    public string? AreasDesdeUrl { get; set; }
+
+    [SupplyParameterFromQuery(Name = "prestaciones")]
+    public string? PrestacionesDesdeUrl { get; set; }
+
+    [SupplyParameterFromQuery(Name = "estados")]
+    public string? EstadosDesdeUrl { get; set; }
+
     private TurnoDTO modelo = new();
 
     private List<ProfesionalListadoDTO> profesionales = new();
@@ -2219,10 +2228,13 @@
     private string ObtenerFiltrosParaRegreso()
     {
         return
-            $"&consultorios={ConsultoriosDesdeUrl ?? string.Empty}" +
-            $"&tipos={TiposDesdeUrl ?? string.Empty}" +
-            $"&profesionales={ProfesionalesDesdeUrl ?? string.Empty}" +
-            $"&pacientes={PacientesDesdeUrl ?? string.Empty}";
+            $"&consultorios={Uri.EscapeDataString(ConsultoriosDesdeUrl ?? string.Empty)}" +
+            $"&tipos={Uri.EscapeDataString(TiposDesdeUrl ?? string.Empty)}" +
+            $"&profesionales={Uri.EscapeDataString(ProfesionalesDesdeUrl ?? string.Empty)}" +
+            $"&pacientes={Uri.EscapeDataString(PacientesDesdeUrl ?? string.Empty)}" +
+            $"&areas={Uri.EscapeDataString(AreasDesdeUrl ?? string.Empty)}" +
+            $"&prestaciones={Uri.EscapeDataString(PrestacionesDesdeUrl ?? string.Empty)}" +
+            $"&estados={Uri.EscapeDataString(EstadosDesdeUrl ?? string.Empty)}";
     }
 
     private static string ObtenerMensajeAmigable(
