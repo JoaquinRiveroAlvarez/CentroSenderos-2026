@@ -360,6 +360,10 @@
 
                                 <div class="grilla-esquina">Hora</div>
 
+                                @{
+                                    var ocupacion = OcupacionAgenda(fechaSeleccionada);
+                                    var ahora = HoraActualAgenda();
+                                }
                                 @for (
                                     var indice = 0;
                                     indice < ConsultoriosVisibles.Count;
@@ -378,6 +382,21 @@
                                             : "columna-impar")"
                                  style="grid-column: @columna; grid-row: 2 / 38;">
                             </div>
+                                    @for (var intervalo = 0; intervalo < 36; intervalo++)
+                                    {
+                                        var inicio = fechaSeleccionada.Date.AddHours(8).AddMinutes(intervalo * 20);
+                                        var filaHueco = intervalo + 2;
+                                        if (inicio > ahora && HuecoLibre(ocupacion, inicio, 20, consultorio.Id))
+                                        {
+                                            <button type="button" class="grilla-hueco"
+                                                    style="grid-column: @columna; grid-row: @filaHueco;"
+                                                    aria-label="@($"Reservar a las {inicio:HH:mm} en {consultorio.Nombre}")"
+                                                    title="@($"Reservar a las {inicio:HH:mm} en {consultorio.Nombre}")"
+                                                    @onclick="() => IrACrearDesdeHueco(inicio, consultorio.Id)">
+                                                <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                                            </button>
+                                        }
+                                    }
                         }
 
                         @for (var hora = 0; hora <= 12; hora++)
@@ -2490,7 +2509,24 @@
         );
     }
 
-    private void IrACrear()
+    private static DateTime HoraActualAgenda() =>
+        TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, "America/Argentina/Cordoba");
+
+    private ILookup<int, TurnoListadoDTO> OcupacionAgenda(DateTime dia) =>
+        listaTurnos.Where(t => t.EstadoTurno != EnumEstadoTurno.cancelado &&
+            t.FechaInicio < dia.Date.AddDays(1) && t.FechaFin > dia.Date)
+            .ToLookup(t => t.TipoConsultorioId);
+
+    private static bool HuecoLibre(ILookup<int, TurnoListadoDTO> ocupacion, DateTime inicio,
+        int minutos, int consultorioId) =>
+        !ocupacion[consultorioId].Any(t => t.FechaInicio < inicio.AddMinutes(minutos) && t.FechaFin > inicio);
+
+    private void IrACrearDesdeHueco(DateTime inicio, int consultorioId) =>
+        IrACrear($"&fechaReserva={inicio:yyyy-MM-dd}&horaReserva={inicio:HH:mm}&consultorioReserva={consultorioId}");
+
+    private void IrACrear() => IrACrear(string.Empty);
+
+    private void IrACrear(string reserva)
     {
         if (GuardandoDetalle)
         {
@@ -2504,7 +2540,7 @@
             "/turnos/crear" +
             $"?vistaOrigen={vistaOrigen}" +
             $"&fechaOrigen={fechaOrigen}" +
-            ObtenerFiltrosActualesParaUrl()
+            ObtenerFiltrosActualesParaUrl() + reserva
         );
     }
 

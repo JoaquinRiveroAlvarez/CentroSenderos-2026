@@ -3358,3 +3358,40 @@
     }
 }
 /* #endregion */
+
+/* #region Reserva desde la agenda */
+.grilla-hueco {
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    margin: 2px 3px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 5px;
+    background: transparent;
+    color: #556f4f;
+    cursor: pointer;
+}
+
+.grilla-hueco i {
+    opacity: .55;
+    font-size: .8rem;
+}
+
+.grilla-hueco:hover,
+.grilla-hueco:focus-visible {
+    border-color: #b8c8b3;
+    background: #e9f1e6;
+}
+
+.grilla-hueco:hover i,
+.grilla-hueco:focus-visible i {
+    opacity: 1;
+}
+
+@media (pointer: fine) {
+    .grilla-hueco:not(:hover):not(:focus-visible) i {
+        opacity: 0;
+    }
+}
+/* #endregion */
