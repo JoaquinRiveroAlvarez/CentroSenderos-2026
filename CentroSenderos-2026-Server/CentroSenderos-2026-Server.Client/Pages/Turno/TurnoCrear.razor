@@ -706,44 +706,8 @@
 
                     </div>
 
-                    <details class="proximos-huecos" open="@mostrarProximosHuecos">
-                        <summary @onclick="AlternarProximosHuecos" @onclick:preventDefault="true">
-                            <span class="proximos-huecos-icono" aria-hidden="true">
-                                <i class="bi bi-calendar3"></i>
-                                <i class="bi bi-clock-fill proximos-huecos-reloj"></i>
-                            </span>
-                            <span>Buscar próximos horarios</span>
-                            <i class="bi bi-chevron-down proximos-huecos-chevron" aria-hidden="true"></i>
-                        </summary>
-
-                        <div class="proximos-huecos-contenido" aria-busy="@buscandoHuecos.ToString().ToLowerInvariant()">
-                            @if (buscandoHuecos)
-                            {
-                                <p role="status">Buscando horarios…</p>
-                            }
-                            @if (!PuedeBuscarHuecos)
-                            {
-                                <p>Elegí el consultorio, el tipo de turno y los participantes requeridos.</p>
-                            }
-                            @if (!string.IsNullOrEmpty(mensajeHuecos))
-                            {
-                                <p role="status">@mensajeHuecos</p>
-                            }
-                            @if (proximosHuecos.Count > 0)
-                            {
-                                <div class="proximos-huecos-resultados" aria-label="Próximos horarios disponibles">
-                                    @foreach (var hueco in proximosHuecos)
-                                    {
-                                        <button type="button" disabled="@(guardando || consultandoHorarios)"
-                                                @onclick="() => ElegirHueco(hueco)">
-                                            <strong>@hueco.Fecha.ToString("ddd dd/MM", CultureInfo.GetCultureInfo("es-AR")) · @hueco.Hora.ToString("HH:mm")</strong>
-                                            <span>@hueco.Consultorio</span>
-                                        </button>
-                                    }
-                                </div>
-                            }
-                        </div>
-                    </details>
+                    <ProximosHorarios Url="@UrlProximosHuecos" Ocupado="@(guardando || consultandoHorarios)"
+                                      AlElegir="ElegirHueco" />
 
                     @if (horaSugeridaAgenda is { } horaAgenda && !consultandoHorarios && string.IsNullOrEmpty(horaSeleccionada))
                     {
@@ -1132,11 +1096,13 @@
     private List<HorarioTurnoDTO> horarios = new();
     private string urlConsultaHorarios = string.Empty;
     private bool horariosConsultados;
-    private List<HuecoTurnoDTO> proximosHuecos = new();
-    private string mensajeHuecos = string.Empty;
-    private bool buscandoHuecos;
-    private bool mostrarProximosHuecos;
-    private bool PuedeBuscarHuecos => TipoActual is not null && modelo.TipoConsultorioId > 0 && modelo.ProfesionalIds.Count > 0 && SeleccionPacientesValida;
+    private string? UrlProximosHuecos => TipoActual is not null && modelo.TipoConsultorioId > 0 &&
+        modelo.ProfesionalIds.Count > 0 && SeleccionPacientesValida
+        ? $"api/turno/ProximosHuecos?fecha={modelo.Fecha:yyyy-MM-dd}&tipoTurnoId={modelo.TipoTurnoId}&consultorioId={modelo.TipoConsultorioId}" +
+            string.Concat(modelo.ProfesionalIds.Select(id => $"&profesionalIds={id}")) +
+            string.Concat(modelo.PacienteIds.Select(id => $"&pacienteIds={id}"))
+        : null;
+
     private int versionConsultaHorarios;
     private bool guardando;
     private bool mostrarSelectorProfesionales;
@@ -1751,58 +1717,9 @@
         await CargarHorasDisponibles();
     }
 
-    private async Task AlternarProximosHuecos()
-    {
-        mostrarProximosHuecos = !mostrarProximosHuecos;
-        if (mostrarProximosHuecos)
-            await BuscarProximosHuecos();
-    }
-
-    private async Task BuscarProximosHuecos()
-    {
-        if (!PuedeBuscarHuecos || buscandoHuecos || guardando)
-            return;
-
-        var version = versionConsultaHorarios;
-        buscandoHuecos = true;
-        proximosHuecos.Clear();
-        mensajeHuecos = string.Empty;
-        var url = $"api/turno/ProximosHuecos?fecha={modelo.Fecha:yyyy-MM-dd}&tipoTurnoId={modelo.TipoTurnoId}" +
-            $"&consultorioId={modelo.TipoConsultorioId}" +
-            string.Concat(modelo.ProfesionalIds.Select(id => $"&profesionalIds={id}")) +
-            string.Concat(modelo.PacienteIds.Select(id => $"&pacienteIds={id}"));
-
-        try
-        {
-            var respuesta = await Http.Get<List<HuecoTurnoDTO>>(url);
-            if (version != versionConsultaHorarios)
-                return;
-
-            if (respuesta.Error)
-            {
-                mensajeHuecos = respuesta.ObtenerError();
-                return;
-            }
-
-            proximosHuecos = respuesta.Respuesta ?? new();
-            if (proximosHuecos.Count == 0)
-                mensajeHuecos = "No encontramos horarios compatibles en este consultorio en los próximos 14 días desde la fecha elegida.";
-        }
-        catch (Exception)
-        {
-            if (version == versionConsultaHorarios)
-                mensajeHuecos = "No pudimos buscar horarios. Intentá nuevamente.";
-        }
-        finally
-        {
-            if (version == versionConsultaHorarios)
-                buscandoHuecos = false;
-        }
-    }
-
     private async Task ElegirHueco(HuecoTurnoDTO hueco)
     {
-        if (guardando || consultandoHorarios || hueco.ConsultorioId != modelo.TipoConsultorioId || !proximosHuecos.Contains(hueco))
+        if (guardando || consultandoHorarios || hueco.ConsultorioId != modelo.TipoConsultorioId)
             return;
 
         modelo.Fecha = hueco.Fecha.ToDateTime(TimeOnly.MinValue);
@@ -1815,10 +1732,6 @@
     private async Task CargarHorasDisponibles()
     {
         var versionActual = ++versionConsultaHorarios;
-        mostrarProximosHuecos = false;
-        buscandoHuecos = false;
-        proximosHuecos.Clear();
-        mensajeHuecos = string.Empty;
 
         Mensaje = string.Empty;
         horasDisponibles.Clear();

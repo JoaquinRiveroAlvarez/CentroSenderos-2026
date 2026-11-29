@@ -1,0 +1,111 @@
+@using CentroSenderos_2026_Shared.DTO
+@using System.Globalization
+@inject IHttpServicio Http
+
+<details class="proximos-huecos" open="@mostrarProximosHuecos">
+    <summary @onclick="AlternarProximosHuecos" @onclick:preventDefault="true">
+        <span class="proximos-huecos-icono" aria-hidden="true">
+            <i class="bi bi-calendar3"></i>
+            <i class="bi bi-clock-fill proximos-huecos-reloj"></i>
+        </span>
+        <span>Buscar próximos horarios</span>
+        <i class="bi bi-chevron-down proximos-huecos-chevron" aria-hidden="true"></i>
+    </summary>
+
+    <div class="proximos-huecos-contenido" aria-busy="@buscandoHuecos.ToString().ToLowerInvariant()">
+        @if (buscandoHuecos)
+        {
+            <p role="status">Buscando horarios…</p>
+        }
+        @if (Url is null)
+        {
+            <p>Elegí el consultorio, el tipo de turno y los participantes requeridos.</p>
+        }
+        @if (!string.IsNullOrEmpty(mensajeHuecos))
+        {
+            <p role="status">@mensajeHuecos</p>
+        }
+        @if (proximosHuecos.Count > 0)
+        {
+            <div class="proximos-huecos-resultados" aria-label="Próximos horarios disponibles">
+                @foreach (var hueco in proximosHuecos)
+                {
+                    <button type="button" disabled="@(Ocupado)"
+                            @onclick="() => Elegir(hueco)">
+                        <strong>@hueco.Fecha.ToString("ddd dd/MM", CultureInfo.GetCultureInfo("es-AR")) · @hueco.Hora.ToString("HH:mm")</strong>
+                        <span>@hueco.Consultorio</span>
+                    </button>
+                }
+            </div>
+        }
+    </div>
+</details>
+
+@code {
+    [Parameter] public string? Url { get; set; }
+    [Parameter] public bool Ocupado { get; set; }
+    [Parameter] public EventCallback<HuecoTurnoDTO> AlElegir { get; set; }
+
+    private List<HuecoTurnoDTO> proximosHuecos = new();
+    private string mensajeHuecos = string.Empty;
+    private bool buscandoHuecos;
+    private bool mostrarProximosHuecos;
+    private string? urlAnterior;
+    private int versionBusqueda;
+
+    protected override void OnParametersSet()
+    {
+        if (Url == urlAnterior)
+            return;
+
+        urlAnterior = Url;
+        versionBusqueda++;
+        mostrarProximosHuecos = false;
+        buscandoHuecos = false;
+        proximosHuecos.Clear();
+        mensajeHuecos = string.Empty;
+    }
+
+    private async Task AlternarProximosHuecos()
+    {
+        mostrarProximosHuecos = !mostrarProximosHuecos;
+        if (!mostrarProximosHuecos || Url is null || buscandoHuecos)
+            return;
+
+        var version = ++versionBusqueda;
+        buscandoHuecos = true;
+        proximosHuecos.Clear();
+        mensajeHuecos = string.Empty;
+        try
+        {
+            var respuesta = await Http.Get<List<HuecoTurnoDTO>>(Url);
+            if (version != versionBusqueda)
+                return;
+
+            proximosHuecos = respuesta.Respuesta ?? new();
+            if (respuesta.Error)
+                mensajeHuecos = respuesta.ObtenerError();
+            else if (proximosHuecos.Count == 0)
+                mensajeHuecos = "No encontramos horarios compatibles en este consultorio en los próximos 14 días desde la fecha elegida.";
+        }
+        catch
+        {
+            if (version == versionBusqueda)
+                mensajeHuecos = "No pudimos buscar horarios. Intentá nuevamente.";
+        }
+        finally
+        {
+            if (version == versionBusqueda)
+                buscandoHuecos = false;
+        }
+    }
+
+    private async Task Elegir(HuecoTurnoDTO hueco)
+    {
+        if (Ocupado || !proximosHuecos.Contains(hueco))
+            return;
+
+        mostrarProximosHuecos = false;
+        await AlElegir.InvokeAsync(hueco);
+    }
+}

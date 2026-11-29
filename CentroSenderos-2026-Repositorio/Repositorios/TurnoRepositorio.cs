@@ -818,7 +818,7 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
         }
 
         public async Task<List<HuecoTurnoDTO>> BuscarProximosHuecos(DateOnly fecha, int tipoTurnoId,
-            List<int> profesionalIds, List<int> pacienteIds, int consultorioId)
+            List<int> profesionalIds, List<int> pacienteIds, int consultorioId, int? turnoIdExcluir = null)
         {
             var tipo = await context.TipoTurnos.FirstOrDefaultAsync(t =>
                 t.Id == tipoTurnoId && t.EstadoRegistro == EnumEstadoRegistro.activo);
@@ -827,6 +827,24 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
             if (profesionalIds.Count == 0 || (tipo.RequierePacientes && pacienteIds.Count == 0))
                 throw new ApplicationException("Seleccioná los participantes requeridos para buscar horarios.");
 
+            return await BuscarHuecos(fecha, TimeSpan.FromMinutes(tipo.DuracionMinutos),
+                consultorioId, profesionalIds, pacienteIds, turnoIdExcluir);
+        }
+
+        public async Task<List<HuecoTurnoDTO>> BuscarHuecosReprogramacion(int id, DateOnly fecha, int? consultorioDestinoId)
+        {
+            var turno = await CargarTurnoParaReprogramar(id)
+                ?? throw new ApplicationException("El turno ya no está reservado.");
+            var consultorioId = await ResolverConsultorioReprogramacion(turno, consultorioDestinoId);
+
+            return await BuscarHuecos(fecha, turno.FechaFin - turno.FechaInicio, consultorioId,
+                turno.TurnoProfesionales.Select(p => p.ProfesionalId).ToList(), PacientesActivos(turno), id,
+                consultorioId == turno.TipoConsultorioId ? turno.FechaInicio : null);
+        }
+
+        private async Task<List<HuecoTurnoDTO>> BuscarHuecos(DateOnly fecha, TimeSpan duracion, int consultorioId,
+            List<int> profesionalIds, List<int> pacienteIds, int? turnoIdExcluir, DateTime? inicioOriginal = null)
+        {
             const int diasBusqueda = 14;
             var ahora = HoraActualAgenda();
             var hoy = DateOnly.FromDateTime(ahora);
@@ -844,7 +862,7 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
             var inicioBusqueda = fecha.ToDateTime(new TimeOnly(8, 0), DateTimeKind.Utc);
             var finBusqueda = fecha.AddDays(diasBusqueda).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
             var ocupacion = await ConsultarTurnosQueBloquean(consultorioId, profesionalIds, pacienteIds)
-                .Where(t => t.FechaInicio < finBusqueda && t.FechaFin > inicioBusqueda)
+                .Where(t => t.Id != turnoIdExcluir && t.FechaInicio < finBusqueda && t.FechaFin > inicioBusqueda)
                 .Select(t => new { t.FechaInicio, t.FechaFin }).ToListAsync();
 
             var huecos = new List<HuecoTurnoDTO>();
@@ -853,10 +871,10 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                 var apertura = dia.ToDateTime(new TimeOnly(8, 0), DateTimeKind.Utc);
                 var cierre = dia.ToDateTime(new TimeOnly(20, 0), DateTimeKind.Utc);
 
-                for (var inicio = apertura; (cierre - inicio).TotalMinutes >= tipo.DuracionMinutos; inicio = inicio.AddMinutes(5))
+                for (var inicio = apertura; cierre - inicio >= duracion; inicio = inicio.AddMinutes(5))
                 {
-                    var fin = inicio.AddMinutes(tipo.DuracionMinutos);
-                    if (inicio <= ahora || ocupacion.Any(t => t.FechaInicio < fin && t.FechaFin > inicio))
+                    var fin = inicio + duracion;
+                    if (inicio <= ahora || inicio == inicioOriginal || ocupacion.Any(t => t.FechaInicio < fin && t.FechaFin > inicio))
                         continue;
 
                     huecos.Add(new(dia, TimeOnly.FromDateTime(inicio), consultorioId, consultorio));

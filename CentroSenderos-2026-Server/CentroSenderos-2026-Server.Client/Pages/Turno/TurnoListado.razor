@@ -1088,6 +1088,9 @@
                                  @bind-Value="fechaReprogramacion" @bind-Value:after="CargarHorariosReprogramacion" />
             </div>
 
+            <ProximosHorarios Url="@UrlProximosHuecosReprogramacion(turnoSeleccionado.Id)"
+                              Ocupado="GuardandoDetalle" AlElegir="ElegirHuecoReprogramacion" />
+
             @if (cargandoHorariosReprogramacion)
             {
                 <p role="status">Buscando horarios disponibles…</p>
@@ -2353,8 +2356,24 @@
     }
 
     private string UrlHorariosReprogramacion(int id) =>
-        $"api/turno/{id}/reprogramacion/horarios?fecha={fechaReprogramacion:yyyy-MM-dd}" +
+        $"api/turno/{id}/reprogramacion/horarios{ParametrosReprogramacion}";
+
+    private string ParametrosReprogramacion =>
+        $"?fecha={fechaReprogramacion:yyyy-MM-dd}" +
         (consultorioDestinoReprogramacion is { } destino ? $"&consultorioDestinoId={destino.Id}" : string.Empty);
+
+    private string UrlProximosHuecosReprogramacion(int id) =>
+        $"api/turno/{id}/reprogramacion/proximos-huecos{ParametrosReprogramacion}";
+
+    private async Task ElegirHuecoReprogramacion(HuecoTurnoDTO hueco)
+    {
+        if (GuardandoDetalle || turnoSeleccionado is null ||
+            hueco.ConsultorioId != (consultorioDestinoReprogramacion?.Id ?? turnoSeleccionado.TipoConsultorioId))
+            return;
+
+        fechaReprogramacion = hueco.Fecha.ToDateTime(TimeOnly.MinValue);
+        await CargarHorariosReprogramacion(hueco.Hora.ToString("HH:mm"));
+    }
 
     private Task CargarHorariosReprogramacion() => CargarHorariosReprogramacion(null);
 

@@ -666,6 +666,12 @@
 
                         </div>
 
+                        @if (!modelo.ModificarTodaLaSerie)
+                        {
+                            <ProximosHorarios Url="@UrlProximosHuecos" Ocupado="@(OperacionEnCurso || consultandoHorarios)"
+                                              AlElegir="ElegirHueco" />
+                        }
+
                         @if (consultandoHorarios)
                         {
                             <div class="horarios-cargando">
@@ -1830,6 +1836,28 @@
         }
 
         await CargarHorasDisponibles();
+    }
+
+    private string? UrlProximosHuecos => TipoActual is not null && modelo.TipoConsultorioId > 0 &&
+        modelo.ProfesionalIds.Count > 0 && SeleccionPacientesValida
+        ? $"api/turno/ProximosHuecos?fecha={modelo.Fecha:yyyy-MM-dd}&tipoTurnoId={modelo.TipoTurnoId}&consultorioId={modelo.TipoConsultorioId}&turnoIdExcluir={id}" +
+            string.Concat(modelo.ProfesionalIds.Select(profesionalId => $"&profesionalIds={profesionalId}")) +
+            string.Concat(modelo.PacienteIds.Select(pacienteId => $"&pacienteIds={pacienteId}"))
+        : null;
+
+    private async Task ElegirHueco(HuecoTurnoDTO hueco)
+    {
+        if (OperacionEnCurso || consultandoHorarios || modelo.ModificarTodaLaSerie ||
+            hueco.ConsultorioId != modelo.TipoConsultorioId)
+            return;
+
+        modelo.Fecha = hueco.Fecha.ToDateTime(TimeOnly.MinValue);
+        mesCalendario = new DateTime(hueco.Fecha.Year, hueco.Fecha.Month, 1);
+        calendarioAbierto = false;
+        SeleccionarHora(hueco.Hora.ToString("HH:mm"));
+        await CargarHorasDisponibles();
+        if (string.IsNullOrEmpty(horaSeleccionada) && string.IsNullOrEmpty(Mensaje))
+            Mensaje = "Ese horario ya no está disponible. Elegí otro horario.";
     }
 
     private async Task CargarHorasDisponibles()
