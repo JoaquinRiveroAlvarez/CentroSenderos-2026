@@ -447,7 +447,7 @@
                         @if (vistaPreviaArrastre is { } vistaPrevia)
                         {
                             <div class="grilla-vista-previa @(vistaPrevia.Motivo is null ? null : "grilla-vista-previa-bloqueada")"
-                                 style="grid-column: @vistaPrevia.Columna; --fila-parcial: @FilaParcialAgenda(vistaPrevia.Inicio); --filas-duracion: @DuracionEnFilas(vistaPrevia.Inicio, vistaPrevia.Fin);">
+                                 style="grid-column: @vistaPrevia.Columna / span 1; --fila-parcial: @FilaParcialAgenda(vistaPrevia.Inicio); --filas-duracion: @DuracionEnFilas(vistaPrevia.Inicio, vistaPrevia.Fin);">
                                 <div class="grilla-vista-previa-texto">
                                     <strong>@vistaPrevia.Inicio.ToString("HH:mm") – @vistaPrevia.Fin.ToString("HH:mm")</strong>
                                     @if (vistaPrevia.Motivo is { } motivo)

@@ -3462,6 +3462,8 @@
 .grilla-vista-previa-texto {
     display: flex;
     flex-direction: column;
+    min-width: 0;
+    overflow-wrap: anywhere;
     padding: 2px 6px;
     font-size: .75rem;
     line-height: 1.2;
@@ -3469,6 +3471,8 @@
 
 .grilla-vista-previa-texto span {
     align-self: flex-start;
+    max-width: 100%;
+    box-sizing: border-box;
     padding: 2px 4px;
     border-radius: 4px;
     background: #fce2de;
