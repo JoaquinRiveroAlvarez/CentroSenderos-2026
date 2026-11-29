@@ -706,6 +706,37 @@
 
                     </div>
 
+                    <div class="proximos-huecos">
+                        <button type="button" class="proximos-huecos-buscar"
+                                disabled="@(!PuedeBuscarHuecos || buscandoHuecos || consultandoHorarios || guardando)"
+                                @onclick="BuscarProximosHuecos">
+                            <i class="bi bi-calendar-search" aria-hidden="true"></i>
+                            @(buscandoHuecos ? "Buscando horarios…" : "Buscar próximos horarios")
+                        </button>
+
+                        @if (!PuedeBuscarHuecos)
+                        {
+                            <p>Elegí el tipo de turno y los participantes requeridos.</p>
+                        }
+                        @if (!string.IsNullOrEmpty(mensajeHuecos))
+                        {
+                            <p role="status">@mensajeHuecos</p>
+                        }
+                        @if (proximosHuecos.Count > 0)
+                        {
+                            <div class="proximos-huecos-resultados" aria-label="Próximos horarios disponibles">
+                                @foreach (var hueco in proximosHuecos)
+                                {
+                                    <button type="button" disabled="@(guardando || consultandoHorarios)"
+                                            @onclick="() => ElegirHueco(hueco)">
+                                        <strong>@hueco.Fecha.ToString("ddd dd/MM", CultureInfo.GetCultureInfo("es-AR")) · @hueco.Hora.ToString("HH:mm")</strong>
+                                        <span>@hueco.Consultorio</span>
+                                    </button>
+                                }
+                            </div>
+                        }
+                    </div>
+
                     @if (horaSugeridaAgenda is { } horaAgenda && !consultandoHorarios && string.IsNullOrEmpty(horaSeleccionada))
                     {
                         <p class="horarios-vacio" role="status">
@@ -1084,6 +1115,10 @@
     private List<HorarioTurnoDTO> horarios = new();
     private string urlConsultaHorarios = string.Empty;
     private bool horariosConsultados;
+    private List<HuecoTurnoDTO> proximosHuecos = new();
+    private string mensajeHuecos = string.Empty;
+    private bool buscandoHuecos;
+    private bool PuedeBuscarHuecos => TipoActual is not null && modelo.ProfesionalIds.Count > 0 && SeleccionPacientesValida;
     private int versionConsultaHorarios;
     private bool guardando;
     private bool mostrarSelectorProfesionales;
@@ -1698,9 +1733,65 @@
         await CargarHorasDisponibles();
     }
 
+    private async Task BuscarProximosHuecos()
+    {
+        if (!PuedeBuscarHuecos || buscandoHuecos || consultandoHorarios || guardando)
+            return;
+
+        var version = versionConsultaHorarios;
+        buscandoHuecos = true;
+        proximosHuecos.Clear();
+        mensajeHuecos = string.Empty;
+        var url = $"api/turno/ProximosHuecos?fecha={modelo.Fecha:yyyy-MM-dd}&tipoTurnoId={modelo.TipoTurnoId}" +
+            $"&consultorioPreferidoId={modelo.TipoConsultorioId}" +
+            string.Concat(modelo.ProfesionalIds.Select(id => $"&profesionalIds={id}")) +
+            string.Concat(modelo.PacienteIds.Select(id => $"&pacienteIds={id}"));
+
+        try
+        {
+            var respuesta = await Http.Get<List<HuecoTurnoDTO>>(url);
+            if (version != versionConsultaHorarios)
+                return;
+
+            if (respuesta.Error)
+            {
+                mensajeHuecos = respuesta.ObtenerError();
+                return;
+            }
+
+            proximosHuecos = respuesta.Respuesta ?? new();
+            if (proximosHuecos.Count == 0)
+                mensajeHuecos = "No encontramos horarios compatibles en los próximos 14 días desde la fecha elegida.";
+        }
+        catch (Exception)
+        {
+            if (version == versionConsultaHorarios)
+                mensajeHuecos = "No pudimos buscar horarios. Intentá nuevamente.";
+        }
+        finally
+        {
+            buscandoHuecos = false;
+        }
+    }
+
+    private async Task ElegirHueco(HuecoTurnoDTO hueco)
+    {
+        if (guardando || consultandoHorarios || !proximosHuecos.Contains(hueco))
+            return;
+
+        modelo.Fecha = hueco.Fecha.ToDateTime(TimeOnly.MinValue);
+        modelo.TipoConsultorioId = hueco.ConsultorioId;
+        mesCalendario = new DateTime(hueco.Fecha.Year, hueco.Fecha.Month, 1);
+        calendarioAbierto = false;
+        horaSugeridaAgenda = hueco.Hora;
+        await CargarHorasDisponibles();
+    }
+
     private async Task CargarHorasDisponibles()
     {
         var versionActual = ++versionConsultaHorarios;
+        proximosHuecos.Clear();
+        mensajeHuecos = string.Empty;
 
         Mensaje = string.Empty;
         horasDisponibles.Clear();

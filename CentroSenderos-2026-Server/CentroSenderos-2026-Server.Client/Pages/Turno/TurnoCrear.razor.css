@@ -1361,3 +1361,58 @@ button:focus-visible {
 }
 
 /* #endregion */
+
+/* #region Próximos horarios */
+.proximos-huecos {
+    display: grid;
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+.proximos-huecos p {
+    margin: 0;
+    color: #556150;
+    font-size: .8rem;
+}
+
+.proximos-huecos-buscar,
+.proximos-huecos-resultados button {
+    border: 1px solid #d3dfcf;
+    border-radius: 8px;
+    padding: 8px 10px;
+    background: #f5f8f3;
+    color: #415e3b;
+    text-align: left;
+    font: inherit;
+    font-size: .85rem;
+}
+
+.proximos-huecos-buscar {
+    justify-self: start;
+    font-weight: 600;
+}
+
+.proximos-huecos button:hover:not(:disabled) {
+    background: #e8f0e5;
+}
+
+.proximos-huecos button:focus-visible {
+    outline: 2px solid #647b5b;
+    outline-offset: 2px;
+}
+
+.proximos-huecos button:disabled {
+    opacity: .65;
+}
+
+.proximos-huecos-resultados {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+    gap: 6px;
+}
+
+.proximos-huecos-resultados button {
+    display: grid;
+    gap: 3px;
+}
+/* #endregion */

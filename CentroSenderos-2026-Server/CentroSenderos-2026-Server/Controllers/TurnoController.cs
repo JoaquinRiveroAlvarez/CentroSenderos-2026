@@ -417,6 +417,30 @@ namespace CentroSenderos_2026_Server.Controllers
             }
         }
 
+        [HttpGet("ProximosHuecos")]
+        public async Task<ActionResult<List<HuecoTurnoDTO>>> GetProximosHuecos(
+            DateOnly fecha, int tipoTurnoId, int? consultorioPreferidoId,
+            [FromQuery] List<int> profesionalIds, [FromQuery] List<int> pacienteIds)
+        {
+            try
+            {
+                if (!await PuedeConsultarDisponibilidad(profesionalIds, null))
+                    return Forbid();
+
+                return Ok(await repositorio.BuscarProximosHuecos(fecha, tipoTurnoId,
+                    profesionalIds, pacienteIds, consultorioPreferidoId));
+            }
+            catch (ApplicationException ex)
+            {
+                return BadRequest(new RespuestaDTO { mensaje = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return ErrorInterno(ex, "buscar los próximos huecos",
+                    "No pudimos buscar horarios. Intentá nuevamente.");
+            }
+        }
+
         [HttpGet("Horarios")]
         public async Task<ActionResult<List<HorarioTurnoDTO>>> GetHorarios(
             DateOnly fecha,
