@@ -124,7 +124,7 @@
 
     <div class="agenda-layout">
 
-        <aside class="calendario-panel">
+        <aside class="calendario-panel" aria-label="Calendario de turnos">
 
             <div class="calendario-cabecera">
 
@@ -135,7 +135,7 @@
                     <i class="bi bi-chevron-left"></i>
                 </button>
 
-                <span>@FormatearMes(mesVisible)</span>
+                <span aria-live="polite">@FormatearMes(mesVisible)</span>
 
                 <button type="button"
                         class="calendario-nav"
@@ -162,6 +162,9 @@
                 {
                     <button type="button"
                             class="@ObtenerClaseDia(dia)"
+                            aria-label="@dia.ToString("D", CultureInfo.GetCultureInfo("es-AR"))"
+                            aria-current="@(dia.Date == DateTime.Today ? "date" : null)"
+                            aria-pressed="@(dia.Date == fechaSeleccionada.Date ? "true" : "false")"
                             @onclick="() => SeleccionarFecha(dia)">
 
                         <span>@dia.Day</span>
@@ -868,20 +871,38 @@
             @if (mostrarReprogramacion)
             {
                 <section class="detalle-cambio-estado reprogramacion-turno" aria-labelledby="titulo-reprogramacion">
-                    <h3 id="titulo-reprogramacion" class="detalle-estado-titulo">Reprogramar turno</h3>
-                    <p>Horario actual: @turnoSeleccionado.FechaInicio.ToString("dd/MM/yyyy HH:mm")</p>
-                    @if (turnoSeleccionado.SerieTurnoId.HasValue)
-                    {
-                        <p>Solo se moverá este turno de la serie.</p>
-                    }
+                    <header class="reprogramacion-encabezado">
+                        <span class="reprogramacion-icono">
+                            <i class="bi bi-calendar-event" aria-hidden="true"></i>
+                        </span>
+                        <div>
+                            <h3 id="titulo-reprogramacion" class="detalle-estado-titulo">Reprogramar turno</h3>
+                            @if (turnoSeleccionado.SerieTurnoId.HasValue)
+                            {
+                                <p>Solo se moverá este turno de la serie.</p>
+                            }
+                        </div>
+                    </header>
+
+                    <div class="reprogramacion-resumen">
+                        <div>
+                            <span>Horario actual</span>
+                            <strong>@turnoSeleccionado.FechaInicio.ToString("dd/MM/yyyy · HH:mm")</strong>
+                        </div>
+                        <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                        <div>
+                            <span>Nuevo horario</span>
+                            <strong>@(string.IsNullOrEmpty(horaReprogramacion)
+                                ? "Por elegir"
+                                : $"{fechaReprogramacion:dd/MM/yyyy} · {horaReprogramacion}")</strong>
+                        </div>
+                    </div>
 
                     <div class="reprogramacion-campos">
-                        <label>
-                            Nueva fecha
-                            <input type="date" min="@fechaMinimaReprogramacion.ToString("yyyy-MM-dd")"
-                                   @bind="fechaReprogramacion" @bind:after="CargarHorariosReprogramacion"
-                                   disabled="@GuardandoDetalle" />
-                        </label>
+                        <CalendarioGasto TFecha="DateTime" Id="fecha-reprogramacion" Etiqueta="Nueva fecha"
+                                         EnLinea="true" FechaMinima="fechaMinimaReprogramacion"
+                                         FechaHoy="fechaMinimaReprogramacion" Deshabilitado="GuardandoDetalle"
+                                         @bind-Value="fechaReprogramacion" @bind-Value:after="CargarHorariosReprogramacion" />
                         <label>
                             Horario disponible
                             <select @bind="horaReprogramacion"
