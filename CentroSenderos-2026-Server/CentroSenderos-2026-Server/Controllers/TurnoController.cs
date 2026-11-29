@@ -316,14 +316,14 @@ namespace CentroSenderos_2026_Server.Controllers
         }
 
         [HttpGet("{id:int}/reprogramacion/horarios")]
-        public async Task<ActionResult<List<HorarioTurnoDTO>>> GetHorariosReprogramacion(int id, DateOnly fecha, TimeOnly? hora = null)
+        public async Task<ActionResult<List<HorarioTurnoDTO>>> GetHorariosReprogramacion(int id, DateOnly fecha, TimeOnly? hora = null, int? consultorioDestinoId = null)
         {
             try
             {
                 if (!await PuedeGestionarTurno(id))
                     return NotFound();
 
-                var horarios = await repositorio.HorariosReprogramacion(id, fecha, hora);
+                var horarios = await repositorio.HorariosReprogramacion(id, fecha, hora, consultorioDestinoId);
                 await OcultarParticipantesDeConflictos(horarios);
                 return Ok(horarios);
             }
