@@ -588,6 +588,11 @@
             </header>
 
             <div class="detalle-nuevo-contenido">
+                @if (!mostrarReprogramacion && !string.IsNullOrEmpty(mensajeReprogramacion))
+                {
+                    <AvisoSenderos Exito="true" Titulo="Turno reprogramado"
+                                   Mensaje="@mensajeReprogramacion" />
+                }
 
                 <section class="detalle-nuevo-contexto">
 
@@ -867,11 +872,6 @@
                 }
 
             </section>
-
-            @if (!mostrarReprogramacion && !string.IsNullOrEmpty(mensajeReprogramacion))
-            {
-                <p class="detalle-estado-mensaje" role="status">@mensajeReprogramacion</p>
-            }
 
             <footer class="detalle-turno-acciones detalle-nuevo-acciones">
 
@@ -2393,7 +2393,7 @@
             SeleccionarFecha(turno.FechaInicio);
             LimpiarReprogramacion();
             enfocarBotonReprogramacion = true;
-            mensajeReprogramacion = $"Turno reprogramado para el {turno.FechaInicio:dd/MM/yyyy} a las {turno.FechaInicio:HH:mm}.";
+            mensajeReprogramacion = $"Nuevo horario: {turno.FechaInicio:dd/MM/yyyy} a las {turno.FechaInicio:HH:mm}.";
         }
         catch
         {
