@@ -818,7 +818,7 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
         }
 
         public async Task<List<HuecoTurnoDTO>> BuscarProximosHuecos(DateOnly fecha, int tipoTurnoId,
-            List<int> profesionalIds, List<int> pacienteIds, int? consultorioPreferidoId)
+            List<int> profesionalIds, List<int> pacienteIds, int consultorioId)
         {
             var tipo = await context.TipoTurnos.FirstOrDefaultAsync(t =>
                 t.Id == tipoTurnoId && t.EstadoRegistro == EnumEstadoRegistro.activo);
@@ -835,26 +835,18 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
             if (fecha > DateOnly.MaxValue.AddDays(-diasBusqueda))
                 throw new ApplicationException("Elegí una fecha más cercana.");
 
-            var consultorios = await context.TipoConsultorios
-                .Where(c => c.EstadoRegistro == EnumEstadoRegistro.activo)
-                .OrderByDescending(c => consultorioPreferidoId.HasValue && c.Id == consultorioPreferidoId.Value)
-                .ThenBy(c => c.Tipo).ThenBy(c => c.Id)
-                .Select(c => new { c.Id, c.Tipo }).ToListAsync();
-            var consultorioIds = consultorios.Select(c => c.Id).ToList();
+            var consultorio = await context.TipoConsultorios
+                .Where(c => c.Id == consultorioId && c.EstadoRegistro == EnumEstadoRegistro.activo)
+                .Select(c => c.Tipo).SingleOrDefaultAsync();
+            if (consultorio is null)
+                throw new ApplicationException("Elegí un consultorio activo para buscar horarios.");
+
             var inicioBusqueda = fecha.ToDateTime(new TimeOnly(8, 0), DateTimeKind.Utc);
             var finBusqueda = fecha.AddDays(diasBusqueda).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
-            var ocupacion = await ConsultarTurnosQueBloquean(consultorioIds, profesionalIds, pacienteIds)
+            var ocupacion = await ConsultarTurnosQueBloquean(consultorioId, profesionalIds, pacienteIds)
                 .Where(t => t.FechaInicio < finBusqueda && t.FechaFin > inicioBusqueda)
-                .Select(t => new
-                {
-                    t.TipoConsultorioId, t.FechaInicio, t.FechaFin,
-                    BloqueaParticipantes = t.TurnoProfesionales.Any(p => profesionalIds.Contains(p.ProfesionalId)) ||
-                        t.TurnoPacientes.Any(p => pacienteIds.Contains(p.PacienteId))
-                })
-                .ToListAsync();
+                .Select(t => new { t.FechaInicio, t.FechaFin }).ToListAsync();
 
-            var porConsultorio = ocupacion.ToLookup(t => t.TipoConsultorioId);
-            var porParticipantes = ocupacion.Where(t => t.BloqueaParticipantes).ToList();
             var huecos = new List<HuecoTurnoDTO>();
             for (var dia = fecha; dia < fecha.AddDays(diasBusqueda); dia = dia.AddDays(1))
             {
@@ -864,15 +856,10 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                 for (var inicio = apertura; (cierre - inicio).TotalMinutes >= tipo.DuracionMinutos; inicio = inicio.AddMinutes(5))
                 {
                     var fin = inicio.AddMinutes(tipo.DuracionMinutos);
-                    if (inicio <= ahora || porParticipantes.Any(t => t.FechaInicio < fin && t.FechaFin > inicio))
+                    if (inicio <= ahora || ocupacion.Any(t => t.FechaInicio < fin && t.FechaFin > inicio))
                         continue;
 
-                    var libre = consultorios.FirstOrDefault(c =>
-                        !porConsultorio[c.Id].Any(t => t.FechaInicio < fin && t.FechaFin > inicio));
-                    if (libre is null)
-                        continue;
-
-                    huecos.Add(new(dia, TimeOnly.FromDateTime(inicio), libre.Id, libre.Tipo));
+                    huecos.Add(new(dia, TimeOnly.FromDateTime(inicio), consultorioId, consultorio));
                     if (huecos.Count == 3)
                         return huecos;
                 }
@@ -986,8 +973,12 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
             return horarios.Where(h => !h.Ocupado).Select(h => TimeOnly.ParseExact(h.Hora, "HH:mm")).ToList();
         }
 
-        public async Task<List<HorarioTurnoDTO>> HorariosConOcupacion(DateOnly fecha, int tipoTurnoId, int consultorioId, List<int>? profesionalIds = null, List<int>? pacienteIds = null, int? turnoIdExcluir = null, int intervaloMinutos = 5, TimeOnly? hora = null)
+        public async Task<List<HorarioTurnoDTO>> HorariosConOcupacion(DateOnly fecha, int tipoTurnoId, int consultorioId, List<int>? profesionalIds = null, List<int>? pacienteIds = null, int? turnoIdExcluir = null, int intervaloMinutos = 5, TimeOnly? hora = null, bool soloFuturos = false)
         {
+            var ahora = HoraActualAgenda();
+            if (soloFuturos && hora.HasValue && fecha.ToDateTime(hora.Value) <= ahora)
+                throw new ApplicationException("Elegí un horario que todavía no haya pasado.");
+
             profesionalIds ??= new List<int>();
             pacienteIds ??= new List<int>();
 
@@ -1003,8 +994,11 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
 
             var turnos = ConsultarTurnosQueBloquean(consultorioId, profesionalIds, pacienteIds)
                 .Where(t => !turnoIdExcluir.HasValue || t.Id != turnoIdExcluir.Value);
-            return await ConstruirHorarios(fecha, TimeSpan.FromMinutes(tipoTurno.DuracionMinutos),
+            var horarios = await ConstruirHorarios(fecha, TimeSpan.FromMinutes(tipoTurno.DuracionMinutos),
                 consultorioId, profesionalIds, pacienteIds, turnos, intervaloMinutos, hora);
+            return soloFuturos
+                ? horarios.Where(h => fecha.ToDateTime(TimeOnly.ParseExact(h.Hora, "HH:mm")) > ahora).ToList()
+                : horarios;
         }
 
         private static async Task<List<HorarioTurnoDTO>> ConstruirHorarios(
@@ -1579,17 +1573,14 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
             return true;
         }
 
-        private IQueryable<Turno> ConsultarTurnosQueBloquean(int consultorioId, List<int> profesionalIds, List<int> pacienteIds) =>
-            ConsultarTurnosQueBloquean([consultorioId], profesionalIds, pacienteIds);
-
-        private IQueryable<Turno> ConsultarTurnosQueBloquean(List<int> consultorioIds, List<int> profesionalIds, List<int> pacienteIds)
+        private IQueryable<Turno> ConsultarTurnosQueBloquean(int consultorioId, List<int> profesionalIds, List<int> pacienteIds)
         {
             return context.Turnos
                 .Where(turno =>
                     turno.EstadoRegistro == EnumEstadoRegistro.activo &&
                     turno.EstadoTurno != EnumEstadoTurno.cancelado &&
                     (
-                        consultorioIds.Contains(turno.TipoConsultorioId) ||
+                        turno.TipoConsultorioId == consultorioId ||
                         turno.TurnoProfesionales.Any(relacion =>
                             profesionalIds.Contains(relacion.ProfesionalId)
                         ) ||

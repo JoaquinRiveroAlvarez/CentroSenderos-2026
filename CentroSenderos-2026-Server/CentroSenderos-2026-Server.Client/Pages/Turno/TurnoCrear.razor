@@ -723,7 +723,7 @@
                             }
                             @if (!PuedeBuscarHuecos)
                             {
-                                <p>Elegí el tipo de turno y los participantes requeridos.</p>
+                                <p>Elegí el consultorio, el tipo de turno y los participantes requeridos.</p>
                             }
                             @if (!string.IsNullOrEmpty(mensajeHuecos))
                             {
@@ -1127,7 +1127,7 @@
     private string mensajeHuecos = string.Empty;
     private bool buscandoHuecos;
     private bool mostrarProximosHuecos;
-    private bool PuedeBuscarHuecos => TipoActual is not null && modelo.ProfesionalIds.Count > 0 && SeleccionPacientesValida;
+    private bool PuedeBuscarHuecos => TipoActual is not null && modelo.TipoConsultorioId > 0 && modelo.ProfesionalIds.Count > 0 && SeleccionPacientesValida;
     private int versionConsultaHorarios;
     private bool guardando;
     private bool mostrarSelectorProfesionales;
@@ -1759,7 +1759,7 @@
         proximosHuecos.Clear();
         mensajeHuecos = string.Empty;
         var url = $"api/turno/ProximosHuecos?fecha={modelo.Fecha:yyyy-MM-dd}&tipoTurnoId={modelo.TipoTurnoId}" +
-            $"&consultorioPreferidoId={modelo.TipoConsultorioId}" +
+            $"&consultorioId={modelo.TipoConsultorioId}" +
             string.Concat(modelo.ProfesionalIds.Select(id => $"&profesionalIds={id}")) +
             string.Concat(modelo.PacienteIds.Select(id => $"&pacienteIds={id}"));
 
@@ -1777,7 +1777,7 @@
 
             proximosHuecos = respuesta.Respuesta ?? new();
             if (proximosHuecos.Count == 0)
-                mensajeHuecos = "No encontramos horarios compatibles en los próximos 14 días desde la fecha elegida.";
+                mensajeHuecos = "No encontramos horarios compatibles en este consultorio en los próximos 14 días desde la fecha elegida.";
         }
         catch (Exception)
         {
@@ -1793,11 +1793,10 @@
 
     private async Task ElegirHueco(HuecoTurnoDTO hueco)
     {
-        if (guardando || consultandoHorarios || !proximosHuecos.Contains(hueco))
+        if (guardando || consultandoHorarios || hueco.ConsultorioId != modelo.TipoConsultorioId || !proximosHuecos.Contains(hueco))
             return;
 
         modelo.Fecha = hueco.Fecha.ToDateTime(TimeOnly.MinValue);
-        modelo.TipoConsultorioId = hueco.ConsultorioId;
         mesCalendario = new DateTime(hueco.Fecha.Year, hueco.Fecha.Month, 1);
         calendarioAbierto = false;
         horaSugeridaAgenda = hueco.Hora;
@@ -1850,7 +1849,7 @@
 
         var url =
             "api/turno/Horarios" +
-            $"?fecha={modelo.Fecha:yyyy-MM-dd}&intervaloMinutos=30" +
+            $"?fecha={modelo.Fecha:yyyy-MM-dd}&intervaloMinutos=30&soloFuturos=true" +
             $"&tipoTurnoId={modelo.TipoTurnoId}" +
             $"&consultorioId={modelo.TipoConsultorioId}" +
             parametrosProfesionales +

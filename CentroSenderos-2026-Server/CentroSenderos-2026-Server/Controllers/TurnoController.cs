@@ -419,7 +419,7 @@ namespace CentroSenderos_2026_Server.Controllers
 
         [HttpGet("ProximosHuecos")]
         public async Task<ActionResult<List<HuecoTurnoDTO>>> GetProximosHuecos(
-            DateOnly fecha, int tipoTurnoId, int? consultorioPreferidoId,
+            DateOnly fecha, int tipoTurnoId, int consultorioId,
             [FromQuery] List<int> profesionalIds, [FromQuery] List<int> pacienteIds)
         {
             try
@@ -428,7 +428,7 @@ namespace CentroSenderos_2026_Server.Controllers
                     return Forbid();
 
                 return Ok(await repositorio.BuscarProximosHuecos(fecha, tipoTurnoId,
-                    profesionalIds, pacienteIds, consultorioPreferidoId));
+                    profesionalIds, pacienteIds, consultorioId));
             }
             catch (ApplicationException ex)
             {
@@ -450,7 +450,8 @@ namespace CentroSenderos_2026_Server.Controllers
             [FromQuery] List<int>? pacienteIds = null,
             int? turnoIdExcluir = null,
             [FromQuery] int intervaloMinutos = 5,
-            [FromQuery] TimeOnly? hora = null
+            [FromQuery] TimeOnly? hora = null,
+            [FromQuery] bool soloFuturos = false
         )
         {
             try
@@ -466,7 +467,8 @@ namespace CentroSenderos_2026_Server.Controllers
                         pacienteIds,
                         turnoIdExcluir,
                         intervaloMinutos,
-                        hora
+                        hora,
+                        soloFuturos
                     );
 
                 await OcultarParticipantesDeConflictos(horarios);
