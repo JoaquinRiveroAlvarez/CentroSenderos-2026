@@ -11,7 +11,11 @@
 
 <div class="agenda-page" inert="@mostrarReprogramacion">
 
-    @if (mostrarMensajeResultado && Estado == "creado")
+    @if (!string.IsNullOrEmpty(mensajeReprogramacionAgenda))
+    {
+        <AvisoSenderos Exito="true" Titulo="Turno reprogramado" Mensaje="@mensajeReprogramacionAgenda" />
+    }
+    else if (mostrarMensajeResultado && Estado == "creado")
     {
         <div class="success-message">
             <i class="bi bi-check-circle-fill"></i>
@@ -54,7 +58,7 @@
         </div>
     }
 
-    <div class="agenda-toolbar">
+    <div class="agenda-toolbar" tabindex="-1" @ref="barraAgenda">
 
         <div class="navegacion-fecha">
 
@@ -1132,7 +1136,7 @@
     @if (mostrarDescarteReprogramacion)
     {
         <ConfirmacionDescarte Mensaje="El turno conservará su horario actual."
-                              OnContinuar="ContinuarReprogramacion" OnDescartar="DescartarReprogramacion" />
+                              OnContinuar="ContinuarReprogramacion" OnDescartar="CerrarReprogramacion" />
     }
 }
 
@@ -1327,6 +1331,9 @@
     private bool horariosReprogramacionCargados;
     private bool enfocarReprogramacion;
     private bool enfocarBotonReprogramacion;
+    private bool enfocarAgendaReprogramacion;
+    private ElementReference barraAgenda;
+    private string mensajeReprogramacionAgenda = string.Empty;
     private int versionReprogramacion;
     private ElementReference tituloReprogramacion;
     private ElementReference botonAbrirReprogramacion;
@@ -2333,7 +2340,9 @@
             return;
 
         TerminarArrastre();
-        AbrirDetalle(turno);
+        LimpiarReprogramacion();
+        mensajeReprogramacionAgenda = string.Empty;
+        turnoSeleccionado = turno;
         await AbrirReprogramacion(inicio, consultorio);
     }
 
@@ -2516,10 +2525,13 @@
                 turno.NombreTipoConsultorio = destino.Nombre;
             }
             SeleccionarFecha(turno.FechaInicio);
-            LimpiarReprogramacion();
-            enfocarBotonReprogramacion = true;
-            mensajeReprogramacion = $"Nuevo horario: {turno.FechaInicio:dd/MM/yyyy} a las {turno.FechaInicio:HH:mm}." +
+            var mensaje = $"Nuevo horario: {turno.FechaInicio:dd/MM/yyyy} a las {turno.FechaInicio:HH:mm}." +
                 (destino is not null ? $" Consultorio: {destino.Nombre}." : string.Empty);
+            CerrarReprogramacion();
+            if (mostrarDetalle)
+                mensajeReprogramacion = mensaje;
+            else
+                mensajeReprogramacionAgenda = mensaje;
         }
         catch
         {
@@ -2560,7 +2572,7 @@
             return;
         }
 
-        DescartarReprogramacion();
+        CerrarReprogramacion();
     }
 
     private void ManejarTeclaReprogramacion(KeyboardEventArgs evento)
@@ -2575,10 +2587,18 @@
         enfocarReprogramacion = true;
     }
 
-    private void DescartarReprogramacion()
+    private void CerrarReprogramacion()
     {
         LimpiarReprogramacion();
-        enfocarBotonReprogramacion = true;
+        if (mostrarDetalle)
+        {
+            enfocarBotonReprogramacion = true;
+        }
+        else
+        {
+            turnoSeleccionado = null;
+            enfocarAgendaReprogramacion = true;
+        }
     }
 
     private void EditarTurnoSeleccionado()
@@ -2766,6 +2786,11 @@
         {
             enfocarBotonReprogramacion = false;
             await botonAbrirReprogramacion.FocusAsync();
+        }
+        else if (enfocarAgendaReprogramacion)
+        {
+            enfocarAgendaReprogramacion = false;
+            await barraAgenda.FocusAsync(preventScroll: true);
         }
 
         if (!firstRender || string.IsNullOrWhiteSpace(Estado))
