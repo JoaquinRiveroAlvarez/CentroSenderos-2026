@@ -3360,26 +3360,6 @@
 /* #endregion */
 
 /* #region Reserva desde la agenda */
-.reserva-hueco label {
-    display: grid;
-    gap: 5px;
-    max-width: 16rem;
-    margin: 6px 0 10px;
-    color: #435c3d;
-    font-size: .8rem;
-    font-weight: 600;
-}
-
-.reserva-hueco select {
-    min-height: 36px;
-    padding: 5px 8px;
-    border: 1px solid #d4ded0;
-    border-radius: 8px;
-    background: #fafbf8;
-    color: inherit;
-    font: inherit;
-}
-
 .grilla-hueco {
     z-index: 2;
     display: grid;

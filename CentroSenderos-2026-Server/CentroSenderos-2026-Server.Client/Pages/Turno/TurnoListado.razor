@@ -286,8 +286,6 @@
 
                             </header>
 
-                            @SelectorHueco(dia)
-
                             @if (turnosDia.Count == 0)
                             {
                                 <div class="dia-semana-vacio">
@@ -516,8 +514,6 @@
                 Podés restaurar los filtros o crear un turno nuevo.
             </p>
 
-            @SelectorHueco(fechaSeleccionada)
-
             <button type="button"
                     class="btn-nuevo-turno"
                     @onclick="IrACrear">
@@ -538,8 +534,6 @@
                         : "turnos programados")
                 </span>
             </div>
-
-            @SelectorHueco(fechaSeleccionada)
 
             <div class="lista-turnos">
 
@@ -2515,25 +2509,6 @@
         );
     }
 
-    private RenderFragment SelectorHueco(DateTime dia) => @<div class="reserva-hueco">
-        @{
-            var horas = HorasLibresAgenda(dia);
-        }
-        @if (horas.Count > 0)
-        {
-            <label>
-                <span><i class="bi bi-calendar-plus" aria-hidden="true"></i> Reservar desde la agenda</span>
-                <select @onchange="evento => ReservarDesdeSelector(dia, evento)">
-                    <option value="">Elegí una hora</option>
-                    @foreach (var hora in horas)
-                    {
-                        <option value="@hora.ToString("HH:mm")">@hora.ToString("HH:mm")</option>
-                    }
-                </select>
-            </label>
-        }
-    </div>;
-
     private static DateTime HoraActualAgenda() =>
         TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, "America/Argentina/Cordoba");
 
@@ -2546,33 +2521,8 @@
         int minutos, int consultorioId) =>
         !ocupacion[consultorioId].Any(t => t.FechaInicio < inicio.AddMinutes(minutos) && t.FechaFin > inicio);
 
-    private List<TimeOnly> HorasLibresAgenda(DateTime dia)
-    {
-        var ahora = HoraActualAgenda();
-        if (dia.Date < ahora.Date)
-            return new();
-
-        var ocupacion = OcupacionAgenda(dia);
-        var consultorios = ConsultoriosVisibles;
-        var horas = new List<TimeOnly>();
-        for (var hora = dia.Date.AddHours(8); hora < dia.Date.AddHours(20); hora = hora.AddMinutes(30))
-        {
-            if (hora > ahora && consultorios.Any(c => HuecoLibre(ocupacion, hora, 30, c.Id)))
-                horas.Add(TimeOnly.FromDateTime(hora));
-        }
-        return horas;
-    }
-
-    private void ReservarDesdeSelector(DateTime dia, ChangeEventArgs evento)
-    {
-        if (TimeOnly.TryParseExact(evento.Value?.ToString(), "HH:mm", CultureInfo.InvariantCulture,
-            DateTimeStyles.None, out var hora))
-            IrACrearDesdeHueco(dia.Date.Add(hora.ToTimeSpan()));
-    }
-
-    private void IrACrearDesdeHueco(DateTime inicio, int? consultorioId = null) =>
-        IrACrear($"&fechaReserva={inicio:yyyy-MM-dd}&horaReserva={inicio:HH:mm}" +
-            (consultorioId.HasValue ? $"&consultorioReserva={consultorioId.Value}" : string.Empty));
+    private void IrACrearDesdeHueco(DateTime inicio, int consultorioId) =>
+        IrACrear($"&fechaReserva={inicio:yyyy-MM-dd}&horaReserva={inicio:HH:mm}&consultorioReserva={consultorioId}");
 
     private void IrACrear() => IrACrear(string.Empty);
 
