@@ -817,28 +817,30 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
             }
         }
 
-        public async Task<List<HorarioTurnoDTO>> HorariosReprogramacion(int id, DateOnly fecha, TimeOnly? hora = null)
+        public async Task<List<HorarioTurnoDTO>> HorariosReprogramacion(int id, DateOnly fecha, TimeOnly? hora = null, int? consultorioDestinoId = null)
         {
             var turno = await CargarTurnoParaReprogramar(id);
             if (turno is null)
                 throw new ApplicationException("El turno ya no está reservado.");
 
+            var consultorioId = await ResolverConsultorioReprogramacion(turno, consultorioDestinoId);
+            var mismoConsultorio = consultorioId == turno.TipoConsultorioId;
             var ahora = HoraActualAgenda();
             if (hora.HasValue)
             {
                 var inicio = fecha.ToDateTime(hora.Value);
-                if (inicio <= ahora || inicio == turno.FechaInicio)
+                if (inicio <= ahora || (mismoConsultorio && inicio == turno.FechaInicio))
                     throw new ApplicationException("Elegí un horario futuro distinto del horario actual.");
             }
 
-            var horarios = await ConstruirHorarios(fecha, turno.FechaFin - turno.FechaInicio, turno.TipoConsultorioId,
+            var horarios = await ConstruirHorarios(fecha, turno.FechaFin - turno.FechaInicio, consultorioId,
                 turno.TurnoProfesionales.Select(p => p.ProfesionalId).ToList(), PacientesActivos(turno),
-                TurnosQueBloqueanReprogramacion(turno), 30, hora);
+                TurnosQueBloqueanReprogramacion(turno, consultorioId), 30, hora);
 
             return horarios.Where(h =>
             {
                 var inicio = fecha.ToDateTime(TimeOnly.ParseExact(h.Hora, "HH:mm"));
-                return inicio > ahora && inicio != turno.FechaInicio;
+                return inicio > ahora && (!mismoConsultorio || inicio != turno.FechaInicio);
             }).ToList();
         }
 
@@ -850,21 +852,25 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
             if (turno is null)
                 return null;
 
-            if (turno.FechaInicio != cambio.InicioOriginal)
-                throw new ApplicationException("El horario del turno cambió. Volvé a abrir el detalle.");
+            if (turno.FechaInicio != cambio.InicioOriginal ||
+                (cambio.ConsultorioOriginalId.HasValue && cambio.ConsultorioOriginalId != turno.TipoConsultorioId))
+                throw new ApplicationException("El horario o consultorio del turno cambió. Volvé a abrir el detalle.");
 
+            var consultorioId = await ResolverConsultorioReprogramacion(turno, cambio.ConsultorioDestinoId);
             var inicio = DateTime.SpecifyKind(cambio.Fecha.ToDateTime(cambio.Hora), DateTimeKind.Utc);
             var duracion = turno.FechaFin - turno.FechaInicio;
-            if (inicio <= HoraActualAgenda() || inicio == turno.FechaInicio ||
+            if (inicio <= HoraActualAgenda() ||
+                (inicio == turno.FechaInicio && consultorioId == turno.TipoConsultorioId) ||
                 cambio.Hora < new TimeOnly(8, 0) || cambio.Hora.Ticks % TimeSpan.TicksPerMinute != 0 ||
                 cambio.Hora.ToTimeSpan() + duracion > TimeSpan.FromHours(20))
                 throw new ApplicationException("Elegí otro horario futuro entre las 08:00 y las 20:00.");
 
             var fin = inicio + duracion;
-            if (await TurnosQueBloqueanReprogramacion(turno)
+            if (await TurnosQueBloqueanReprogramacion(turno, consultorioId)
                 .AnyAsync(otro => otro.FechaInicio < fin && otro.FechaFin > inicio))
                 throw new ApplicationException("Ese horario ya está ocupado. Elegí otro.");
 
+            turno.TipoConsultorioId = consultorioId;
             turno.FechaInicio = inicio;
             turno.FechaFin = fin;
             await context.SaveChangesAsync();
@@ -886,8 +892,19 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
             return turno;
         }
 
-        private IQueryable<Turno> TurnosQueBloqueanReprogramacion(Turno turno) =>
-            ConsultarTurnosQueBloquean(turno.TipoConsultorioId,
+        private async Task<int> ResolverConsultorioReprogramacion(Turno turno, int? destinoId)
+        {
+            if (destinoId is not int id || id == turno.TipoConsultorioId)
+                return turno.TipoConsultorioId;
+
+            if (!await context.TipoConsultorios.AnyAsync(c => c.Id == id && c.EstadoRegistro == EnumEstadoRegistro.activo))
+                throw new ApplicationException("El consultorio de destino ya no está disponible.");
+
+            return id;
+        }
+
+        private IQueryable<Turno> TurnosQueBloqueanReprogramacion(Turno turno, int consultorioId) =>
+            ConsultarTurnosQueBloquean(consultorioId,
                 turno.TurnoProfesionales.Select(p => p.ProfesionalId).ToList(),
                 PacientesActivos(turno))
                 .Where(otro => otro.Id != turno.Id);
