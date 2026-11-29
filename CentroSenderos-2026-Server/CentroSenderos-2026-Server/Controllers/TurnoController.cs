@@ -316,14 +316,16 @@ namespace CentroSenderos_2026_Server.Controllers
         }
 
         [HttpGet("{id:int}/reprogramacion/horarios")]
-        public async Task<ActionResult<List<string>>> GetHorariosReprogramacion(int id, DateOnly fecha)
+        public async Task<ActionResult<List<HorarioTurnoDTO>>> GetHorariosReprogramacion(int id, DateOnly fecha, TimeOnly? hora = null)
         {
             try
             {
                 if (!await PuedeGestionarTurno(id))
                     return NotFound();
 
-                return Ok(await repositorio.HorariosReprogramacion(id, fecha));
+                var horarios = await repositorio.HorariosReprogramacion(id, fecha, hora);
+                await OcultarParticipantesDeConflictos(horarios);
+                return Ok(horarios);
             }
             catch (ApplicationException ex)
             {
@@ -443,20 +445,7 @@ namespace CentroSenderos_2026_Server.Controllers
                         hora
                     );
 
-                if (!AlcanceProfesional.TieneAccesoCompleto(User))
-                {
-                    var ids = horarios.SelectMany(h => h.Conflictos).Select(c => c.TurnoId).Distinct().ToArray();
-                    var permitidos = (await TurnosPermitidos(incluirMixtos: true).Where(t => ids.Contains(t.Id))
-                        .Select(t => t.Id).ToListAsync()).ToHashSet();
-                    foreach (var conflicto in horarios.SelectMany(h => h.Conflictos)
-                        .Where(c => !permitidos.Contains(c.TurnoId)))
-                    {
-                        conflicto.TurnoId = 0;
-                        conflicto.Profesionales.Clear();
-                        conflicto.Pacientes.Clear();
-                    }
-                }
-
+                await OcultarParticipantesDeConflictos(horarios);
                 return Ok(horarios);
             }
             catch (ApplicationException ex)
@@ -476,6 +465,23 @@ namespace CentroSenderos_2026_Server.Controllers
                     "No pudimos consultar los horarios disponibles. " +
                     "Intentá nuevamente."
                 );
+            }
+        }
+
+        private async Task OcultarParticipantesDeConflictos(List<HorarioTurnoDTO> horarios)
+        {
+            if (!AlcanceProfesional.TieneAccesoCompleto(User))
+            {
+                var ids = horarios.SelectMany(h => h.Conflictos).Select(c => c.TurnoId).Distinct().ToArray();
+                var permitidos = (await TurnosPermitidos(incluirMixtos: true).Where(t => ids.Contains(t.Id))
+                    .Select(t => t.Id).ToListAsync()).ToHashSet();
+                foreach (var conflicto in horarios.SelectMany(h => h.Conflictos)
+                    .Where(c => !permitidos.Contains(c.TurnoId)))
+                {
+                    conflicto.TurnoId = 0;
+                    conflicto.Profesionales.Clear();
+                    conflicto.Pacientes.Clear();
+                }
             }
         }
 

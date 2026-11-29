@@ -36,7 +36,7 @@
     <p class="sugerencias-titulo">Horarios sugeridos <span>Cada 30 minutos</span></p>
     @if (!Sugeridos.Any())
     {
-        <p class="disponibilidad-ayuda">No hay horarios para la duración seleccionada.</p>
+        <p class="disponibilidad-ayuda">No hay horarios sugeridos. Podés consultar una hora personalizada arriba.</p>
     }
     else
     {
@@ -62,33 +62,33 @@
                 <button type="button" disabled="@(Disabled || pagina >= Paginas - 1)" aria-label="Horarios siguientes" @onclick="() => CambiarPagina(1)"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
             </nav>
         }
-        @if (ConflictoConsultado is { } consulta)
-        {
-            <section id="@identificadorConflicto" class="conflicto-panel" aria-live="polite" aria-label="Detalle del horario ocupado">
-                <header>
-                    <span class="conflicto-icono"><i class="bi bi-calendar-x" aria-hidden="true"></i></span>
-                    <div><h3>Conflicto a las @consulta.Hora</h3><p>Este inicio se superpone con @(consulta.Conflictos.Count == 1 ? "un turno existente" : "turnos existentes").</p></div>
-                    <button type="button" class="conflicto-cerrar" aria-label="Cerrar detalle del conflicto" @onclick="() => horaConsultada = null"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
-                </header>
-                @foreach (var conflicto in consulta.Conflictos)
-                {
-                    <article class="conflicto-turno">
-                        <div class="conflicto-rango"><i class="bi bi-clock" aria-hidden="true"></i>@conflicto.Inicio.ToString("HH:mm") — @conflicto.Fin.ToString("HH:mm")</div>
-                        <dl>
-                            <div><dt><i class="bi bi-door-open" aria-hidden="true"></i>Consultorio</dt><dd>@conflicto.Consultorio</dd></div>
-                            <div><dt><i class="bi bi-person-badge" aria-hidden="true"></i>Profesional</dt><dd>@string.Join(", ", conflicto.Profesionales)</dd></div>
-                            <div><dt><i class="bi bi-person" aria-hidden="true"></i>Paciente</dt><dd>@(conflicto.Pacientes.Count == 0 ? "Sin paciente" : string.Join(", ", conflicto.Pacientes))</dd></div>
-                        </dl>
-                        @if (conflicto.Motivos.Any()) { <p class="conflicto-motivos">@string.Join(" · ", conflicto.Motivos)</p> }
-                    </article>
-                }
-                <p class="conflicto-nota">Elegí un horario libre para continuar. Tu selección anterior se conserva.</p>
-            </section>
-        }
-        else
-        {
-            <p class="disponibilidad-ayuda"><i class="bi bi-info-circle" aria-hidden="true"></i>Podés consultar un horario ocupado para ver el motivo.</p>
-        }
+    }
+    @if (ConflictoConsultado is { } consulta)
+    {
+        <section id="@identificadorConflicto" class="conflicto-panel" aria-live="polite" aria-label="Detalle del horario ocupado">
+            <header>
+                <span class="conflicto-icono"><i class="bi bi-calendar-x" aria-hidden="true"></i></span>
+                <div><h3>Conflicto a las @consulta.Hora</h3><p>Este inicio se superpone con @(consulta.Conflictos.Count == 1 ? "un turno existente" : "turnos existentes").</p></div>
+                <button type="button" class="conflicto-cerrar" aria-label="Cerrar detalle del conflicto" @onclick="() => horaConsultada = null"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+            </header>
+            @foreach (var conflicto in consulta.Conflictos)
+            {
+                <article class="conflicto-turno">
+                    <div class="conflicto-rango"><i class="bi bi-clock" aria-hidden="true"></i>@conflicto.Inicio.ToString("HH:mm") — @conflicto.Fin.ToString("HH:mm")</div>
+                    <dl>
+                        <div><dt><i class="bi bi-door-open" aria-hidden="true"></i>Consultorio</dt><dd>@conflicto.Consultorio</dd></div>
+                        <div><dt><i class="bi bi-person-badge" aria-hidden="true"></i>Profesional</dt><dd>@string.Join(", ", conflicto.Profesionales)</dd></div>
+                        <div><dt><i class="bi bi-person" aria-hidden="true"></i>Paciente</dt><dd>@(conflicto.Pacientes.Count == 0 ? "Sin paciente" : string.Join(", ", conflicto.Pacientes))</dd></div>
+                    </dl>
+                    @if (conflicto.Motivos.Any()) { <p class="conflicto-motivos">@string.Join(" · ", conflicto.Motivos)</p> }
+                </article>
+            }
+            <p class="conflicto-nota">Elegí un horario libre para continuar. Tu selección anterior se conserva.</p>
+        </section>
+    }
+    else if (Sugeridos.Any())
+    {
+        <p class="disponibilidad-ayuda"><i class="bi bi-info-circle" aria-hidden="true"></i>Podés consultar un horario ocupado para ver el motivo.</p>
     }
 </div>
 

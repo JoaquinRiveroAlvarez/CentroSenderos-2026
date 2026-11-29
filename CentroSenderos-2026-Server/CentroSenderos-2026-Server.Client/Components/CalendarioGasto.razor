@@ -3,7 +3,7 @@
 @using System.Diagnostics.CodeAnalysis
 @using System.Globalization
 
-<div class="@ClaseCampo" @onkeydown="CerrarConEscape">
+<div class="@ClaseCampo" @onkeydown="CerrarConEscape" @onkeydown:stopPropagation="@(EnLinea && abierto)">
     <label for="@Id" id="@(Id + "-etiqueta")" class="periodo-etiqueta">@Etiqueta</label>
 
     @if (abierto && !Deshabilitado && !EnLinea)

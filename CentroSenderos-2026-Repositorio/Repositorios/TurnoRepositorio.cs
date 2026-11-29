@@ -817,30 +817,29 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
             }
         }
 
-        public async Task<List<string>> HorariosReprogramacion(int id, DateOnly fecha)
+        public async Task<List<HorarioTurnoDTO>> HorariosReprogramacion(int id, DateOnly fecha, TimeOnly? hora = null)
         {
             var turno = await CargarTurnoParaReprogramar(id);
             if (turno is null)
                 throw new ApplicationException("El turno ya no está reservado.");
 
-            var desde = DateTime.SpecifyKind(fecha.ToDateTime(new TimeOnly(8, 0)), DateTimeKind.Utc);
-            var hasta = desde.AddHours(12);
-            var duracion = turno.FechaFin - turno.FechaInicio;
             var ahora = HoraActualAgenda();
-            var ocupados = await TurnosQueBloqueanReprogramacion(turno)
-                .Where(otro => otro.FechaInicio < hasta && otro.FechaFin > desde)
-                .Select(otro => new { otro.FechaInicio, otro.FechaFin })
-                .ToListAsync();
-
-            var horarios = new List<string>();
-            for (var inicio = desde; hasta - inicio >= duracion; inicio = inicio.AddMinutes(5))
+            if (hora.HasValue)
             {
-                if (inicio > ahora && inicio != turno.FechaInicio &&
-                    ocupados.All(otro => otro.FechaInicio >= inicio + duracion || otro.FechaFin <= inicio))
-                    horarios.Add(inicio.ToString("HH:mm"));
+                var inicio = fecha.ToDateTime(hora.Value);
+                if (inicio <= ahora || inicio == turno.FechaInicio)
+                    throw new ApplicationException("Elegí un horario futuro distinto del horario actual.");
             }
 
-            return horarios;
+            var horarios = await ConstruirHorarios(fecha, turno.FechaFin - turno.FechaInicio, turno.TipoConsultorioId,
+                turno.TurnoProfesionales.Select(p => p.ProfesionalId).ToList(), PacientesActivos(turno),
+                TurnosQueBloqueanReprogramacion(turno), 30, hora);
+
+            return horarios.Where(h =>
+            {
+                var inicio = fecha.ToDateTime(TimeOnly.ParseExact(h.Hora, "HH:mm"));
+                return inicio > ahora && inicio != turno.FechaInicio;
+            }).ToList();
         }
 
         public async Task<DateTime?> ReprogramarTurno(int id, TurnoReprogramacionDTO cambio)
@@ -890,9 +889,12 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
         private IQueryable<Turno> TurnosQueBloqueanReprogramacion(Turno turno) =>
             ConsultarTurnosQueBloquean(turno.TipoConsultorioId,
                 turno.TurnoProfesionales.Select(p => p.ProfesionalId).ToList(),
-                turno.TurnoPacientes.Where(p => p.EstadoRegistro == EnumEstadoRegistro.activo)
-                    .Select(p => p.PacienteId).ToList())
+                PacientesActivos(turno))
                 .Where(otro => otro.Id != turno.Id);
+
+        private static List<int> PacientesActivos(Turno turno) =>
+            turno.TurnoPacientes.Where(p => p.EstadoRegistro == EnumEstadoRegistro.activo)
+                .Select(p => p.PacienteId).ToList();
 
         private static DateTime HoraActualAgenda() =>
             TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, "America/Argentina/Cordoba");
@@ -918,12 +920,21 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                 );
             }
 
-            var duracionMinutos = tipoTurno.DuracionMinutos;
+            var turnos = ConsultarTurnosQueBloquean(consultorioId, profesionalIds, pacienteIds)
+                .Where(t => !turnoIdExcluir.HasValue || t.Id != turnoIdExcluir.Value);
+            return await ConstruirHorarios(fecha, TimeSpan.FromMinutes(tipoTurno.DuracionMinutos),
+                consultorioId, profesionalIds, pacienteIds, turnos, intervaloMinutos, hora);
+        }
+
+        private static async Task<List<HorarioTurnoDTO>> ConstruirHorarios(
+            DateOnly fecha, TimeSpan duracion, int consultorioId, List<int> profesionalIds, List<int> pacienteIds,
+            IQueryable<Turno> turnos, int intervaloMinutos, TimeOnly? hora)
+        {
             var horaInicioDia = new TimeOnly(8, 0);
             var horaFinDia = new TimeOnly(20, 0);
-            if (duracionMinutos <= 0) throw new ApplicationException("La duración del turno no es válida.");
+            if (duracion <= TimeSpan.Zero) throw new ApplicationException("La duración del turno no es válida.");
             if (hora.HasValue && (hora.Value.Second != 0 || hora.Value.Ticks % TimeSpan.TicksPerMinute != 0 ||
-                hora.Value < horaInicioDia || hora.Value.ToTimeSpan().TotalMinutes + duracionMinutos > 20 * 60))
+                hora.Value < horaInicioDia || hora.Value.ToTimeSpan() + duracion > horaFinDia.ToTimeSpan()))
                 throw new ApplicationException("Elegí una hora desde las 08:00 que permita finalizar el turno a las 20:00 como máximo.");
 
             var fechaInicioDiaUtc = DateTime.SpecifyKind(
@@ -936,15 +947,7 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                 DateTimeKind.Utc
             );
 
-            var turnosQueBloquean = await ConsultarTurnosQueBloquean(
-                    consultorioId,
-                    profesionalIds,
-                    pacienteIds
-                )
-                .Where(turno =>
-                    !turnoIdExcluir.HasValue ||
-                    turno.Id != turnoIdExcluir.Value
-                )
+            var turnosQueBloquean = await turnos
                 .Where(turno =>
                     turno.FechaInicio < fechaFinDiaUtc &&
                     turno.FechaFin > fechaInicioDiaUtc
@@ -971,7 +974,7 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
             var paso = intervaloMinutos > 0 ? intervaloMinutos : 5;
 
             var primerMinuto = hora.HasValue ? hora.Value.Hour * 60 + hora.Value.Minute : minutosInicioDia;
-            var ultimoMinuto = hora.HasValue ? primerMinuto : minutosFinDia - duracionMinutos;
+            var ultimoMinuto = hora.HasValue ? primerMinuto : minutosFinDia - duracion.TotalMinutes;
             for (var m = primerMinuto; m <= ultimoMinuto; m += paso)
             {
                 var horaActual = new TimeOnly(m / 60, m % 60);
@@ -982,7 +985,7 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                 );
 
                 var fechaFinTurnoUtc =
-                    fechaInicioTurnoUtc.AddMinutes(duracionMinutos);
+                    fechaInicioTurnoUtc + duracion;
 
                 horariosDisponibles.Add(new HorarioTurnoDTO
                 {

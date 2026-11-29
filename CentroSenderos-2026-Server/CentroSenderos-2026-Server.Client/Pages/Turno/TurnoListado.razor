@@ -8,7 +8,7 @@
 @inject NavigationManager Nav
 @rendermode InteractiveAuto
 
-<div class="agenda-page">
+<div class="agenda-page" inert="@mostrarReprogramacion">
 
     @if (mostrarMensajeResultado && Estado == "creado")
     {
@@ -536,7 +536,7 @@
 
 @if (mostrarDetalle && turnoSeleccionado is not null)
 {
-    <div class="detalle-turno-fondo"
+    <div class="detalle-turno-fondo" inert="@mostrarReprogramacion"
          @onclick="CerrarDetalle">
 
         <section class="detalle-turno-modal"
@@ -868,90 +868,7 @@
 
             </section>
 
-            @if (mostrarReprogramacion)
-            {
-                <section class="detalle-cambio-estado reprogramacion-turno" aria-labelledby="titulo-reprogramacion">
-                    <header class="reprogramacion-encabezado">
-                        <span class="reprogramacion-icono">
-                            <i class="bi bi-calendar-event" aria-hidden="true"></i>
-                        </span>
-                        <div>
-                            <h3 id="titulo-reprogramacion" class="detalle-estado-titulo">Reprogramar turno</h3>
-                            @if (turnoSeleccionado.SerieTurnoId.HasValue)
-                            {
-                                <p>Solo se moverá este turno de la serie.</p>
-                            }
-                        </div>
-                    </header>
-
-                    <div class="reprogramacion-resumen">
-                        <div>
-                            <span>Horario actual</span>
-                            <strong>@turnoSeleccionado.FechaInicio.ToString("dd/MM/yyyy · HH:mm")</strong>
-                        </div>
-                        <i class="bi bi-arrow-right" aria-hidden="true"></i>
-                        <div>
-                            <span>Nuevo horario</span>
-                            <strong>@(string.IsNullOrEmpty(horaReprogramacion)
-                                ? "Por elegir"
-                                : $"{fechaReprogramacion:dd/MM/yyyy} · {horaReprogramacion}")</strong>
-                        </div>
-                    </div>
-
-                    <div class="reprogramacion-campos">
-                        <CalendarioGasto TFecha="DateTime" Id="fecha-reprogramacion" Etiqueta="Nueva fecha"
-                                         EnLinea="true" FechaMinima="fechaMinimaReprogramacion"
-                                         FechaHoy="fechaMinimaReprogramacion" Deshabilitado="GuardandoDetalle"
-                                         @bind-Value="fechaReprogramacion" @bind-Value:after="CargarHorariosReprogramacion" />
-                        <label>
-                            Horario disponible
-                            <select @bind="horaReprogramacion"
-                                    disabled="@(GuardandoDetalle || horariosReprogramacion.Count == 0)">
-                                <option value="">Elegí un horario</option>
-                                @foreach (var hora in horariosReprogramacion)
-                                {
-                                    <option value="@hora">@hora</option>
-                                }
-                            </select>
-                        </label>
-                    </div>
-
-                    @if (cargandoHorariosReprogramacion)
-                    {
-                        <p role="status">Buscando horarios disponibles…</p>
-                    }
-                    else if (!string.IsNullOrEmpty(mensajeReprogramacion))
-                    {
-                        <p class="detalle-estado-mensaje @(errorReprogramacion ? "es-error" : "")" role="status">
-                            @mensajeReprogramacion
-                        </p>
-                    }
-
-                    <div class="detalle-estado-pie reprogramacion-acciones">
-                        @if (errorReprogramacion && fechaReprogramacion >= fechaMinimaReprogramacion)
-                        {
-                            <button type="button" class="detalle-btn-cerrar"
-                                    disabled="@GuardandoDetalle" @onclick="CargarHorariosReprogramacion">
-                                Actualizar horarios
-                            </button>
-                        }
-                        <button type="button" class="detalle-btn-cerrar"
-                                disabled="@GuardandoDetalle" @onclick="LimpiarReprogramacion">
-                            Volver
-                        </button>
-                        <button type="button" class="detalle-estado-guardar"
-                                disabled="@(GuardandoDetalle || string.IsNullOrEmpty(horaReprogramacion))"
-                                @onclick="ConfirmarReprogramacion">
-                            @(guardandoReprogramacion
-                                ? "Guardando…"
-                                : string.IsNullOrEmpty(horaReprogramacion)
-                                    ? "Confirmar cambio"
-                                    : $"Mover al {fechaReprogramacion:dd/MM/yyyy} a las {horaReprogramacion}")
-                        </button>
-                    </div>
-                </section>
-            }
-            else if (!string.IsNullOrEmpty(mensajeReprogramacion))
+            @if (!mostrarReprogramacion && !string.IsNullOrEmpty(mensajeReprogramacion))
             {
                 <p class="detalle-estado-mensaje" role="status">@mensajeReprogramacion</p>
             }
@@ -967,7 +884,7 @@
 
                 @if (turnoSeleccionado.EstadoTurno == EnumEstadoTurno.reservado && !mostrarReprogramacion)
                 {
-                    <button type="button" class="detalle-btn-editar detalle-btn-duplicar"
+                    <button type="button" class="detalle-btn-editar detalle-btn-duplicar" @ref="botonAbrirReprogramacion"
                             disabled="@GuardandoDetalle" @onclick="AbrirReprogramacion">
                         <i class="bi bi-calendar-event" aria-hidden="true"></i>
                         <span>Reprogramar</span>
@@ -1064,6 +981,95 @@
         </section>
 
     </div>
+}
+
+@if (mostrarReprogramacion && turnoSeleccionado is not null)
+{
+    <div class="modal-backdrop-custom reprogramacion-fondo" inert="@mostrarDescarteReprogramacion"
+         @onclick="SolicitarCierreReprogramacion">
+        <section class="reprogramacion-turno" role="dialog" aria-modal="true"
+                 aria-labelledby="titulo-reprogramacion" @onclick:stopPropagation="true"
+                 @onkeydown="ManejarTeclaReprogramacion">
+            <header class="reprogramacion-encabezado">
+                <span class="reprogramacion-icono">
+                    <i class="bi bi-calendar-event" aria-hidden="true"></i>
+                </span>
+                <div>
+                    <h2 id="titulo-reprogramacion" tabindex="-1" @ref="tituloReprogramacion">Reprogramar turno</h2>
+                    @if (turnoSeleccionado.SerieTurnoId.HasValue)
+                    {
+                        <p>Solo se moverá este turno de la serie.</p>
+                    }
+                </div>
+                <button type="button" class="reprogramacion-cerrar" aria-label="Cerrar reprogramación"
+                        disabled="@guardandoReprogramacion" @onclick="SolicitarCierreReprogramacion">
+                    <i class="bi bi-x-lg" aria-hidden="true"></i>
+                </button>
+            </header>
+
+            <div class="reprogramacion-resumen">
+                <div>
+                    <span>Horario actual</span>
+                    <strong>@turnoSeleccionado.FechaInicio.ToString("dd/MM/yyyy · HH:mm")</strong>
+                </div>
+                <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                <div>
+                    <span>Nuevo horario</span>
+                    <strong>@(string.IsNullOrEmpty(horaReprogramacion)
+                        ? "Por elegir"
+                        : $"{fechaReprogramacion:dd/MM/yyyy} · {horaReprogramacion}")</strong>
+                </div>
+            </div>
+
+            <div class="reprogramacion-fecha">
+                <CalendarioGasto TFecha="DateTime" Id="fecha-reprogramacion" Etiqueta="Nueva fecha"
+                                 EnLinea="true" FechaMinima="fechaMinimaReprogramacion"
+                                 FechaHoy="fechaMinimaReprogramacion" Deshabilitado="GuardandoDetalle"
+                                 @bind-Value="fechaReprogramacion" @bind-Value:after="CargarHorariosReprogramacion" />
+            </div>
+
+            @if (cargandoHorariosReprogramacion)
+            {
+                <p role="status">Buscando horarios disponibles…</p>
+            }
+            else if (horariosReprogramacionCargados)
+            {
+                <SelectorHorario Horarios="@horariosReprogramacion" HoraSeleccionada="@horaReprogramacion"
+                                 Disabled="@GuardandoDetalle" Seleccionado="SeleccionarHoraReprogramacion"
+                                 ConsultarHora="ConsultarHoraReprogramacion" />
+            }
+
+            @if (errorReprogramacion)
+            {
+                <p class="detalle-estado-mensaje es-error" role="alert">@mensajeReprogramacion</p>
+            }
+
+            <footer class="detalle-estado-pie reprogramacion-acciones">
+                @if (errorReprogramacion)
+                {
+                    <button type="button" class="detalle-btn-cerrar"
+                            disabled="@GuardandoDetalle" @onclick="CargarHorariosReprogramacion">
+                        Actualizar horarios
+                    </button>
+                }
+                <button type="button" class="detalle-btn-cerrar"
+                        disabled="@guardandoReprogramacion" @onclick="SolicitarCierreReprogramacion">
+                    Volver
+                </button>
+                <button type="button" class="detalle-estado-guardar"
+                        disabled="@(GuardandoDetalle || string.IsNullOrEmpty(horaReprogramacion))"
+                        @onclick="ConfirmarReprogramacion">
+                    @(guardandoReprogramacion ? "Guardando…" : "Confirmar cambio")
+                </button>
+            </footer>
+        </section>
+    </div>
+
+    @if (mostrarDescarteReprogramacion)
+    {
+        <ConfirmacionDescarte Mensaje="El turno conservará su horario actual."
+                              OnContinuar="ContinuarReprogramacion" OnDescartar="DescartarReprogramacion" />
+    }
 }
 
 @code {
@@ -1245,6 +1251,13 @@
     private bool mostrarDetalle;
 
     private bool mostrarReprogramacion;
+    private bool mostrarDescarteReprogramacion;
+    private bool horariosReprogramacionCargados;
+    private bool enfocarReprogramacion;
+    private bool enfocarBotonReprogramacion;
+    private int versionReprogramacion;
+    private ElementReference tituloReprogramacion;
+    private ElementReference botonAbrirReprogramacion;
     private bool cargandoHorariosReprogramacion;
     private bool guardandoReprogramacion;
     private bool errorReprogramacion;
@@ -1252,7 +1265,7 @@
     private DateTime fechaReprogramacion;
     private string horaReprogramacion = string.Empty;
     private string mensajeReprogramacion = string.Empty;
-    private List<string> horariosReprogramacion = new();
+    private List<HorarioTurnoDTO> horariosReprogramacion = new();
     private bool mostrarMensajeResultado = true;
 
     private const int FiltroSinPaciente = 0;
@@ -2268,30 +2281,29 @@
         var fechaActual = turnoSeleccionado.FechaInicio.Date;
         fechaReprogramacion = fechaActual < fechaMinimaReprogramacion ? fechaMinimaReprogramacion : fechaActual;
         mostrarReprogramacion = true;
+        enfocarReprogramacion = true;
         await CargarHorariosReprogramacion();
     }
+
+    private string UrlHorariosReprogramacion(int id) =>
+        $"api/turno/{id}/reprogramacion/horarios?fecha={fechaReprogramacion:yyyy-MM-dd}";
 
     private async Task CargarHorariosReprogramacion()
     {
         if (GuardandoDetalle || turnoSeleccionado is null)
             return;
 
+        var version = ++versionReprogramacion;
         horaReprogramacion = string.Empty;
-        horariosReprogramacion.Clear();
+        horariosReprogramacionCargados = false;
         mensajeReprogramacion = string.Empty;
         errorReprogramacion = false;
-        if (fechaReprogramacion < fechaMinimaReprogramacion)
-        {
-            errorReprogramacion = true;
-            mensajeReprogramacion = "Elegí la fecha de hoy o una fecha futura.";
-            return;
-        }
-
         cargandoHorariosReprogramacion = true;
         try
         {
-            var respuesta = await Http.Get<List<string>>(
-                $"api/turno/{turnoSeleccionado.Id}/reprogramacion/horarios?fecha={fechaReprogramacion:yyyy-MM-dd}");
+            var respuesta = await Http.Get<List<HorarioTurnoDTO>>(UrlHorariosReprogramacion(turnoSeleccionado.Id));
+            if (version != versionReprogramacion)
+                return;
 
             if (respuesta.Error)
             {
@@ -2301,24 +2313,51 @@
             }
 
             horariosReprogramacion = respuesta.Respuesta ?? new();
-            if (horariosReprogramacion.Count == 0)
-                mensajeReprogramacion = "No hay horarios disponibles para ese día.";
+            horariosReprogramacionCargados = true;
         }
         catch
         {
-            errorReprogramacion = true;
-            mensajeReprogramacion = "No pudimos consultar los horarios. Intentá nuevamente.";
+            if (version == versionReprogramacion)
+            {
+                errorReprogramacion = true;
+                mensajeReprogramacion = "No pudimos consultar los horarios. Intentá nuevamente.";
+            }
         }
         finally
         {
-            cargandoHorariosReprogramacion = false;
+            if (version == versionReprogramacion)
+                cargandoHorariosReprogramacion = false;
         }
+    }
+
+    private async Task<HorarioTurnoDTO?> ConsultarHoraReprogramacion(string hora)
+    {
+        if (GuardandoDetalle || turnoSeleccionado is null || mostrarDescarteReprogramacion)
+            return null;
+
+        var version = versionReprogramacion;
+        var respuesta = await Http.Get<List<HorarioTurnoDTO>>(
+            $"{UrlHorariosReprogramacion(turnoSeleccionado.Id)}&hora={Uri.EscapeDataString(hora)}");
+
+        if (version != versionReprogramacion)
+            return null;
+        if (respuesta.Error)
+            throw new ApplicationException(respuesta.ObtenerError());
+
+        return respuesta.Respuesta?.SingleOrDefault();
+    }
+
+    private void SeleccionarHoraReprogramacion(string hora)
+    {
+        horaReprogramacion = hora;
+        errorReprogramacion = false;
+        mensajeReprogramacion = string.Empty;
     }
 
     private async Task ConfirmarReprogramacion()
     {
         if (GuardandoDetalle || turnoSeleccionado is null ||
-            !horariosReprogramacion.Contains(horaReprogramacion) ||
+            mostrarDescarteReprogramacion ||
             !TimeOnly.TryParseExact(horaReprogramacion, "HH:mm", CultureInfo.InvariantCulture,
                 DateTimeStyles.None, out var hora))
             return;
@@ -2345,6 +2384,7 @@
             turno.FechaFin = respuesta.Respuesta;
             SeleccionarFecha(turno.FechaInicio);
             LimpiarReprogramacion();
+            enfocarBotonReprogramacion = true;
             mensajeReprogramacion = $"Turno reprogramado para el {turno.FechaInicio:dd/MM/yyyy} a las {turno.FechaInicio:HH:mm}.";
         }
         catch
@@ -2360,11 +2400,40 @@
 
     private void LimpiarReprogramacion()
     {
+        versionReprogramacion++;
         mostrarReprogramacion = false;
+        enfocarReprogramacion = false;
+        mostrarDescarteReprogramacion = false;
+        cargandoHorariosReprogramacion = false;
+        horariosReprogramacionCargados = false;
         mensajeReprogramacion = string.Empty;
         horaReprogramacion = string.Empty;
-        horariosReprogramacion.Clear();
+        horariosReprogramacion = new();
         errorReprogramacion = false;
+    }
+
+    private void SolicitarCierreReprogramacion()
+    {
+        if (!guardandoReprogramacion)
+            mostrarDescarteReprogramacion = true;
+    }
+
+    private void ManejarTeclaReprogramacion(KeyboardEventArgs evento)
+    {
+        if (evento.Key == "Escape")
+            SolicitarCierreReprogramacion();
+    }
+
+    private void ContinuarReprogramacion()
+    {
+        mostrarDescarteReprogramacion = false;
+        enfocarReprogramacion = true;
+    }
+
+    private void DescartarReprogramacion()
+    {
+        LimpiarReprogramacion();
+        enfocarBotonReprogramacion = true;
     }
 
     private void EditarTurnoSeleccionado()
@@ -2509,6 +2578,17 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (enfocarReprogramacion)
+        {
+            enfocarReprogramacion = false;
+            await tituloReprogramacion.FocusAsync();
+        }
+        else if (enfocarBotonReprogramacion)
+        {
+            enfocarBotonReprogramacion = false;
+            await botonAbrirReprogramacion.FocusAsync();
+        }
+
         if (!firstRender || string.IsNullOrWhiteSpace(Estado))
         {
             return;

@@ -3244,12 +3244,24 @@
 /* #endregion */
 
 /* #region Reprogramación */
-.detalle-turno-modal .reprogramacion-turno {
+.reprogramacion-fondo {
+    z-index: 1110;
+    padding: 14px;
+}
+
+.reprogramacion-turno {
     display: grid;
     gap: 14px;
-    border-color: #dce4d8;
-    border-radius: 14px;
-    background: #f9faf6;
+    width: min(100%, 680px);
+    max-height: calc(100dvh - 28px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    box-sizing: border-box;
+    padding: clamp(14px, 3vw, 24px);
+    border: 1px solid #dce4d8;
+    border-radius: 16px;
+    background: #faf8f5;
+    box-shadow: 0 20px 60px rgb(28 37 29 / 22%);
 }
 
 .reprogramacion-encabezado {
@@ -3258,12 +3270,14 @@
     gap: 12px;
 }
 
-.reprogramacion-encabezado h3,
-.reprogramacion-turno p {
+.reprogramacion-encabezado h2 {
     margin: 0;
+    color: #3c5734;
+    font-size: 19px;
 }
 
-.reprogramacion-turno p {
+.reprogramacion-encabezado p {
+    margin: 4px 0 0;
     color: #586254;
     font-size: 13px;
 }
@@ -3295,8 +3309,7 @@
     gap: 4px;
 }
 
-.reprogramacion-resumen span,
-.reprogramacion-campos label {
+.reprogramacion-resumen span {
     color: #647b5b;
     font-size: 12px;
     font-weight: 500;
@@ -3307,40 +3320,31 @@
     font-size: 13px;
 }
 
-.reprogramacion-campos {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-    gap: 12px;
+.reprogramacion-fecha {
+    width: min(100%, 310px);
 }
 
-.reprogramacion-campos label {
-    display: grid;
-    gap: 6px;
-}
-
-.reprogramacion-campos select {
-    width: 100%;
-    min-height: 38px;
-    padding: 8px 12px;
-    border: 1px solid #dedbd4;
-    border-radius: 20px;
+.reprogramacion-cerrar {
+    flex: 0 0 36px;
+    height: 36px;
+    margin-left: auto;
+    border: 1px solid #dce4d8;
+    border-radius: 9px;
     background: #fff;
-    color: #444;
-    font: inherit;
-    font-size: 13px;
+    color: #556f4f;
+    cursor: pointer;
 }
 
-.reprogramacion-campos select:focus-visible {
+.reprogramacion-cerrar:hover:not(:disabled) {
+    background: #e6ede3;
+}
+
+.reprogramacion-cerrar:focus-visible {
     outline: 2px solid #647b5b;
     outline-offset: 2px;
 }
 
-.reprogramacion-campos select:disabled {
-    opacity: .65;
-}
-
-.detalle-turno-modal .reprogramacion-acciones {
+.reprogramacion-acciones {
     flex-wrap: wrap;
     justify-content: flex-end;
     margin-top: 0;
@@ -3349,10 +3353,6 @@
 }
 
 @media (max-width: 550px) {
-    .reprogramacion-campos {
-        grid-template-columns: minmax(0, 1fr);
-    }
-
     .reprogramacion-acciones button {
         flex: 1 1 auto;
     }
