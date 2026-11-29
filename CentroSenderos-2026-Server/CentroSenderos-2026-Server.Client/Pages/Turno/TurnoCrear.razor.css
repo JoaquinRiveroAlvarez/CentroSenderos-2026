@@ -1394,7 +1394,8 @@ button:focus-visible {
     display: none;
 }
 
-.proximos-huecos summary > i:first-child {
+.proximos-huecos-icono {
+    position: relative;
     display: grid;
     flex: 0 0 32px;
     height: 32px;
@@ -1403,6 +1404,17 @@ button:focus-visible {
     background: #e8f0e5;
     color: #526d4c;
     font-size: .95rem;
+}
+
+.proximos-huecos-reloj {
+    position: absolute;
+    right: 4px;
+    bottom: 4px;
+    border-radius: 50%;
+    background: #e8f0e5;
+    box-shadow: 0 0 0 1px #e8f0e5;
+    font-size: .625rem;
+    line-height: 1;
 }
 
 .proximos-huecos-chevron {

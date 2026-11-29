@@ -708,7 +708,10 @@
 
                     <details class="proximos-huecos" open="@mostrarProximosHuecos">
                         <summary @onclick="AlternarProximosHuecos" @onclick:preventDefault="true">
-                            <i class="bi bi-calendar-search" aria-hidden="true"></i>
+                            <span class="proximos-huecos-icono" aria-hidden="true">
+                                <i class="bi bi-calendar3"></i>
+                                <i class="bi bi-clock-fill proximos-huecos-reloj"></i>
+                            </span>
                             <span>Buscar próximos horarios</span>
                             <i class="bi bi-chevron-down proximos-huecos-chevron" aria-hidden="true"></i>
                         </summary>
