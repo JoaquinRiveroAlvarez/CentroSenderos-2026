@@ -10,6 +10,8 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
         Task<TurnoDTO?> SelectPorId(int id); // Para edición
         Task<List<TurnoListadoDTO>> SelectListaTurnos(); // Para listados
         Task<int> InsertarTurno(TurnoDTO dto);
+        Task<List<HorarioTurnoDTO>> HorariosReprogramacion(int id, DateOnly fecha, TimeOnly? hora = null);
+        Task<DateTime?> ReprogramarTurno(int id, TurnoReprogramacionDTO cambio);
         Task<bool> ActualizarTurno(int id, TurnoDTO dto);
         //Task<List<TimeOnly>> HorariosDisponibles(
         //     DateOnly fecha,

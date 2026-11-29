@@ -189,7 +189,7 @@
     cursor: pointer;
 }
 
-    .periodo-calendario-dia:hover {
+    .periodo-calendario-dia:hover:not(:disabled) {
         border-color: #d4ddd1;
         background: #edf3eb;
         color: #435f3e;
@@ -215,6 +215,21 @@
             color: #fff;
         }
 
+    .periodo-calendario-dia:disabled,
+    .periodo-calendario-footer button:disabled {
+        opacity: .45;
+        cursor: not-allowed;
+    }
+
+.periodo-en-linea .periodo-calendario {
+    position: static;
+    width: min(100%, 310px);
+    max-width: 100%;
+    max-height: none;
+    margin-top: 4px;
+    box-shadow: 0 6px 18px rgb(48 52 46 / 9%);
+}
+
 /* Acciones inferiores */
 .periodo-calendario-footer {
     display: flex;
@@ -237,7 +252,7 @@
         cursor: pointer;
     }
 
-        .periodo-calendario-footer button:hover {
+        .periodo-calendario-footer button:hover:not(:disabled) {
             border-color: #647b5b;
             background: #dfe8dc;
         }

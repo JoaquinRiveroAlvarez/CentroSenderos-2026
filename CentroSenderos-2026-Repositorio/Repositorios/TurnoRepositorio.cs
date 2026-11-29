@@ -817,6 +817,88 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
             }
         }
 
+        public async Task<List<HorarioTurnoDTO>> HorariosReprogramacion(int id, DateOnly fecha, TimeOnly? hora = null)
+        {
+            var turno = await CargarTurnoParaReprogramar(id);
+            if (turno is null)
+                throw new ApplicationException("El turno ya no está reservado.");
+
+            var ahora = HoraActualAgenda();
+            if (hora.HasValue)
+            {
+                var inicio = fecha.ToDateTime(hora.Value);
+                if (inicio <= ahora || inicio == turno.FechaInicio)
+                    throw new ApplicationException("Elegí un horario futuro distinto del horario actual.");
+            }
+
+            var horarios = await ConstruirHorarios(fecha, turno.FechaFin - turno.FechaInicio, turno.TipoConsultorioId,
+                turno.TurnoProfesionales.Select(p => p.ProfesionalId).ToList(), PacientesActivos(turno),
+                TurnosQueBloqueanReprogramacion(turno), 30, hora);
+
+            return horarios.Where(h =>
+            {
+                var inicio = fecha.ToDateTime(TimeOnly.ParseExact(h.Hora, "HH:mm"));
+                return inicio > ahora && inicio != turno.FechaInicio;
+            }).ToList();
+        }
+
+        public async Task<DateTime?> ReprogramarTurno(int id, TurnoReprogramacionDTO cambio)
+        {
+            await using var transaccion = await context.Database
+                .BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+            var turno = await CargarTurnoParaReprogramar(id);
+            if (turno is null)
+                return null;
+
+            if (turno.FechaInicio != cambio.InicioOriginal)
+                throw new ApplicationException("El horario del turno cambió. Volvé a abrir el detalle.");
+
+            var inicio = DateTime.SpecifyKind(cambio.Fecha.ToDateTime(cambio.Hora), DateTimeKind.Utc);
+            var duracion = turno.FechaFin - turno.FechaInicio;
+            if (inicio <= HoraActualAgenda() || inicio == turno.FechaInicio ||
+                cambio.Hora < new TimeOnly(8, 0) || cambio.Hora.Ticks % TimeSpan.TicksPerMinute != 0 ||
+                cambio.Hora.ToTimeSpan() + duracion > TimeSpan.FromHours(20))
+                throw new ApplicationException("Elegí otro horario futuro entre las 08:00 y las 20:00.");
+
+            var fin = inicio + duracion;
+            if (await TurnosQueBloqueanReprogramacion(turno)
+                .AnyAsync(otro => otro.FechaInicio < fin && otro.FechaFin > inicio))
+                throw new ApplicationException("Ese horario ya está ocupado. Elegí otro.");
+
+            turno.FechaInicio = inicio;
+            turno.FechaFin = fin;
+            await context.SaveChangesAsync();
+            await transaccion.CommitAsync();
+            return fin;
+        }
+
+        private async Task<Turno?> CargarTurnoParaReprogramar(int id)
+        {
+            var turno = await context.Turnos
+                .Include(t => t.TurnoProfesionales)
+                .Include(t => t.TurnoPacientes)
+                .FirstOrDefaultAsync(t => t.Id == id && t.EstadoRegistro == EnumEstadoRegistro.activo &&
+                    t.EstadoTurno == EnumEstadoTurno.reservado);
+
+            if (turno is not null && turno.FechaFin <= turno.FechaInicio)
+                throw new ApplicationException("La duración del turno no es válida.");
+
+            return turno;
+        }
+
+        private IQueryable<Turno> TurnosQueBloqueanReprogramacion(Turno turno) =>
+            ConsultarTurnosQueBloquean(turno.TipoConsultorioId,
+                turno.TurnoProfesionales.Select(p => p.ProfesionalId).ToList(),
+                PacientesActivos(turno))
+                .Where(otro => otro.Id != turno.Id);
+
+        private static List<int> PacientesActivos(Turno turno) =>
+            turno.TurnoPacientes.Where(p => p.EstadoRegistro == EnumEstadoRegistro.activo)
+                .Select(p => p.PacienteId).ToList();
+
+        private static DateTime HoraActualAgenda() =>
+            TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, "America/Argentina/Cordoba");
+
         public async Task<List<TimeOnly>> HorariosDisponibles(DateOnly fecha, int tipoTurnoId, int consultorioId, List<int>? profesionalIds = null, List<int>? pacienteIds = null, int? turnoIdExcluir = null, int intervaloMinutos = 5)
         {
             var horarios = await HorariosConOcupacion(fecha, tipoTurnoId, consultorioId, profesionalIds, pacienteIds, turnoIdExcluir, intervaloMinutos);
@@ -838,12 +920,21 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                 );
             }
 
-            var duracionMinutos = tipoTurno.DuracionMinutos;
+            var turnos = ConsultarTurnosQueBloquean(consultorioId, profesionalIds, pacienteIds)
+                .Where(t => !turnoIdExcluir.HasValue || t.Id != turnoIdExcluir.Value);
+            return await ConstruirHorarios(fecha, TimeSpan.FromMinutes(tipoTurno.DuracionMinutos),
+                consultorioId, profesionalIds, pacienteIds, turnos, intervaloMinutos, hora);
+        }
+
+        private static async Task<List<HorarioTurnoDTO>> ConstruirHorarios(
+            DateOnly fecha, TimeSpan duracion, int consultorioId, List<int> profesionalIds, List<int> pacienteIds,
+            IQueryable<Turno> turnos, int intervaloMinutos, TimeOnly? hora)
+        {
             var horaInicioDia = new TimeOnly(8, 0);
             var horaFinDia = new TimeOnly(20, 0);
-            if (duracionMinutos <= 0) throw new ApplicationException("La duración del turno no es válida.");
+            if (duracion <= TimeSpan.Zero) throw new ApplicationException("La duración del turno no es válida.");
             if (hora.HasValue && (hora.Value.Second != 0 || hora.Value.Ticks % TimeSpan.TicksPerMinute != 0 ||
-                hora.Value < horaInicioDia || hora.Value.ToTimeSpan().TotalMinutes + duracionMinutos > 20 * 60))
+                hora.Value < horaInicioDia || hora.Value.ToTimeSpan() + duracion > horaFinDia.ToTimeSpan()))
                 throw new ApplicationException("Elegí una hora desde las 08:00 que permita finalizar el turno a las 20:00 como máximo.");
 
             var fechaInicioDiaUtc = DateTime.SpecifyKind(
@@ -856,15 +947,7 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                 DateTimeKind.Utc
             );
 
-            var turnosQueBloquean = await ConsultarTurnosQueBloquean(
-                    consultorioId,
-                    profesionalIds,
-                    pacienteIds
-                )
-                .Where(turno =>
-                    !turnoIdExcluir.HasValue ||
-                    turno.Id != turnoIdExcluir.Value
-                )
+            var turnosQueBloquean = await turnos
                 .Where(turno =>
                     turno.FechaInicio < fechaFinDiaUtc &&
                     turno.FechaFin > fechaInicioDiaUtc
@@ -891,7 +974,7 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
             var paso = intervaloMinutos > 0 ? intervaloMinutos : 5;
 
             var primerMinuto = hora.HasValue ? hora.Value.Hour * 60 + hora.Value.Minute : minutosInicioDia;
-            var ultimoMinuto = hora.HasValue ? primerMinuto : minutosFinDia - duracionMinutos;
+            var ultimoMinuto = hora.HasValue ? primerMinuto : minutosFinDia - duracion.TotalMinutes;
             for (var m = primerMinuto; m <= ultimoMinuto; m += paso)
             {
                 var horaActual = new TimeOnly(m / 60, m % 60);
@@ -902,7 +985,7 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                 );
 
                 var fechaFinTurnoUtc =
-                    fechaInicioTurnoUtc.AddMinutes(duracionMinutos);
+                    fechaInicioTurnoUtc + duracion;
 
                 horariosDisponibles.Add(new HorarioTurnoDTO
                 {

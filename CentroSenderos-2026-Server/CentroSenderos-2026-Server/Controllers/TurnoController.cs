@@ -315,6 +315,54 @@ namespace CentroSenderos_2026_Server.Controllers
             }
         }
 
+        [HttpGet("{id:int}/reprogramacion/horarios")]
+        public async Task<ActionResult<List<HorarioTurnoDTO>>> GetHorariosReprogramacion(int id, DateOnly fecha, TimeOnly? hora = null)
+        {
+            try
+            {
+                if (!await PuedeGestionarTurno(id))
+                    return NotFound();
+
+                var horarios = await repositorio.HorariosReprogramacion(id, fecha, hora);
+                await OcultarParticipantesDeConflictos(horarios);
+                return Ok(horarios);
+            }
+            catch (ApplicationException ex)
+            {
+                return BadRequest(new RespuestaDTO { mensaje = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return ErrorInterno(ex, "consultar la reprogramación",
+                    "No pudimos consultar los horarios disponibles. Intentá nuevamente.");
+            }
+        }
+
+        [HttpPut("{id:int}/reprogramacion")]
+        public async Task<ActionResult<DateTime>> Reprogramar(int id, TurnoReprogramacionDTO cambio)
+        {
+            try
+            {
+                if (!await PuedeGestionarTurno(id))
+                    return NotFound();
+
+                var fin = await repositorio.ReprogramarTurno(id, cambio);
+                if (fin is null)
+                    return Conflict(new RespuestaDTO { mensaje = "El turno ya no está reservado." });
+
+                return Ok(fin.Value);
+            }
+            catch (ApplicationException ex)
+            {
+                return BadRequest(new RespuestaDTO { mensaje = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return ErrorInterno(ex, "reprogramar el turno",
+                    "No pudimos reprogramar el turno. Volvé a consultar los horarios.");
+            }
+        }
+
         [HttpGet("Disponibles")]
         public async Task<ActionResult<List<string>>> GetDisponibles(
             DateOnly fecha,
@@ -397,20 +445,7 @@ namespace CentroSenderos_2026_Server.Controllers
                         hora
                     );
 
-                if (!AlcanceProfesional.TieneAccesoCompleto(User))
-                {
-                    var ids = horarios.SelectMany(h => h.Conflictos).Select(c => c.TurnoId).Distinct().ToArray();
-                    var permitidos = (await TurnosPermitidos(incluirMixtos: true).Where(t => ids.Contains(t.Id))
-                        .Select(t => t.Id).ToListAsync()).ToHashSet();
-                    foreach (var conflicto in horarios.SelectMany(h => h.Conflictos)
-                        .Where(c => !permitidos.Contains(c.TurnoId)))
-                    {
-                        conflicto.TurnoId = 0;
-                        conflicto.Profesionales.Clear();
-                        conflicto.Pacientes.Clear();
-                    }
-                }
-
+                await OcultarParticipantesDeConflictos(horarios);
                 return Ok(horarios);
             }
             catch (ApplicationException ex)
@@ -430,6 +465,23 @@ namespace CentroSenderos_2026_Server.Controllers
                     "No pudimos consultar los horarios disponibles. " +
                     "Intentá nuevamente."
                 );
+            }
+        }
+
+        private async Task OcultarParticipantesDeConflictos(List<HorarioTurnoDTO> horarios)
+        {
+            if (!AlcanceProfesional.TieneAccesoCompleto(User))
+            {
+                var ids = horarios.SelectMany(h => h.Conflictos).Select(c => c.TurnoId).Distinct().ToArray();
+                var permitidos = (await TurnosPermitidos(incluirMixtos: true).Where(t => ids.Contains(t.Id))
+                    .Select(t => t.Id).ToListAsync()).ToHashSet();
+                foreach (var conflicto in horarios.SelectMany(h => h.Conflictos)
+                    .Where(c => !permitidos.Contains(c.TurnoId)))
+                {
+                    conflicto.TurnoId = 0;
+                    conflicto.Profesionales.Clear();
+                    conflicto.Pacientes.Clear();
+                }
             }
         }
 
