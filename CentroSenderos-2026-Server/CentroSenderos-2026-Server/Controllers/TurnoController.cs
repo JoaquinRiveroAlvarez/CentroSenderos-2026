@@ -194,6 +194,7 @@ namespace CentroSenderos_2026_Server.Controllers
                     );
                 }
 
+                await CargarOrigenDelCierre(lista);
                 return Ok(lista);
             }
             catch (Exception ex)
@@ -206,6 +207,42 @@ namespace CentroSenderos_2026_Server.Controllers
                 );
             }
         }
+
+        private async Task CargarOrigenDelCierre(List<TurnoListadoDTO> turnos)
+        {
+            var ids = turnos.Where(t => t.EstadoTurno == CentroSenderos_2026_Shared.Enum.EnumEstadoTurno.atendido)
+                .Select(t => t.Id).ToArray();
+            if (ids.Length == 0 || !context.Database.IsNpgsql())
+                return;
+
+            try
+            {
+                if (!await context.Database.SqlQueryRaw<bool>(
+                    """SELECT to_regclass('"CierresAutomaticosTurno"') IS NOT NULL AS "Value" """).SingleAsync())
+                    return;
+
+                var cierres = await context.Database.SqlQuery<OrigenDelCierre>(
+                    $"""
+                    SELECT "TurnoId", "CerradoUtc", "PacientesAutomaticos" FROM "CierresAutomaticosTurno"
+                    WHERE "TurnoId" = ANY ({ids}) AND "CerradoUtc" IS NOT NULL AND NOT "EstadoManual"
+                    """).ToDictionaryAsync(c => c.TurnoId);
+
+                foreach (var turno in turnos)
+                {
+                    if (!cierres.TryGetValue(turno.Id, out var cierre))
+                        continue;
+                    turno.CierreAutomaticoUtc = cierre.CerradoUtc;
+                    foreach (var paciente in turno.PacientesDetalle)
+                        paciente.AsistenciaAutomatica = cierre.PacientesAutomaticos.Contains(paciente.PacienteId);
+                }
+            }
+            catch (Npgsql.PostgresException ex) when (ex.SqlState == Npgsql.PostgresErrorCodes.UndefinedTable)
+            {
+                // La tabla puede haber desaparecido entre la consulta y una reversión de la migración.
+            }
+        }
+
+        private sealed record OrigenDelCierre(int TurnoId, DateTime CerradoUtc, int[] PacientesAutomaticos);
 
         [HttpPut("{id:int}")]
         public async Task<IActionResult> Put(int id,[FromBody] TurnoDTO dto)

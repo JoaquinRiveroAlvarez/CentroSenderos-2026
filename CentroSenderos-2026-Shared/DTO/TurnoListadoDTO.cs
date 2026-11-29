@@ -10,6 +10,7 @@ namespace CentroSenderos_2026_Shared.DTO
         public DateTime FechaInicio { get; set; }
         public DateTime FechaFin { get; set; }
         public EnumEstadoTurno EstadoTurno { get; set; }
+        public DateTime? CierreAutomaticoUtc { get; set; }
 
         public int TipoTurnoId { get; set; }
         public string? NombreTipoTurno { get; set; }
