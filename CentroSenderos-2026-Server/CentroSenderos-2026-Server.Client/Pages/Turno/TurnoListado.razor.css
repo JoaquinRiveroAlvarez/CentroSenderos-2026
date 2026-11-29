@@ -1300,7 +1300,8 @@
     grid-template-columns: 62px repeat( var(--cantidad-consultorios), minmax(175px, 1fr) );
     min-width: 780px;
     isolation: isolate;
-    grid-template-rows: 42px repeat(36, 28px);
+    --alto-fila-agenda: 28px;
+    grid-template-rows: 42px repeat(36, var(--alto-fila-agenda));
     min-height: 1050px;
 }
 
@@ -3402,15 +3403,79 @@
     cursor: grabbing;
 }
 
-.grilla-hueco-destino {
-    border-color: #a8bea1;
-    border-style: dashed;
-    background: #e9f1e6;
+.grilla-zona-arrastre {
+    z-index: 5;
+    cursor: not-allowed;
 }
 
-.grilla-hueco.grilla-hueco-destino i {
-    opacity: 1;
+.grilla-zona-arrastre-valida {
+    cursor: grabbing;
+}
+
+.grilla-ahora,
+.grilla-vista-previa {
+    position: absolute;
+    grid-row: 2 / 38;
+    top: calc(var(--fila-parcial) * var(--alto-fila-agenda));
     pointer-events: none;
+}
+
+.grilla-ahora {
+    z-index: 5;
+    grid-column: 1 / -1;
+    right: 0;
+    left: 0;
+    border-top: 1px solid #a7b8a1;
+}
+
+.grilla-ahora span {
+    position: absolute;
+    top: 0;
+    left: 4px;
+    transform: translateY(-50%);
+    padding: 2px 5px;
+    border-radius: 4px;
+    background: #eef5eb;
+    color: #435b3e;
+    font-size: .72rem;
+    font-weight: 700;
+}
+
+.grilla-vista-previa {
+    z-index: 5;
+    right: 3px;
+    left: 3px;
+    height: min(calc(var(--filas-duracion) * var(--alto-fila-agenda)), calc((36 - var(--fila-parcial)) * var(--alto-fila-agenda)));
+    box-sizing: border-box;
+    border: 1px dashed #6e9466;
+    border-radius: 7px;
+    background: rgb(222 239 217 / 92%);
+    color: #344d30;
+}
+
+.grilla-vista-previa-bloqueada {
+    border-color: #b55d55;
+    background: rgb(252 226 222 / 94%);
+    color: #812f27;
+}
+
+.grilla-vista-previa-texto {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    padding: 2px 6px;
+    font-size: .75rem;
+    line-height: 1.2;
+}
+
+.grilla-vista-previa-texto span {
+    align-self: flex-start;
+    max-width: 100%;
+    box-sizing: border-box;
+    padding: 2px 4px;
+    border-radius: 4px;
+    background: #fce2de;
 }
 
 /* #endregion */

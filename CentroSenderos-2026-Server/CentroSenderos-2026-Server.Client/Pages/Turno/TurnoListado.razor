@@ -6,6 +6,7 @@
 @using System.Globalization
 @inject IHttpServicio Http
 @inject NavigationManager Nav
+@implements IDisposable
 @rendermode InteractiveAuto
 
 <div class="agenda-page" inert="@mostrarReprogramacion">
@@ -386,18 +387,24 @@
                                     {
                                         var inicio = fechaSeleccionada.Date.AddHours(8).AddMinutes(intervalo * 20);
                                         var filaHueco = intervalo + 2;
-                                        var horaDestino = HoraDestinoArrastre(inicio, consultorio.Id);
-                                        var destinoValido = horaDestino > ahora && PuedeSoltarTurno(ocupacion, horaDestino, consultorio.Id);
-                                        if (destinoValido || (inicio > ahora && HuecoLibre(ocupacion, inicio, 20, consultorio.Id)))
+                                        if (turnoArrastrado is not null)
                                         {
-                                            <button type="button" class="grilla-hueco @(destinoValido ? "grilla-hueco-destino" : null)"
+                                            var horaDestino = HoraDestinoArrastre(inicio, consultorio.Id);
+                                            var motivo = MotivoDestinoArrastre(ocupacion, horaDestino, consultorio.Id, ahora);
+                                            <div class="grilla-zona-arrastre @(motivo is null ? "grilla-zona-arrastre-valida" : null)"
+                                                 style="grid-column: @columna; grid-row: @filaHueco;"
+                                                 @ondragenter="() => MostrarVistaPrevia(horaDestino, consultorio.Id, columna, motivo)"
+                                                 @ondragleave="() => QuitarVistaPrevia(horaDestino, consultorio.Id)"
+                                                 @ondragover:preventDefault="@(motivo is null)"
+                                                 @ondrop="() => SoltarTurno(horaDestino, consultorio)">
+                                            </div>
+                                        }
+                                        else if (inicio > ahora && HuecoLibre(ocupacion, inicio, 20, consultorio.Id))
+                                        {
+                                            <button type="button" class="grilla-hueco"
                                                     style="grid-column: @columna; grid-row: @filaHueco;"
                                                     aria-label="@($"Reservar a las {inicio:HH:mm} en {consultorio.Nombre}")"
-                                                    title="@(destinoValido
-                                                        ? $"Mover a las {horaDestino:HH:mm} en {consultorio.Nombre}"
-                                                        : $"Reservar a las {inicio:HH:mm} en {consultorio.Nombre}")"
-                                                    @ondragover:preventDefault="@destinoValido"
-                                                    @ondrop="() => SoltarTurno(horaDestino, consultorio)"
+                                                    title="@($"Reservar a las {inicio:HH:mm} en {consultorio.Nombre}")"
                                                     @onclick="() => IrACrearDesdeHueco(inicio, consultorio.Id)">
                                                 <i class="bi bi-plus-lg" aria-hidden="true"></i>
                                             </button>
@@ -425,6 +432,29 @@
                             </div>
 
                             <div class="grilla-linea" style="@estiloLinea">
+                            </div>
+                        }
+
+                        @if (ahora.Date == fechaSeleccionada.Date &&
+                            ahora.TimeOfDay >= TimeSpan.FromHours(8) && ahora.TimeOfDay < TimeSpan.FromHours(20))
+                        {
+                            <div class="grilla-ahora" style="--fila-parcial: @FilaParcialAgenda(ahora)"
+                                 aria-label="@($"Hora actual: {ahora:HH:mm}")">
+                                <span>@ahora.ToString("HH:mm")</span>
+                            </div>
+                        }
+
+                        @if (vistaPreviaArrastre is { } vistaPrevia)
+                        {
+                            <div class="grilla-vista-previa @(vistaPrevia.Motivo is null ? null : "grilla-vista-previa-bloqueada")"
+                                 style="grid-column: @vistaPrevia.Columna / span 1; --fila-parcial: @FilaParcialAgenda(vistaPrevia.Inicio); --filas-duracion: @DuracionEnFilas(vistaPrevia.Inicio, vistaPrevia.Fin);">
+                                <div class="grilla-vista-previa-texto">
+                                    <strong>@vistaPrevia.Inicio.ToString("HH:mm") – @vistaPrevia.Fin.ToString("HH:mm")</strong>
+                                    @if (vistaPrevia.Motivo is { } motivo)
+                                    {
+                                        <span>@motivo</span>
+                                    }
+                                </div>
                             </div>
                         }
 
@@ -2305,6 +2335,17 @@
     }
 
     private TurnoListadoDTO? turnoArrastrado;
+    private VistaPreviaArrastre? vistaPreviaArrastre;
+    private Timer? relojAgenda;
+    private bool agendaLiberada;
+
+    private sealed record VistaPreviaArrastre(int ConsultorioId, int Columna, DateTime Inicio, DateTime Fin, string? Motivo);
+
+    private static string FilaParcialAgenda(DateTime hora) =>
+        ((hora.TimeOfDay.TotalMinutes - 8 * 60) / 20).ToString(CultureInfo.InvariantCulture);
+
+    private static string DuracionEnFilas(DateTime inicio, DateTime fin) =>
+        ((fin - inicio).TotalMinutes / 20).ToString(CultureInfo.InvariantCulture);
     private OpcionFiltro? consultorioDestinoReprogramacion;
 
     private DateTime HoraDestinoArrastre(DateTime inicio, int consultorioId)
@@ -2324,23 +2365,49 @@
         turnoArrastrado = EsArrastrable(turno) ? turno : null;
     }
 
-    private void TerminarArrastre() => turnoArrastrado = null;
-
-    private bool PuedeSoltarTurno(ILookup<int, TurnoListadoDTO> ocupacion, DateTime inicio, int consultorioId)
+    private void TerminarArrastre()
     {
-        if (turnoArrastrado is not { } turno ||
-            (turno.TipoConsultorioId == consultorioId && turno.FechaInicio == inicio))
-            return false;
+        turnoArrastrado = null;
+        vistaPreviaArrastre = null;
+    }
+
+    private void MostrarVistaPrevia(DateTime inicio, int consultorioId, int columna, string? motivo)
+    {
+        if (turnoArrastrado is { } turno)
+        {
+            var fin = inicio + (turno.FechaFin - turno.FechaInicio);
+            vistaPreviaArrastre = new(consultorioId, columna, inicio, fin, motivo);
+        }
+    }
+
+    private void QuitarVistaPrevia(DateTime inicio, int consultorioId)
+    {
+        if (vistaPreviaArrastre is { } actual && actual.Inicio == inicio && actual.ConsultorioId == consultorioId)
+            vistaPreviaArrastre = null;
+    }
+
+    private string? MotivoDestinoArrastre(ILookup<int, TurnoListadoDTO> ocupacion, DateTime inicio, int consultorioId, DateTime ahora)
+    {
+        if (turnoArrastrado is not { } turno)
+            return "Seleccioná un turno.";
+        if (turno.TipoConsultorioId == consultorioId && turno.FechaInicio == inicio)
+            return "Horario original.";
+        if (inicio <= ahora)
+            return "El horario ya pasó.";
 
         var fin = inicio + (turno.FechaFin - turno.FechaInicio);
-        return fin > inicio && fin <= inicio.Date.AddHours(20) &&
-            !ocupacion[consultorioId].Any(t => t.Id != turno.Id && t.FechaInicio < fin && t.FechaFin > inicio);
+        if (fin <= inicio || fin > inicio.Date.AddHours(20))
+            return "El turno no entra en el horario de la agenda.";
+        if (ocupacion[consultorioId].Any(t => t.Id != turno.Id && t.FechaInicio < fin && t.FechaFin > inicio))
+            return "El consultorio está ocupado durante el turno.";
+
+        return null;
     }
 
     private async Task SoltarTurno(DateTime inicio, OpcionFiltro consultorio)
     {
         if (turnoArrastrado is not { } turno || !EsArrastrable(turno) ||
-            inicio <= HoraActualAgenda() || !PuedeSoltarTurno(OcupacionAgenda(inicio), inicio, consultorio.Id))
+            MotivoDestinoArrastre(OcupacionAgenda(inicio), inicio, consultorio.Id, HoraActualAgenda()) is not null)
             return;
 
         TerminarArrastre();
@@ -2733,8 +2800,25 @@
         return $"turno-grilla {claseEstado}";
     }
 
+    public void Dispose()
+    {
+        agendaLiberada = true;
+        relojAgenda?.Dispose();
+    }
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (firstRender)
+        {
+            relojAgenda = new Timer(_ => _ = InvokeAsync(() =>
+            {
+                var hoy = HoraActualAgenda().Date;
+                if (!agendaLiberada && vistaAmpliada && !vistaSemanal &&
+                    (fechaSeleccionada.Date == hoy || fechaSeleccionada.Date == hoy.AddDays(-1)))
+                    StateHasChanged();
+            }), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
+        }
+
         if (enfocarReprogramacion)
         {
             enfocarReprogramacion = false;
