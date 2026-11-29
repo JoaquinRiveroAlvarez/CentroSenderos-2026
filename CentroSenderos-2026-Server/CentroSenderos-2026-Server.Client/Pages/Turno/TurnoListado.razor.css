@@ -3394,4 +3394,23 @@
         opacity: 0;
     }
 }
+.turno-grilla[draggable="true"] {
+    cursor: grab;
+}
+
+.turno-grilla[draggable="true"]:active {
+    cursor: grabbing;
+}
+
+.grilla-hueco-destino {
+    border-color: #a8bea1;
+    border-style: dashed;
+    background: #e9f1e6;
+}
+
+.grilla-hueco.grilla-hueco-destino i {
+    opacity: 1;
+    pointer-events: none;
+}
+
 /* #endregion */

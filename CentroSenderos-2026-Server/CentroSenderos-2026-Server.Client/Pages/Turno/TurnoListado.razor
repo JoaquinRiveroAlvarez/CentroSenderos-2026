@@ -388,10 +388,13 @@
                                         var filaHueco = intervalo + 2;
                                         if (inicio > ahora && HuecoLibre(ocupacion, inicio, 20, consultorio.Id))
                                         {
-                                            <button type="button" class="grilla-hueco"
+                                            var destinoValido = PuedeSoltarTurno(ocupacion, inicio, consultorio.Id);
+                                            <button type="button" class="grilla-hueco @(destinoValido ? "grilla-hueco-destino" : null)"
                                                     style="grid-column: @columna; grid-row: @filaHueco;"
                                                     aria-label="@($"Reservar a las {inicio:HH:mm} en {consultorio.Nombre}")"
                                                     title="@($"Reservar a las {inicio:HH:mm} en {consultorio.Nombre}")"
+                                                    @ondragover:preventDefault="@destinoValido"
+                                                    @ondrop="() => SoltarTurno(inicio, consultorio.Id)"
                                                     @onclick="() => IrACrearDesdeHueco(inicio, consultorio.Id)">
                                                 <i class="bi bi-plus-lg" aria-hidden="true"></i>
                                             </button>
@@ -427,7 +430,10 @@
                             <button type="button"
                                     class="@ObtenerClaseTurnoGrilla(turno)"
                                     style="@ObtenerPosicionTurno(turno)"
-                                    title="Ver detalle del turno"
+                                    title="@(EsArrastrable(turno) ? "Ver detalle o arrastrar para reprogramar" : "Ver detalle del turno")"
+                                    draggable="@(EsArrastrable(turno) ? "true" : "false")"
+                                    @ondragstart="() => IniciarArrastre(turno)"
+                                    @ondragend="TerminarArrastre"
                                     @onclick="() => AbrirDetalle(turno)">
 
                                 <span class="turno-grilla-cabecera">
@@ -2293,25 +2299,62 @@
         pacienteMensajeAsistencia = null;
     }
 
-    private async Task AbrirReprogramacion()
+    private TurnoListadoDTO? turnoArrastrado;
+
+    private bool EsArrastrable(TurnoListadoDTO turno) =>
+        turno.EstadoTurno == EnumEstadoTurno.reservado && !GuardandoDetalle;
+
+    private void IniciarArrastre(TurnoListadoDTO turno)
+    {
+        turnoArrastrado = EsArrastrable(turno) ? turno : null;
+    }
+
+    private void TerminarArrastre() => turnoArrastrado = null;
+
+    private bool PuedeSoltarTurno(ILookup<int, TurnoListadoDTO> ocupacion, DateTime inicio, int consultorioId)
+    {
+        if (turnoArrastrado is not { } turno || turno.TipoConsultorioId != consultorioId)
+            return false;
+
+        var fin = inicio + (turno.FechaFin - turno.FechaInicio);
+        return fin > inicio && fin <= inicio.Date.AddHours(20) &&
+            !ocupacion[consultorioId].Any(t => t.Id != turno.Id && t.FechaInicio < fin && t.FechaFin > inicio);
+    }
+
+    private async Task SoltarTurno(DateTime inicio, int consultorioId)
+    {
+        if (turnoArrastrado is not { } turno || !EsArrastrable(turno) ||
+            inicio <= HoraActualAgenda() || !PuedeSoltarTurno(OcupacionAgenda(inicio), inicio, consultorioId))
+            return;
+
+        TerminarArrastre();
+        AbrirDetalle(turno);
+        await AbrirReprogramacion(inicio);
+    }
+
+    private Task AbrirReprogramacion() => AbrirReprogramacion(null);
+
+    private async Task AbrirReprogramacion(DateTime? destino)
     {
         if (GuardandoDetalle || turnoSeleccionado is null)
             return;
 
         fechaMinimaReprogramacion = TimeZoneInfo
             .ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, "America/Argentina/Cordoba").Date;
-        var fechaActual = turnoSeleccionado.FechaInicio.Date;
+        var fechaActual = (destino ?? turnoSeleccionado.FechaInicio).Date;
         fechaReprogramacion = fechaActual < fechaMinimaReprogramacion ? fechaMinimaReprogramacion : fechaActual;
         fechaInicialReprogramacion = fechaReprogramacion;
         mostrarReprogramacion = true;
         enfocarReprogramacion = true;
-        await CargarHorariosReprogramacion();
+        await CargarHorariosReprogramacion(destino?.ToString("HH:mm", CultureInfo.InvariantCulture));
     }
 
     private string UrlHorariosReprogramacion(int id) =>
         $"api/turno/{id}/reprogramacion/horarios?fecha={fechaReprogramacion:yyyy-MM-dd}";
 
-    private async Task CargarHorariosReprogramacion()
+    private Task CargarHorariosReprogramacion() => CargarHorariosReprogramacion(null);
+
+    private async Task CargarHorariosReprogramacion(string? horaPropuesta)
     {
         if (GuardandoDetalle || turnoSeleccionado is null)
             return;
@@ -2325,7 +2368,8 @@
         cargandoHorariosReprogramacion = true;
         try
         {
-            var respuesta = await Http.Get<List<HorarioTurnoDTO>>(UrlHorariosReprogramacion(turnoSeleccionado.Id));
+            var url = UrlHorariosReprogramacion(turnoSeleccionado.Id);
+            var respuesta = await Http.Get<List<HorarioTurnoDTO>>(url);
             if (version != versionReprogramacion)
                 return;
 
@@ -2338,6 +2382,39 @@
 
             horariosReprogramacion = respuesta.Respuesta ?? new();
             horariosReprogramacionCargados = true;
+
+            if (horaPropuesta is null)
+                return;
+
+            var horario = horariosReprogramacion.FirstOrDefault(h => h.Hora == horaPropuesta);
+            if (horario is null)
+            {
+                var exacta = await Http.Get<List<HorarioTurnoDTO>>($"{url}&hora={Uri.EscapeDataString(horaPropuesta)}");
+                if (version != versionReprogramacion)
+                    return;
+
+                if (exacta.Error)
+                {
+                    errorReprogramacion = true;
+                    mensajeReprogramacion = exacta.ObtenerError();
+                    return;
+                }
+
+                horario = exacta.Respuesta?.SingleOrDefault();
+                if (horario is not null)
+                    horariosReprogramacion = horariosReprogramacion.Append(horario).OrderBy(h => h.Hora).ToList();
+            }
+
+            if (horario is { Ocupado: false })
+            {
+                SeleccionarHoraReprogramacion(horario.Hora);
+            }
+            else
+            {
+                errorReprogramacion = true;
+                var motivos = horario?.Conflictos.SelectMany(c => c.Motivos).Distinct() ?? Enumerable.Empty<string>();
+                mensajeReprogramacion = $"No pudimos elegir las {horaPropuesta}. {string.Join(" · ", motivos)}";
+            }
         }
         catch
         {
