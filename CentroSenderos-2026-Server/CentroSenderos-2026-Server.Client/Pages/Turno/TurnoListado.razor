@@ -566,6 +566,11 @@
                     <span class="@ObtenerClaseEstado(turnoSeleccionado)">
                         @ObtenerTextoEstado(turnoSeleccionado)
                     </span>
+                    @if (turnoSeleccionado.CierreAutomaticoUtc.HasValue)
+                    {
+                        <span class="asistencia-mensaje">Completado automáticamente</span>
+                    }
+
 
                     <button type="button"
                             class="detalle-turno-cerrar"
@@ -634,6 +639,11 @@
                                             ? "Sin diagnóstico registrado"
                                             : paciente.NombreDiagnostico)
                                     </span>
+
+                                    @if (paciente.AsistenciaAutomatica)
+                                    {
+                                        <span class="asistencia-mensaje">Asistió · registro automático</span>
+                                    }
 
                                     <div class="asistencia-selector"
                                          role="group"
@@ -2431,6 +2441,7 @@
             }
 
             turnoSeleccionado.EstadoTurno = EnumEstadoTurno.cancelado;
+            turnoSeleccionado.CierreAutomaticoUtc = null;
             estadoSeleccionado = EnumEstadoTurno.cancelado;
 
             if (cancelarSiguientes)
@@ -2498,6 +2509,7 @@
             }
 
             turno.EstadoTurno = nuevoEstado;
+            turno.CierreAutomaticoUtc = null;
 
             // Recargar los datos del turno para reflejar la asistencia.
             var respuestaTurno = await Http.Get<TurnoDTO>(
@@ -2589,6 +2601,7 @@
             }
 
             paciente.Asistencia = asistencia;
+            paciente.AsistenciaAutomatica = false;
 
             mensajeAsistencia = "Asistencia guardada.";
         }
