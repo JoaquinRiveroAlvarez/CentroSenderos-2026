@@ -315,6 +315,52 @@ namespace CentroSenderos_2026_Server.Controllers
             }
         }
 
+        [HttpGet("{id:int}/reprogramacion/horarios")]
+        public async Task<ActionResult<List<string>>> GetHorariosReprogramacion(int id, DateOnly fecha)
+        {
+            try
+            {
+                if (!await PuedeGestionarTurno(id))
+                    return NotFound();
+
+                return Ok(await repositorio.HorariosReprogramacion(id, fecha));
+            }
+            catch (ApplicationException ex)
+            {
+                return BadRequest(new RespuestaDTO { mensaje = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return ErrorInterno(ex, "consultar la reprogramación",
+                    "No pudimos consultar los horarios disponibles. Intentá nuevamente.");
+            }
+        }
+
+        [HttpPut("{id:int}/reprogramacion")]
+        public async Task<ActionResult<DateTime>> Reprogramar(int id, TurnoReprogramacionDTO cambio)
+        {
+            try
+            {
+                if (!await PuedeGestionarTurno(id))
+                    return NotFound();
+
+                var fin = await repositorio.ReprogramarTurno(id, cambio);
+                if (fin is null)
+                    return Conflict(new RespuestaDTO { mensaje = "El turno ya no está reservado." });
+
+                return Ok(fin.Value);
+            }
+            catch (ApplicationException ex)
+            {
+                return BadRequest(new RespuestaDTO { mensaje = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return ErrorInterno(ex, "reprogramar el turno",
+                    "No pudimos reprogramar el turno. Volvé a consultar los horarios.");
+            }
+        }
+
         [HttpGet("Disponibles")]
         public async Task<ActionResult<List<string>>> GetDisponibles(
             DateOnly fecha,

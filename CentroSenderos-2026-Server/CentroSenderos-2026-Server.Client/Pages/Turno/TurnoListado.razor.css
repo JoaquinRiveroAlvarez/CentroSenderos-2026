@@ -3235,3 +3235,43 @@
 }
 
 /* #endregion */
+
+/* #region Reprogramación */
+.reprogramacion-turno {
+    display: grid;
+    gap: .75rem;
+}
+
+.reprogramacion-turno p {
+    margin: 0;
+}
+
+.reprogramacion-acciones,
+.reprogramacion-campos {
+    flex-wrap: wrap;
+}
+
+.reprogramacion-campos {
+    display: flex;
+    gap: .75rem;
+}
+
+.reprogramacion-campos label {
+    flex: 1 1 10rem;
+    display: grid;
+    gap: .25rem;
+    font-weight: 600;
+}
+
+.reprogramacion-campos input,
+.reprogramacion-campos select {
+    width: 100%;
+    min-height: 2.5rem;
+    padding: .35rem .65rem;
+    border: 1px solid #dfe5dc;
+    border-radius: .5rem;
+    background: #fff;
+    color: inherit;
+    font: inherit;
+}
+/* #endregion */

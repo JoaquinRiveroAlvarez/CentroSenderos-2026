@@ -817,6 +817,86 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
             }
         }
 
+        public async Task<List<string>> HorariosReprogramacion(int id, DateOnly fecha)
+        {
+            var turno = await CargarTurnoParaReprogramar(id);
+            if (turno is null)
+                throw new ApplicationException("El turno ya no está reservado.");
+
+            var desde = DateTime.SpecifyKind(fecha.ToDateTime(new TimeOnly(8, 0)), DateTimeKind.Utc);
+            var hasta = desde.AddHours(12);
+            var duracion = turno.FechaFin - turno.FechaInicio;
+            var ahora = HoraActualAgenda();
+            var ocupados = await TurnosQueBloqueanReprogramacion(turno)
+                .Where(otro => otro.FechaInicio < hasta && otro.FechaFin > desde)
+                .Select(otro => new { otro.FechaInicio, otro.FechaFin })
+                .ToListAsync();
+
+            var horarios = new List<string>();
+            for (var inicio = desde; hasta - inicio >= duracion; inicio = inicio.AddMinutes(5))
+            {
+                if (inicio > ahora && inicio != turno.FechaInicio &&
+                    ocupados.All(otro => otro.FechaInicio >= inicio + duracion || otro.FechaFin <= inicio))
+                    horarios.Add(inicio.ToString("HH:mm"));
+            }
+
+            return horarios;
+        }
+
+        public async Task<DateTime?> ReprogramarTurno(int id, TurnoReprogramacionDTO cambio)
+        {
+            await using var transaccion = await context.Database
+                .BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+            var turno = await CargarTurnoParaReprogramar(id);
+            if (turno is null)
+                return null;
+
+            if (turno.FechaInicio != cambio.InicioOriginal)
+                throw new ApplicationException("El horario del turno cambió. Volvé a abrir el detalle.");
+
+            var inicio = DateTime.SpecifyKind(cambio.Fecha.ToDateTime(cambio.Hora), DateTimeKind.Utc);
+            var duracion = turno.FechaFin - turno.FechaInicio;
+            if (inicio <= HoraActualAgenda() || inicio == turno.FechaInicio ||
+                cambio.Hora < new TimeOnly(8, 0) || cambio.Hora.Ticks % TimeSpan.TicksPerMinute != 0 ||
+                cambio.Hora.ToTimeSpan() + duracion > TimeSpan.FromHours(20))
+                throw new ApplicationException("Elegí otro horario futuro entre las 08:00 y las 20:00.");
+
+            var fin = inicio + duracion;
+            if (await TurnosQueBloqueanReprogramacion(turno)
+                .AnyAsync(otro => otro.FechaInicio < fin && otro.FechaFin > inicio))
+                throw new ApplicationException("Ese horario ya está ocupado. Elegí otro.");
+
+            turno.FechaInicio = inicio;
+            turno.FechaFin = fin;
+            await context.SaveChangesAsync();
+            await transaccion.CommitAsync();
+            return fin;
+        }
+
+        private async Task<Turno?> CargarTurnoParaReprogramar(int id)
+        {
+            var turno = await context.Turnos
+                .Include(t => t.TurnoProfesionales)
+                .Include(t => t.TurnoPacientes)
+                .FirstOrDefaultAsync(t => t.Id == id && t.EstadoRegistro == EnumEstadoRegistro.activo &&
+                    t.EstadoTurno == EnumEstadoTurno.reservado);
+
+            if (turno is not null && turno.FechaFin <= turno.FechaInicio)
+                throw new ApplicationException("La duración del turno no es válida.");
+
+            return turno;
+        }
+
+        private IQueryable<Turno> TurnosQueBloqueanReprogramacion(Turno turno) =>
+            ConsultarTurnosQueBloquean(turno.TipoConsultorioId,
+                turno.TurnoProfesionales.Select(p => p.ProfesionalId).ToList(),
+                turno.TurnoPacientes.Where(p => p.EstadoRegistro == EnumEstadoRegistro.activo)
+                    .Select(p => p.PacienteId).ToList())
+                .Where(otro => otro.Id != turno.Id);
+
+        private static DateTime HoraActualAgenda() =>
+            TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, "America/Argentina/Cordoba");
+
         public async Task<List<TimeOnly>> HorariosDisponibles(DateOnly fecha, int tipoTurnoId, int consultorioId, List<int>? profesionalIds = null, List<int>? pacienteIds = null, int? turnoIdExcluir = null, int intervaloMinutos = 5)
         {
             var horarios = await HorariosConOcupacion(fecha, tipoTurnoId, consultorioId, profesionalIds, pacienteIds, turnoIdExcluir, intervaloMinutos);
