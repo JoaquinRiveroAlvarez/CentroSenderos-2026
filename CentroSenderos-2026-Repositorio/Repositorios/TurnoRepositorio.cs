@@ -994,6 +994,8 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
             if (turno is null)
                 return null;
 
+            await ValidarTurnosSinLiquidacion(new[] { turno.Id });
+
             if (turno.FechaInicio != cambio.InicioOriginal ||
                 (cambio.ConsultorioOriginalId.HasValue && cambio.ConsultorioOriginalId != turno.TipoConsultorioId))
                 throw new ApplicationException("El horario o consultorio del turno cambió. Volvé a abrir el detalle.");
@@ -1376,6 +1378,8 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                 );
             }
 
+            await ValidarTurnosSinLiquidacion(new[] { turno.Id });
+
             var fecha = DateOnly.FromDateTime(dto.Fecha);
 
             var fechaInicioUtc = DateTime.SpecifyKind(
@@ -1692,6 +1696,8 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                 return false;
             }
 
+            await ValidarTurnosSinLiquidacion(new[] { turno.Id });
+
             turno.EstadoRegistro = EnumEstadoRegistro.inactivo;
 
             await context.SaveChangesAsync();
@@ -1760,6 +1766,8 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                     "No hay turnos futuros de esta serie para actualizar."
                 );
             }
+
+            await ValidarTurnosSinLiquidacion(turnosSerie.Select(t => t.Id));
 
             foreach (var turno in turnosSerie)
                 ValidarPrestacionesHistoricas(turno, seleccionesHistoricas);
@@ -2232,6 +2240,10 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                 }
             }
 
+            if (estado != turno.EstadoTurno &&
+                (estado == EnumEstadoTurno.cancelado || estado == EnumEstadoTurno.reservado))
+                await ValidarTurnosSinLiquidacion(new[] { turno.Id });
+
             var pacientesActivos = turno.TurnoPacientes
                 .Where(p => p.EstadoRegistro == EnumEstadoRegistro.activo)
                 .ToList();
@@ -2338,6 +2350,7 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                 }
 
                 var idsACancelar = turnosACancelar.Select(t => t.Id).ToList();
+                await ValidarTurnosSinLiquidacion(idsACancelar);
                 var turnoConAsistencia = await context.Turnos
                     .Where(t => idsACancelar.Contains(t.Id) &&
                         t.TurnoPacientes.Any(p =>
@@ -2370,6 +2383,32 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                 await transaccion.RollbackAsync();
                 throw;
             }
+        }
+
+        private async Task ValidarTurnosSinLiquidacion(IEnumerable<int> ids)
+        {
+            var turnoIds = ids.Distinct().ToList();
+            var protegido = await context.Turnos
+                .Where(t => turnoIds.Contains(t.Id) &&
+                    ((t.Liquidacion != null && t.Liquidacion.EstadoRegistro == EnumEstadoRegistro.activo) ||
+                     (t.DetalleLiquidacion != null &&
+                      t.DetalleLiquidacion.EstadoRegistro == EnumEstadoRegistro.activo &&
+                      t.DetalleLiquidacion.Liquidaciones != null &&
+                      t.DetalleLiquidacion.Liquidaciones.EstadoRegistro == EnumEstadoRegistro.activo) ||
+                     context.DetalleLiquidacionTurnos.Any(dt => dt.TurnoId == t.Id &&
+                        dt.EstadoRegistro == EnumEstadoRegistro.activo &&
+                        dt.DetalleLiquidacion != null &&
+                        dt.DetalleLiquidacion.EstadoRegistro == EnumEstadoRegistro.activo &&
+                        dt.DetalleLiquidacion.Liquidaciones != null &&
+                        dt.DetalleLiquidacion.Liquidaciones.EstadoRegistro == EnumEstadoRegistro.activo)))
+                .OrderBy(t => t.FechaInicio)
+                .Select(t => new { t.FechaInicio })
+                .FirstOrDefaultAsync();
+
+            if (protegido is not null)
+                throw new ApplicationException(
+                    $"El turno del {protegido.FechaInicio:dd/MM/yyyy HH:mm} tiene una liquidación activa. " +
+                    "Primero corregí la liquidación. No se modificó ningún turno.");
         }
 
         private async Task<HashSet<int>> PacientesProtegidosPorLiquidacion(Turno turno)
