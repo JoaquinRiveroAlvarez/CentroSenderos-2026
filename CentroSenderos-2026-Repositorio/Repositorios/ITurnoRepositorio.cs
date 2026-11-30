@@ -32,6 +32,8 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
         Task<bool> CambiarEstadoTurno(int id, EnumEstadoTurno estado, bool confirmarSobrescritura) =>
             confirmarSobrescritura ? throw new System.NotSupportedException() : CambiarEstadoTurno(id, estado);
         Task<int> CancelarTurnos(int turnoId,bool cancelarSiguientes);
+        Task<bool> RegistrarAsistenciasPendientes(int turnoId, int[] pacientesEsperados) =>
+            throw new System.NotSupportedException();
         Task<bool> CambiarAsistenciaPaciente(int turnoId,int pacienteId,EnumAsistenciaPaciente? asistencia);
     }
 }
