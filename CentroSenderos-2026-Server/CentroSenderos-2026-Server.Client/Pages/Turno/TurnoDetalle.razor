@@ -1,0 +1,508 @@
+@using CentroSenderos_2026_Shared.DTO
+
+<div class="detalle-turno-fondo" inert="@Reprogramando"
+     @onclick="OnCerrar">
+
+    <section class="detalle-turno-modal"
+             role="dialog"
+             aria-modal="true"
+             aria-label="Detalle del turno"
+             @onclick:stopPropagation="true">
+
+        <header class="detalle-nuevo-encabezado">
+
+            <div class="detalle-nuevo-identidad">
+
+                <span class="detalle-codigo-consultorio">
+                    @CodigoConsultorio
+                </span>
+
+                <div>
+                    <span>Detalle del turno</span>
+                    <strong>
+                        @FechaDetalle
+                    </strong>
+                </div>
+
+            </div>
+
+            <div class="detalle-nuevo-encabezado-acciones">
+
+                <span class="@ClaseEstado">
+                    @TextoEstado
+                </span>
+                @if (Turno.CierreAutomaticoUtc.HasValue)
+                {
+                    <span class="asistencia-mensaje">Completado automáticamente</span>
+                }
+
+
+                <button type="button"
+                        class="detalle-turno-cerrar"
+                        title="Cerrar"
+                        disabled="@Ocupado"
+                        @onclick="OnCerrar">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+
+            </div>
+
+        </header>
+
+        <div class="detalle-nuevo-contenido">
+            @if (!Reprogramando && !string.IsNullOrEmpty(MensajeReprogramacion))
+            {
+                <AvisoSenderos Exito="true" Titulo="Turno reprogramado"
+                               Mensaje="@MensajeReprogramacion" />
+            }
+
+            <section class="detalle-nuevo-contexto">
+
+                <div class="detalle-nuevo-contexto-item">
+                    <span>Horario</span>
+                    <strong class="turno-hora-destacada">
+                        <i class="bi bi-clock" aria-hidden="true"></i>
+                        @Turno.FechaInicio.ToString("HH:mm")
+                        <small>—</small>
+                        @Turno.FechaFin.ToString("HH:mm")
+                    </strong>
+                </div>
+
+                <div class="detalle-nuevo-contexto-item">
+                    <span>Tipo de turno</span>
+                    <strong>
+                        @(string.IsNullOrWhiteSpace(Turno.NombreTipoTurno)
+                            ? "Sin especificar"
+                            : Turno.NombreTipoTurno)
+                    </strong>
+                </div>
+
+            </section>
+
+            <section class="detalle-nuevo-principal">
+
+                <article class="detalle-nuevo-panel detalle-panel-pacientes">
+
+                    <div class="detalle-nuevo-panel-titulo">
+                        <i class="bi bi-people"></i>
+                        <span>Pacientes</span>
+                    </div>
+
+                    <TurnoAsistencias Turno="@Turno" Ocupado="@Ocupado"
+                        PuedeRegistrar="@PuedeRegistrar" SoloPendientes="SoloPendientes" SoloPendientesChanged="SoloPendientesChanged"
+                        MensajeMasivo="@MensajeMasivo" ErrorMasivo="@ErrorMasivo"
+                        PacienteGuardando="@PacienteGuardando" PacienteMensaje="@PacienteMensaje"
+                        Mensaje="@MensajeAsistencia" Error="@ErrorAsistencia" TextoPacientes="@TextoPacientes"
+                        OnMasiva="OnMasiva" OnRegistrar="OnRegistrar" />
+
+                </article>
+
+                <article class="detalle-nuevo-panel detalle-panel-atencion">
+
+                    <div class="detalle-nuevo-panel-titulo">
+                        <i class="bi bi-briefcase"></i>
+                        <span>Profesionales y prestaciones</span>
+                    </div>
+
+                    @if (Turno.ProfesionalPrestaciones.Count > 0)
+                    {
+                        @foreach (var atencion in Turno.ProfesionalPrestaciones)
+                        {
+                            <div class="detalle-nuevo-atencion-relacion">
+
+                                <strong>
+                                    @(string.IsNullOrWhiteSpace(atencion.NombreProfesional)
+                                        ? "Sin profesional"
+                                        : atencion.NombreProfesional)
+                                </strong>
+
+                                <span>—</span>
+
+                                <strong>
+                                    @(string.IsNullOrWhiteSpace(atencion.NombreTipoPrestacion)
+                                        ? "Sin prestación"
+                                        : atencion.NombreTipoPrestacion)
+                                </strong>
+
+                            </div>
+                        }
+                    }
+                    else
+                    {
+                        <div class="detalle-nuevo-atencion-relacion">
+
+                            <strong>
+                                @TextoProfesionales
+                            </strong>
+
+                            <span>—</span>
+
+                            <strong>
+                                @TextoPrestaciones
+                            </strong>
+
+                        </div>
+                    }
+
+                </article>
+
+            </section>
+
+
+            @if (Turno.SerieTurnoId.HasValue)
+            {
+                <div class="detalle-nuevo-recurrencia">
+
+                    <i class="bi bi-arrow-repeat"></i>
+
+                    <span>
+
+                        <strong>
+                            @TextoRecurrencia
+                        </strong>
+
+                        @if (Turno.FechaHastaRecurrencia.HasValue)
+                        {
+                            <text>
+                                · hasta el
+                                @(Turno.FechaHastaRecurrencia.Value
+                                    .ToString("dd/MM/yyyy"))
+                            </text>
+                        }
+
+                    </span>
+
+                </div>
+            }
+
+        </div>
+
+        <section class="detalle-cambio-estado"
+                 aria-label="Cambiar estado del turno"
+                 aria-busy="@GuardandoEstado">
+
+            <div class="detalle-estado-cabecera">
+
+                <span class="detalle-estado-titulo">
+                    Estado del turno
+                </span>
+
+                @if (EstadoSeleccionado != Turno.EstadoTurno)
+                {
+                    <span class="detalle-estado-pendiente">
+                        Sin guardar
+                    </span>
+                }
+
+            </div>
+
+            <div class="detalle-estado-opciones"
+                 role="group"
+                 aria-label="Estados disponibles">
+
+                @foreach (var estado in estadosDisponibles)
+                {
+                    var nombre = estado switch
+                    {
+                        EnumEstadoTurno.reservado => "Reservado",
+                        EnumEstadoTurno.atendido => "Completado",
+                        EnumEstadoTurno.cancelado => "Cancelado",
+                        EnumEstadoTurno.ausente => "Ausente",
+                        _ => "Sin especificar"
+                    };
+
+                    var icono = estado switch
+                    {
+                        EnumEstadoTurno.reservado => "bi-clock",
+                        EnumEstadoTurno.atendido => "bi-check-circle",
+                        EnumEstadoTurno.cancelado => "bi-x-circle",
+                        _ => "bi-person-x"
+                    };
+
+                    <button type="button"
+                            class="detalle-estado-opcion opcion-@estado @(EstadoSeleccionado == estado ? "seleccionado" : "")"
+                            aria-pressed="@(EstadoSeleccionado == estado ? "true" : "false")"
+                            disabled="@Ocupado"
+                            @onclick="() => OnSeleccionarEstado.InvokeAsync(estado)">
+
+                        <i class="bi @icono" aria-hidden="true"></i>
+                        <span>@nombre</span>
+
+                    </button>
+                }
+
+            </div>
+
+            <div class="detalle-estado-pie">
+
+                <span class="detalle-estado-ayuda">
+                    Se aplica únicamente a este turno.
+                </span>
+
+                <button type="button"
+                        class="detalle-estado-guardar"
+                        disabled="@(Ocupado ||
+                            EstadoSeleccionado == Turno.EstadoTurno)"
+                        @onclick="OnGuardarEstado">
+
+                    <i class="bi bi-check2" aria-hidden="true"></i>
+                    @(GuardandoEstado ? "Guardando..." : "Guardar estado")
+
+                </button>
+
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(MensajeEstado))
+            {
+                <div class="detalle-estado-mensaje @(ErrorEstado ? "es-error" : "")"
+                     role="@(ErrorEstado ? "alert" : "status")">
+                    @if (ErrorEstado)
+                    {
+                        <i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i>
+                    }
+                    <div>
+                        @if (ErrorEstado)
+                        {
+                            <strong>No se pudo cambiar el estado</strong>
+                        }
+                        <span>@MensajeEstado</span>
+                    </div>
+                </div>
+            }
+
+        </section>
+
+        <TurnoHistorialAsistencias @key="VersionHistorial" @ref="componenteHistorial" Turno="@Turno" />
+
+        <footer class="detalle-turno-acciones detalle-nuevo-acciones">
+
+            <button type="button"
+                    class="detalle-btn-cerrar"
+                    disabled="@Ocupado"
+                    @onclick="OnCerrar">
+                Cerrar
+            </button>
+
+            @if (Turno.EstadoTurno == EnumEstadoTurno.reservado && !Reprogramando)
+            {
+                <button type="button" class="detalle-btn-editar detalle-btn-duplicar" @ref="botonAbrirReprogramacion"
+                        disabled="@Ocupado" @onclick="OnReprogramar">
+                    <i class="bi bi-calendar-event" aria-hidden="true"></i>
+                    <span>Reprogramar</span>
+                </button>
+            }
+
+            <button type="button"
+                    class="detalle-btn-editar detalle-btn-duplicar"
+                    disabled="@Ocupado"
+                    @onclick="OnDuplicar">
+                <i class="bi bi-copy"></i>
+                <span>Duplicar turno</span>
+            </button>
+
+            <button type="button"
+                    class="detalle-btn-editar"
+                    disabled="@Ocupado"
+                    @onclick="OnEditar">
+                <i class="bi bi-pencil"></i>
+                <span>Editar turno</span>
+            </button>
+
+            
+            @if (ConfirmacionMasiva && Turno is not null)
+            {
+                <div class="modal-backdrop-custom">
+                    <section class="modal-cancelacion" role="dialog" aria-modal="true" aria-label="Confirmar asistencias pendientes">
+                        <h3>Registrar asistencias pendientes</h3>
+                        <p>Se marcarán como Asistió los siguientes @PacientesConfirmacionMasiva.Length pacientes:</p>
+                        <ul class="modal-cancelacion-aviso">
+                            @foreach (var paciente in Turno.PacientesDetalle.Where(p => PacientesConfirmacionMasiva.Contains(p.PacienteId)))
+                            {
+                                <li>@paciente.NombrePaciente</li>
+                            }
+                        </ul>
+                        <p>Las asistencias ya registradas no se modificarán.</p>
+                        <div class="modal-cancelacion-acciones">
+                            <button type="button" class="detalle-btn-cerrar" disabled="@GuardandoMasiva" @onclick="OnCerrarMasiva">Volver</button>
+                            <button type="button" class="detalle-estado-guardar" disabled="@GuardandoMasiva" @onclick="OnConfirmarMasiva">@(GuardandoMasiva ? "Guardando..." : "Confirmar asistencias")</button>
+                        </div>
+                    </section>
+                </div>
+            }
+
+            @if (ConfirmacionAusencia && Turno is not null)
+            {
+                <div class="modal-backdrop-custom">
+                    <section class="modal-cancelacion" role="dialog" aria-modal="true" aria-label="Confirmar cambio de asistencias">
+                        <div class="modal-cancelacion-icono">
+                            <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+                        </div>
+                        <h3>Confirmar cambio de asistencias</h3>
+                        <p>Al marcar este turno como Ausente, todos los pacientes quedarán como No asistió.</p>
+                        <div class="modal-cancelacion-aviso">
+                            <strong>Asistencias que se van a modificar:</strong>
+                            <ul>
+                                @foreach (var paciente in Turno.PacientesDetalle.Where(p => p.Asistencia != EnumAsistenciaPaciente.ausente))
+                                {
+                                    <li>@paciente.NombrePaciente: @ObtenerTextoAsistencia(paciente.Asistencia) → No asistió</li>
+                                }
+                            </ul>
+                        </div>
+                        <div class="modal-cancelacion-acciones">
+                            <button type="button" class="detalle-btn-cerrar" disabled="@GuardandoEstado" @onclick="OnCerrarAusencia">Volver</button>
+                            <button type="button" class="btn-confirmar-cancelacion" disabled="@GuardandoEstado" @onclick="OnConfirmarAusencia">@(GuardandoEstado ? "Guardando..." : "Confirmar ausencia")</button>
+                        </div>
+                    </section>
+                </div>
+            }
+
+            @if (ConfirmacionCancelacion && Turno is not null)
+            {
+                <div class="modal-backdrop-custom">
+                    <section class="modal-cancelacion"
+                             role="dialog"
+                             aria-modal="true"
+                             aria-label="Confirmar cancelación de turno">
+
+                        <div class="modal-cancelacion-icono">
+                            <i class="bi bi-exclamation-circle"></i>
+                        </div>
+
+                        <h3>Cancelar turno</h3>
+
+                        <p>
+                            Estás por cancelar el turno del
+                            <strong>
+                                @Turno.FechaInicio.ToString("dd/MM/yyyy")
+                            </strong>.
+                        </p>
+
+                        @if (Turno.SerieTurnoId.HasValue)
+                        {
+                            <div class="modal-cancelacion-opciones">
+                                <label>
+                                    <input type="radio"
+                                           name="alcanceCancelacion"
+                                           checked="@(!CancelarSiguientes)"
+                                           @onchange="() => CancelarSiguientesChanged.InvokeAsync(false)" />
+                                    Solo este turno
+                                </label>
+
+                                <label>
+                                    <input type="radio"
+                                           name="alcanceCancelacion"
+                                           checked="@CancelarSiguientes"
+                                           @onchange="() => CancelarSiguientesChanged.InvokeAsync(true)" />
+                                    Este turno y los siguientes
+                                </label>
+                            </div>
+                        }
+
+                        <p class="modal-cancelacion-aviso">
+                            Los turnos cancelados liberarán sus horarios.
+                            No se eliminarán los registros ni las asistencias.
+                        </p>
+
+                        <div class="modal-cancelacion-acciones">
+                            <button type="button"
+                                    class="detalle-btn-cerrar"
+                                    disabled="@GuardandoEstado"
+                                    @onclick="OnCerrarCancelacion">
+                                Volver
+                            </button>
+
+                            <button type="button"
+                                    class="btn-confirmar-cancelacion"
+                                    disabled="@GuardandoEstado"
+                                    @onclick="OnConfirmarCancelacion">
+                                @(GuardandoEstado ? "Cancelando..." : "Confirmar cancelación")
+                            </button>
+                        </div>
+
+                    </section>
+                </div>
+            }
+
+
+        </footer>
+
+    </section>
+
+</div>
+
+@code {
+    [Parameter, EditorRequired] public TurnoListadoDTO Turno { get; set; } = default!;
+    [Parameter] public bool Reprogramando { get; set; }
+    [Parameter] public bool Ocupado { get; set; }
+    [Parameter] public string CodigoConsultorio { get; set; } = string.Empty;
+    [Parameter] public string FechaDetalle { get; set; } = string.Empty;
+    [Parameter] public string ClaseEstado { get; set; } = string.Empty;
+    [Parameter] public string TextoEstado { get; set; } = string.Empty;
+    [Parameter] public string TextoProfesionales { get; set; } = string.Empty;
+    [Parameter] public string TextoPrestaciones { get; set; } = string.Empty;
+    [Parameter] public string TextoRecurrencia { get; set; } = string.Empty;
+    [Parameter] public string TextoPacientes { get; set; } = string.Empty;
+    [Parameter] public string MensajeReprogramacion { get; set; } = string.Empty;
+    [Parameter] public bool PuedeRegistrar { get; set; }
+    [Parameter] public bool SoloPendientes { get; set; }
+    [Parameter] public EventCallback<bool> SoloPendientesChanged { get; set; }
+    [Parameter] public string MensajeMasivo { get; set; } = string.Empty;
+    [Parameter] public bool ErrorMasivo { get; set; }
+    [Parameter] public int? PacienteGuardando { get; set; }
+    [Parameter] public int? PacienteMensaje { get; set; }
+    [Parameter] public string MensajeAsistencia { get; set; } = string.Empty;
+    [Parameter] public bool ErrorAsistencia { get; set; }
+    [Parameter] public EventCallback OnMasiva { get; set; }
+    [Parameter] public EventCallback<(TurnoPacienteDetalleDTO Paciente, EnumAsistenciaPaciente? Asistencia)> OnRegistrar { get; set; }
+    [Parameter] public bool GuardandoEstado { get; set; }
+    [Parameter] public EnumEstadoTurno EstadoSeleccionado { get; set; }
+    [Parameter] public string MensajeEstado { get; set; } = string.Empty;
+    [Parameter] public bool ErrorEstado { get; set; }
+    [Parameter] public EventCallback<EnumEstadoTurno> OnSeleccionarEstado { get; set; }
+    [Parameter] public EventCallback OnGuardarEstado { get; set; }
+    [Parameter] public int VersionHistorial { get; set; }
+    [Parameter] public EventCallback OnCerrar { get; set; }
+    [Parameter] public EventCallback OnReprogramar { get; set; }
+    [Parameter] public EventCallback OnDuplicar { get; set; }
+    [Parameter] public EventCallback OnEditar { get; set; }
+    [Parameter] public bool ConfirmacionMasiva { get; set; }
+    [Parameter] public int[] PacientesConfirmacionMasiva { get; set; } = Array.Empty<int>();
+    [Parameter] public bool GuardandoMasiva { get; set; }
+    [Parameter] public EventCallback OnCerrarMasiva { get; set; }
+    [Parameter] public EventCallback OnConfirmarMasiva { get; set; }
+    [Parameter] public bool ConfirmacionAusencia { get; set; }
+    [Parameter] public EventCallback OnCerrarAusencia { get; set; }
+    [Parameter] public EventCallback OnConfirmarAusencia { get; set; }
+    [Parameter] public bool ConfirmacionCancelacion { get; set; }
+    [Parameter] public bool CancelarSiguientes { get; set; }
+    [Parameter] public EventCallback<bool> CancelarSiguientesChanged { get; set; }
+    [Parameter] public EventCallback OnCerrarCancelacion { get; set; }
+    [Parameter] public EventCallback OnConfirmarCancelacion { get; set; }
+
+    private TurnoHistorialAsistencias? componenteHistorial;
+    private ElementReference botonAbrirReprogramacion;
+
+    private static readonly EnumEstadoTurno[] estadosDisponibles =
+    {
+        EnumEstadoTurno.reservado,
+        EnumEstadoTurno.atendido,
+        EnumEstadoTurno.cancelado,
+        EnumEstadoTurno.ausente
+    };
+
+    private static string ObtenerTextoAsistencia(EnumAsistenciaPaciente? asistencia) =>
+        asistencia switch
+        {
+            EnumAsistenciaPaciente.asistio => "Asistió",
+            EnumAsistenciaPaciente.ausente => "Ausente",
+            _ => "Sin registrar"
+        };
+
+    public Task RefrescarHistorialAsync() => componenteHistorial?.RefrescarAsync() ?? Task.CompletedTask;
+
+    public async Task EnfocarReprogramacionAsync()
+    {
+        if (Turno.EstadoTurno == EnumEstadoTurno.reservado && !Reprogramando)
+            await botonAbrirReprogramacion.FocusAsync();
+    }
+}

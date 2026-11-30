@@ -1,0 +1,200 @@
+@using CentroSenderos_2026_Shared.DTO
+
+@if (Turno.PacientesDetalle.Count > 0)
+{
+    @if (Turno.PacientesDetalle.Count > 1)
+    {
+        var total = Turno.PacientesDetalle.Count;
+        var presentes = Turno.PacientesDetalle.Count(p => p.Asistencia == EnumAsistenciaPaciente.asistio);
+        var ausentes = Turno.PacientesDetalle.Count(p => p.Asistencia == EnumAsistenciaPaciente.ausente);
+        var pendientes = total - presentes - ausentes;
+        var registradas = presentes + ausentes;
+        var pendientesProtegidas = Turno.PacientesDetalle.Any(p => !p.Asistencia.HasValue && p.AsistenciaProtegida);
+
+        <section class="asistencia-resumen-grupal" aria-label="Resumen de asistencias grupales">
+            <div class="asistencia-resumen-cabecera">
+                <strong>Resumen de asistencias</strong>
+                <span aria-live="polite">@registradas de @total registradas</span>
+            </div>
+            <div class="asistencia-resumen-barra" role="img"
+                 aria-label="@($"{presentes} asistieron, {ausentes} no asistieron, {pendientes} pendientes")">
+                <span class="asistencia-resumen-presente" style="@($"flex-grow: {presentes}")"></span>
+                <span class="asistencia-resumen-ausente" style="@($"flex-grow: {ausentes}")"></span>
+                <span class="asistencia-resumen-pendiente" style="@($"flex-grow: {pendientes}")"></span>
+            </div>
+            <div class="asistencia-resumen-contadores">
+                <div class="asistencia-resumen-contador presente">
+                    <strong>@presentes</strong>
+                    <span>Asistieron</span>
+                </div>
+                <div class="asistencia-resumen-contador ausente">
+                    <strong>@ausentes</strong>
+                    <span>No asistieron</span>
+                </div>
+                <div class="asistencia-resumen-contador pendiente">
+                    <strong>@pendientes</strong>
+                    <span>Pendientes</span>
+                </div>
+            </div>
+            @if (pendientesProtegidas)
+            {
+                <span class="asistencia-protegida"><i class="bi bi-lock-fill"></i> Hay pendientes liquidados. El registro masivo está bloqueado.</span>
+            }
+            @if (!pendientesProtegidas && pendientes > 0 && PuedeRegistrar)
+            {
+                <button type="button" class="detalle-estado-guardar asistencia-masiva-btn"
+                        disabled="@Ocupado" @onclick="OnMasiva">
+                    <i class="bi bi-check2-all" aria-hidden="true"></i>
+                    Marcar @pendientes pendientes como Asistió
+                </button>
+            }
+            <div class="asistencia-filtro-grupal" role="group" aria-label="Filtrar pacientes por asistencia">
+                <button type="button" class="@(!SoloPendientes ? "activo" : "")"
+                        aria-pressed="@(!SoloPendientes ? "true" : "false")"
+                        disabled="@Ocupado" @onclick="() => SoloPendientesChanged.InvokeAsync(false)">
+                    Todos <span>@total</span>
+                </button>
+                <button type="button" class="@(SoloPendientes ? "activo" : "")"
+                        aria-pressed="@(SoloPendientes ? "true" : "false")"
+                        disabled="@Ocupado" @onclick="() => SoloPendientesChanged.InvokeAsync(true)">
+                    Solo pendientes <span>@pendientes</span>
+                </button>
+            </div>
+            @if (!string.IsNullOrEmpty(MensajeMasivo))
+            {
+                <p class="asistencia-mensaje @(ErrorMasivo ? "es-error" : "")" role="status">@MensajeMasivo</p>
+            }
+        </section>
+    }
+
+    @if (SoloPendientes && Turno.PacientesDetalle.All(p => p.Asistencia.HasValue))
+    {
+        <div class="asistencia-filtro-vacio" role="status">
+            <i class="bi bi-check-circle" aria-hidden="true"></i>
+            <div>
+                <strong>No quedan asistencias pendientes</strong>
+                <span>Todos los pacientes tienen una asistencia registrada.</span>
+            </div>
+            <button type="button" @onclick="() => SoloPendientesChanged.InvokeAsync(false)">Ver todos</button>
+        </div>
+    }
+    else
+    {
+        <p class="asistencia-ayuda">
+            Seleccioná una opción para guardar la asistencia.
+        </p>
+    }
+
+    @foreach (var paciente in Turno.PacientesDetalle.Where(p => !SoloPendientes || !p.Asistencia.HasValue || PacienteGuardando == p.PacienteId))
+    {
+        <div class="detalle-nuevo-paciente" @key="paciente.PacienteId">
+
+            <strong>@paciente.NombrePaciente</strong>
+            @if (paciente.AsistenciaProtegida)
+            {
+                <span class="asistencia-protegida" title="Primero corregí la liquidación para modificar la asistencia."><i class="bi bi-lock-fill" aria-hidden="true"></i> Liquidado · asistencia protegida</span>
+            }
+
+            <span>
+                @(string.IsNullOrWhiteSpace(paciente.NombreObraSocial)
+                    ? "Sin obra social histórica"
+                    : paciente.NombreObraSocial)
+                -
+                @(string.IsNullOrWhiteSpace(paciente.NombreDiagnostico)
+                    ? "Sin diagnóstico registrado"
+                    : paciente.NombreDiagnostico)
+            </span>
+
+            @if (paciente.AsistenciaAutomatica)
+            {
+                <span class="asistencia-mensaje">Asistió · registro automático</span>
+            }
+
+            <div class="asistencia-selector"
+                 role="group"
+                 aria-label="@($"Asistencia de {paciente.NombrePaciente}")"
+                 aria-busy="@(PacienteGuardando == paciente.PacienteId)">
+
+                @foreach (var asistencia in opcionesAsistencia)
+                {
+                    <button type="button"
+                            class="@($"{ObtenerClaseAsistencia(asistencia)} {(paciente.Asistencia == asistencia ? "activa" : "")}")"
+                            aria-pressed="@(paciente.Asistencia == asistencia ? "true" : "false")"
+                            disabled="@(Ocupado || paciente.AsistenciaProtegida || !PuedeRegistrar)"
+                            @onclick="() => OnRegistrar.InvokeAsync((paciente, asistencia))">
+
+                        @ObtenerTextoAsistencia(asistencia)
+
+                    </button>
+                }
+
+            </div>
+
+            @if (PacienteGuardando == paciente.PacienteId)
+            {
+                <p class="asistencia-mensaje" role="status">
+                    Guardando...
+                </p>
+            }
+            else if (
+                PacienteMensaje == paciente.PacienteId &&
+                !string.IsNullOrWhiteSpace(Mensaje))
+            {
+                <p class="asistencia-mensaje @(Error ? "es-error" : "")"
+                   role="status">
+                    @Mensaje
+                </p>
+            }
+
+        </div>
+    }
+}
+else
+{
+    <div class="detalle-nuevo-paciente">
+        <strong>
+            @TextoPacientes
+        </strong>
+        <span>Sin pacientes asignados</span>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public TurnoListadoDTO Turno { get; set; } = default!;
+    [Parameter] public bool Ocupado { get; set; }
+    [Parameter] public bool PuedeRegistrar { get; set; }
+    [Parameter] public bool SoloPendientes { get; set; }
+    [Parameter] public EventCallback<bool> SoloPendientesChanged { get; set; }
+    [Parameter] public string MensajeMasivo { get; set; } = string.Empty;
+    [Parameter] public bool ErrorMasivo { get; set; }
+    [Parameter] public int? PacienteGuardando { get; set; }
+    [Parameter] public int? PacienteMensaje { get; set; }
+    [Parameter] public string Mensaje { get; set; } = string.Empty;
+    [Parameter] public bool Error { get; set; }
+    [Parameter] public string TextoPacientes { get; set; } = string.Empty;
+    [Parameter] public EventCallback OnMasiva { get; set; }
+    [Parameter] public EventCallback<(TurnoPacienteDetalleDTO Paciente, EnumAsistenciaPaciente? Asistencia)> OnRegistrar { get; set; }
+
+    private static readonly EnumAsistenciaPaciente?[] opcionesAsistencia =
+    {
+        null,
+        EnumAsistenciaPaciente.asistio,
+        EnumAsistenciaPaciente.ausente
+    };
+
+    private static string ObtenerTextoAsistencia(EnumAsistenciaPaciente? asistencia) =>
+        asistencia switch
+        {
+            EnumAsistenciaPaciente.asistio => "Asistió",
+            EnumAsistenciaPaciente.ausente => "Ausente",
+            _ => "Sin registrar"
+        };
+
+    private static string ObtenerClaseAsistencia(EnumAsistenciaPaciente? asistencia) =>
+        asistencia switch
+        {
+            EnumAsistenciaPaciente.asistio => "asistencia-opcion asistencia-presente",
+            EnumAsistenciaPaciente.ausente => "asistencia-opcion asistencia-ausente",
+            _ => "asistencia-opcion asistencia-pendiente"
+        };
+}

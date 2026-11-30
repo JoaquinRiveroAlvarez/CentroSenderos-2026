@@ -1,0 +1,108 @@
+/* #region Filtros de Agenda */
+.filtros-agenda {
+    padding: 0 14px 12px;
+    border-top: 1px solid #e6e5dc;
+}
+
+.filtros-cabecera {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 38px;
+}
+
+.filtros-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 38px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #465b3e;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.filtros-titulo {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.filtros-flecha {
+    position: absolute;
+    inset-inline-end: 0;
+    font-size: 11px;
+}
+
+.filtros-toggle[aria-expanded="true"] .filtros-flecha {
+    transform: rotate(180deg);
+}
+
+.filtros-activos {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 23px;
+    height: 23px;
+    border-radius: 50%;
+    background: #eaf0e2;
+    color: #627b56;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.filtros-campos {
+    display: grid;
+    gap: 14px;
+    min-width: 0;
+}
+
+    .filtros-campos ::deep .selector-buscable-boton {
+        background: #fffefa;
+    }
+
+.btn-limpiar-filtros {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+    height: 26px;
+    padding: 0 6px;
+    border: 1px solid #dfe5d6;
+    border-radius: 9px;
+    background: #f4f7f0;
+    color: #627b56;
+    font: inherit;
+    font-size: 11px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+    .btn-limpiar-filtros:hover {
+        background: #eaf0e2;
+        border-color: #b7c5ac;
+    }
+
+    .btn-limpiar-filtros:focus-visible {
+        outline: 2px solid #93a67f;
+        outline-offset: 2px;
+    }
+
+.filtros-estado {
+    margin: 12px 0 0;
+    color: #87907c;
+    font-size: 10px;
+    line-height: 1.5;
+    text-align: center;
+}
+
+@media (min-width: 600px) and (max-width: 900px) {
+    .filtros-campos {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+/* #endregion */

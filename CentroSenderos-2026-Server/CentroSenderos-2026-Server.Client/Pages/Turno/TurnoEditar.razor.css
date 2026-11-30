@@ -1758,3 +1758,47 @@ button:focus-visible {
 }
 
 /* #endregion */
+
+/* #region Ajustes finales de adaptación */
+.turno-editar-page {
+    box-sizing: border-box;
+    min-width: 0;
+}
+
+.editar-contenido > *,
+.editar-header > div {
+    min-width: 0;
+}
+
+.alcance-opcion {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 560px) {
+    .modal-eliminar {
+        box-sizing: border-box;
+        max-height: calc(100dvh - 28px);
+        overscroll-behavior: contain;
+    }
+}
+
+@media (max-width: 380px) {
+    .editar-card {
+        padding: 12px;
+    }
+
+    .acciones-principales {
+        flex-wrap: wrap;
+    }
+
+    .acciones-principales > button,
+    .acciones-formulario > .btn-eliminar {
+        flex: 1 1 100%;
+    }
+
+    .modal-acciones {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+/* #endregion */

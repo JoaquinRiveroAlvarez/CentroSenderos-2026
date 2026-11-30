@@ -1,0 +1,325 @@
+/* #region Tarjetas de pacientes y controles de asistencia */
+.detalle-nuevo-paciente strong {
+    display: block;
+    overflow-wrap: anywhere;
+    color: #29352b;
+    font-size: 16px;
+    font-weight: 750;
+    line-height: 1.3;
+}
+
+.detalle-nuevo-paciente span {
+    display: block;
+    overflow-wrap: anywhere;
+    margin-top: 4px;
+    color: #707970;
+    font-size: 12px;
+    font-weight: 550;
+}
+
+.detalle-nuevo-paciente {
+    min-width: 0;
+    margin: 0;
+    padding: 14px;
+    border: 1px solid #e7e3dc;
+    border-radius: 11px;
+    background: #faf8f5;
+    overflow-wrap: anywhere;
+}
+
+.detalle-nuevo-paciente + .detalle-nuevo-paciente {
+    padding-top: 10px;
+    border-top: 1px solid #eceeea;
+    margin-top: 10px;
+}
+
+.detalle-nuevo-paciente > strong {
+    color: #303c31;
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: normal;
+}
+
+.detalle-nuevo-paciente > span {
+    color: #707970;
+    font-size: 12px;
+    font-weight: 400;
+    letter-spacing: normal;
+}
+
+.asistencia-selector {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 10px;
+}
+
+.asistencia-opcion {
+    padding: 6px 9px;
+    background: #fff;
+    color: var(--asistencia-color);
+    border: 1px solid var(--asistencia-borde);
+    border-radius: 7px;
+    font: inherit;
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.3;
+    cursor: pointer;
+    transition: background 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.asistencia-pendiente {
+    --asistencia-color: #64748b;
+    --asistencia-borde: #d5dce4;
+    --asistencia-fondo: #f1f5f9;
+}
+
+.asistencia-presente {
+    --asistencia-color: var(--turno-completado-color, #15803d);
+    --asistencia-borde: var(--turno-completado-borde, #86efac);
+    --asistencia-fondo: var(--turno-completado-fondo, #ecfdf3);
+}
+
+.asistencia-ausente {
+    --asistencia-color: var(--turno-ausente-color, #c2410c);
+    --asistencia-borde: var(--turno-ausente-borde, #fdba74);
+    --asistencia-fondo: var(--turno-ausente-fondo, #fff7ed);
+}
+
+.asistencia-opcion:hover:not(:disabled) {
+    background: var(--asistencia-fondo);
+    border-color: var(--asistencia-color);
+}
+
+.asistencia-opcion.activa {
+    background: var(--asistencia-color);
+    color: #fff;
+    border-color: var(--asistencia-color);
+    font-weight: 600;
+}
+
+.asistencia-opcion.activa:hover:not(:disabled) {
+        background: var(--asistencia-color);
+    }
+
+.asistencia-opcion:disabled {
+    opacity: 0.65;
+    cursor: default;
+}
+
+.asistencia-opcion:focus-visible {
+    outline: 2px solid var(--asistencia-color);
+    outline-offset: 2px;
+}
+
+.asistencia-mensaje {
+    margin: 7px 0 0;
+    color: #556f4f;
+    font-size: 10px;
+    line-height: 1.4;
+}
+
+.asistencia-mensaje.es-error {
+        color: #a33131;
+    }
+
+.asistencia-ayuda {
+    margin: 0 0 14px;
+    line-height: 1.5;
+    color: #707970;
+    font-size: 12px;
+    font-weight: 400;
+    letter-spacing: normal;
+}
+
+.asistencia-selector button {
+    font-weight: 500;
+    letter-spacing: normal;
+    text-transform: none;
+}
+
+.detalle-estado-guardar:hover:not(:disabled) {
+    background: #455d40;
+}
+
+.detalle-estado-guardar:disabled {
+    background: #f5f6f2;
+    color: #9ba293;
+    border-color: #e8ebe3;
+    cursor: default;
+}
+
+.detalle-estado-guardar:focus-visible {
+    outline: 2px solid #647b5b;
+    outline-offset: 3px;
+}
+
+.detalle-estado-guardar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 7px 11px;
+    background: #556f4f;
+    color: #fff;
+    border: 1px solid #556f4f;
+    border-radius: 8px;
+    font: inherit;
+    font-size: 0.77rem;
+    cursor: pointer;
+    font-weight: 500;
+    letter-spacing: normal;
+    text-transform: none;
+}
+
+.asistencia-protegida {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    align-self: flex-start;
+    padding: 3px 6px;
+    border-radius: 5px;
+    background: #fff4dc;
+    color: #805b20;
+    font-size: .72rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.asistencia-selector .asistencia-opcion:disabled { cursor: not-allowed; }
+/* #endregion */
+
+/* #region Resumen de asistencias grupales */
+.asistencia-resumen-grupal {
+    display: grid;
+    gap: 10px;
+    padding: 12px;
+    margin: 8px 0 12px;
+    border: 1px solid #e7e3dc;
+    border-radius: 10px;
+    background: #faf8f5;
+    min-width: 0;
+}
+.asistencia-resumen-cabecera {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 4px 10px;
+    color: #303b30;
+    font-size: .85rem;
+}
+.asistencia-resumen-cabecera > span {
+    color: #62685e;
+    font-size: .76rem;
+    font-variant-numeric: tabular-nums;
+}
+.asistencia-resumen-barra {
+    display: flex;
+    height: 8px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: #dcd7cd;
+}
+.asistencia-resumen-barra > span {
+    flex-basis: 0;
+    min-width: 0;
+}
+.asistencia-resumen-presente { background: #647b5b; }
+.asistencia-resumen-ausente { background: #bd6565; }
+.asistencia-resumen-pendiente { background: #dcd7cd; }
+.asistencia-resumen-contadores {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+}
+.asistencia-resumen-contador {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 9px 4px;
+    border-radius: 8px;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+.asistencia-resumen-contador > strong {
+    font-size: 1.25rem;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+}
+.asistencia-resumen-contador > span { font-size: .72rem; }
+.asistencia-resumen-contador.presente { background: #dfe5dc; color: #40583b; }
+.asistencia-resumen-contador.ausente { background: #f8e5e2; color: #a33131; }
+.asistencia-resumen-contador.pendiente { background: #eeebe5; color: #625d54; }
+/* #endregion */
+
+
+/* #region Filtro de asistencias grupales */
+.asistencia-filtro-grupal {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 4px;
+    border: 1px solid #e7e3dc;
+    border-radius: 9px;
+    background: #f0eee9;
+}
+.asistencia-filtro-grupal > button {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    padding: 7px 8px;
+    background: transparent;
+    color: #62685e;
+    font: inherit;
+    font-size: .78rem;
+    cursor: pointer;
+}
+.asistencia-filtro-grupal > button.activo {
+    background: #fff;
+    border-color: #dfe5dc;
+    color: #40583b;
+    font-weight: 600;
+}
+.asistencia-filtro-grupal > button > span {
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: #e7e9e2;
+    font-variant-numeric: tabular-nums;
+}
+.asistencia-filtro-grupal > button:focus-visible,
+.asistencia-filtro-vacio > button:focus-visible {
+    outline: 2px solid #556f4f;
+    outline-offset: 2px;
+}
+.asistencia-filtro-grupal > button:disabled { opacity: .65; cursor: not-allowed; }
+.asistencia-filtro-vacio {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding: 12px;
+    border: 1px solid #dfe5dc;
+    border-radius: 9px;
+    background: #f5f7f2;
+    color: #40583b;
+    font-size: .8rem;
+}
+.asistencia-filtro-vacio > div { flex: 1 1 140px; display: grid; gap: 4px; }
+.asistencia-filtro-vacio > div > span { color: #62685e; }
+.asistencia-filtro-vacio > button {
+    border: 1px solid #d5d9d0;
+    border-radius: 6px;
+    padding: 6px 10px;
+    background: #fff;
+    color: #556f4f;
+    font: inherit;
+    cursor: pointer;
+}
+/* #endregion */

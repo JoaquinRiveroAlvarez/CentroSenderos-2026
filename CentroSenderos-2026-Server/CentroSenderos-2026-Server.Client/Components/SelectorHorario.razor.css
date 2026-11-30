@@ -446,3 +446,34 @@
 }
 
 /* #endregion */
+
+/* #region Adaptación del selector a espacios reducidos */
+.horario-celda,
+.hora-personalizada-resultado,
+.conflicto-panel header > div {
+    min-width: 0;
+}
+
+.conflicto-rango {
+    flex-wrap: wrap;
+}
+
+@container (max-width: 360px) {
+    .disponibilidad-grilla {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .disponibilidad-leyenda {
+        gap: 8px 12px;
+    }
+
+    .hora-personalizada-detalle {
+        flex-basis: 100%;
+    }
+
+    .conflicto-turno dl > div {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 3px;
+    }
+}
+/* #endregion */

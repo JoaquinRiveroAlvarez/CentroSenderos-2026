@@ -1,0 +1,100 @@
+@using CentroSenderos_2026_Shared.Presentacion
+
+<div class="filtros-agenda">
+    <div class="filtros-cabecera">
+        <button type="button" class="filtros-toggle" aria-expanded="@(filtrosAbiertos ? "true" : "false")"
+                aria-controls="filtros-turnos" @onclick="() => filtrosAbiertos = !filtrosAbiertos">
+            <i class="bi bi-funnel" aria-hidden="true"></i>
+            <span class="filtros-titulo">Filtros</span>
+            @if (CantidadFiltrosActivos > 0)
+            {
+                <span class="filtros-activos" aria-label="@($"{CantidadFiltrosActivos} filtros activos")">@CantidadFiltrosActivos</span>
+            }
+            <i class="bi bi-chevron-down filtros-flecha" aria-hidden="true"></i>
+        </button>
+        @if (CantidadFiltrosActivos > 0)
+        {
+            <button type="button" class="btn-limpiar-filtros"
+                    aria-label="Limpiar filtros y volver a ahora" title="Limpiar filtros y volver a ahora"
+                    @onclick="OnLimpiar">
+                <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+                Limpiar
+            </button>
+        }
+    </div>
+    <div id="filtros-turnos" hidden="@(!filtrosAbiertos)">
+        <div class="filtros-campos">
+            <SelectorConBusqueda Id="filtroConsultoriosTurno" Etiqueta="Consultorio"
+                                 Placeholder="Todos" MostrarOpcionTodos="true"
+                                 Opciones="OpcionesConsultorios" Seleccionadas="Consultorios" SeleccionadasChanged="ConsultoriosChanged"
+                                 VersionLimpieza="VersionLimpieza" />
+            <SelectorConBusqueda Id="filtroTiposTurno" Etiqueta="Tipo de turno"
+                                 Placeholder="Todos" MostrarOpcionTodos="true"
+                                 Opciones="OpcionesTipos" Seleccionadas="Tipos" SeleccionadasChanged="TiposChanged"
+                                 VersionLimpieza="VersionLimpieza" />
+            <SelectorConBusqueda Id="filtroProfesionalesTurno" Etiqueta="Profesional"
+                                 Placeholder="Todos" MostrarOpcionTodos="true"
+                                 Opciones="OpcionesProfesionales" Seleccionadas="Profesionales" SeleccionadasChanged="ProfesionalesChanged"
+                                 VersionLimpieza="VersionLimpieza" />
+            <SelectorConBusqueda Id="filtroPacientesTurno" Etiqueta="Paciente"
+                                 Placeholder="Todos" MostrarOpcionTodos="true"
+                                 Opciones="OpcionesPacientes" Seleccionadas="Pacientes" SeleccionadasChanged="PacientesChanged"
+                                 VersionLimpieza="VersionLimpieza" />
+            <SelectorConBusqueda Id="filtroAreasTurno" Etiqueta="Área"
+                                 Placeholder="Todos" MostrarOpcionTodos="true"
+                                 Opciones="OpcionesAreas" Seleccionadas="Areas" SeleccionadasChanged="AreasChanged"
+                                 VersionLimpieza="VersionLimpieza" />
+            <SelectorConBusqueda Id="filtroPrestacionesTurno" Etiqueta="Prestación"
+                                 Placeholder="Todos" MostrarOpcionTodos="true"
+                                 Opciones="OpcionesPrestaciones" Seleccionadas="Prestaciones" SeleccionadasChanged="PrestacionesChanged"
+                                 VersionLimpieza="VersionLimpieza" />
+            <SelectorConBusqueda Id="filtroEstadosTurno" Etiqueta="Estado"
+                                 Placeholder="Todos" MostrarOpcionTodos="true"
+                                 Opciones="OpcionesEstados" Seleccionadas="Estados" SeleccionadasChanged="EstadosChanged"
+                                 VersionLimpieza="VersionLimpieza" />
+        </div>
+        @if (ErrorCarga)
+        {
+            <p role="status">No pudimos cargar todas las opciones de filtros. <button type="button" @onclick="OnReintentar">Reintentar</button></p>
+        }
+        <p class="filtros-estado">@(CantidadFiltrosActivos == 0 ? "Mostrando todos los turnos." : "Los filtros se combinan entre sí.")</p>
+    </div>
+</div>
+
+@code {
+    private bool filtrosAbiertos;
+
+    [Parameter] public int CantidadFiltrosActivos { get; set; }
+    [Parameter] public int VersionLimpieza { get; set; }
+    [Parameter] public bool ErrorCarga { get; set; }
+    [Parameter] public EventCallback OnLimpiar { get; set; }
+    [Parameter] public EventCallback OnReintentar { get; set; }
+
+    [Parameter] public IEnumerable<OpcionSelector> OpcionesConsultorios { get; set; } = Array.Empty<OpcionSelector>();
+    [Parameter] public HashSet<string> Consultorios { get; set; } = new();
+    [Parameter] public EventCallback<HashSet<string>> ConsultoriosChanged { get; set; }
+
+    [Parameter] public IEnumerable<OpcionSelector> OpcionesTipos { get; set; } = Array.Empty<OpcionSelector>();
+    [Parameter] public HashSet<string> Tipos { get; set; } = new();
+    [Parameter] public EventCallback<HashSet<string>> TiposChanged { get; set; }
+
+    [Parameter] public IEnumerable<OpcionSelector> OpcionesProfesionales { get; set; } = Array.Empty<OpcionSelector>();
+    [Parameter] public HashSet<string> Profesionales { get; set; } = new();
+    [Parameter] public EventCallback<HashSet<string>> ProfesionalesChanged { get; set; }
+
+    [Parameter] public IEnumerable<OpcionSelector> OpcionesPacientes { get; set; } = Array.Empty<OpcionSelector>();
+    [Parameter] public HashSet<string> Pacientes { get; set; } = new();
+    [Parameter] public EventCallback<HashSet<string>> PacientesChanged { get; set; }
+
+    [Parameter] public IEnumerable<OpcionSelector> OpcionesAreas { get; set; } = Array.Empty<OpcionSelector>();
+    [Parameter] public HashSet<string> Areas { get; set; } = new();
+    [Parameter] public EventCallback<HashSet<string>> AreasChanged { get; set; }
+
+    [Parameter] public IEnumerable<OpcionSelector> OpcionesPrestaciones { get; set; } = Array.Empty<OpcionSelector>();
+    [Parameter] public HashSet<string> Prestaciones { get; set; } = new();
+    [Parameter] public EventCallback<HashSet<string>> PrestacionesChanged { get; set; }
+
+    [Parameter] public IEnumerable<OpcionSelector> OpcionesEstados { get; set; } = Array.Empty<OpcionSelector>();
+    [Parameter] public HashSet<string> Estados { get; set; } = new();
+    [Parameter] public EventCallback<HashSet<string>> EstadosChanged { get; set; }
+}

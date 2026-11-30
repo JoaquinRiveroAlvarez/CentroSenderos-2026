@@ -215,66 +215,15 @@
                 </button>
             </div>
 
-            <div class="filtros-agenda">
-                <div class="filtros-cabecera">
-                    <button type="button" class="filtros-toggle" aria-expanded="@(filtrosAbiertos ? "true" : "false")"
-                            aria-controls="filtros-turnos" @onclick="() => filtrosAbiertos = !filtrosAbiertos">
-                        <i class="bi bi-funnel" aria-hidden="true"></i>
-                        <span class="filtros-titulo">Filtros</span>
-                        @if (CantidadFiltrosActivos > 0)
-                        {
-                            <span class="filtros-activos" aria-label="@($"{CantidadFiltrosActivos} filtros activos")">@CantidadFiltrosActivos</span>
-                        }
-                        <i class="bi bi-chevron-down filtros-flecha" aria-hidden="true"></i>
-                    </button>
-                    @if (CantidadFiltrosActivos > 0)
-                    {
-                        <button type="button" class="btn-limpiar-filtros"
-                                aria-label="Limpiar filtros y volver a ahora" title="Limpiar filtros y volver a ahora"
-                                @onclick="LimpiarFiltrosYVolverAAhora">
-                            <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
-                            Limpiar
-                        </button>
-                    }
-                </div>
-                <div id="filtros-turnos" hidden="@(!filtrosAbiertos)">
-                    <div class="filtros-campos">
-                        <SelectorConBusqueda Id="filtroConsultoriosTurno" Etiqueta="Consultorio"
-                                             Placeholder="Todos" MostrarOpcionTodos="true"
-                                             Opciones="OpcionesConsultoriosFiltro" @bind-Seleccionadas="ConsultoriosFiltro"
-                                             VersionLimpieza="versionLimpiezaAdicional" />
-                        <SelectorConBusqueda Id="filtroTiposTurno" Etiqueta="Tipo de turno"
-                                             Placeholder="Todos" MostrarOpcionTodos="true"
-                                             Opciones="OpcionesTiposFiltro" @bind-Seleccionadas="TiposFiltro"
-                                             VersionLimpieza="versionLimpiezaAdicional" />
-                        <SelectorConBusqueda Id="filtroProfesionalesTurno" Etiqueta="Profesional"
-                                             Placeholder="Todos" MostrarOpcionTodos="true"
-                                             Opciones="OpcionesProfesionalesFiltro" @bind-Seleccionadas="ProfesionalesFiltro"
-                                             VersionLimpieza="versionLimpiezaAdicional" />
-                        <SelectorConBusqueda Id="filtroPacientesTurno" Etiqueta="Paciente"
-                                             Placeholder="Todos" MostrarOpcionTodos="true"
-                                             Opciones="OpcionesPacientesFiltro" @bind-Seleccionadas="PacientesFiltro"
-                                             VersionLimpieza="versionLimpiezaAdicional" />
-                        <SelectorConBusqueda Id="filtroAreasTurno" Etiqueta="Área"
-                                             Placeholder="Todos" MostrarOpcionTodos="true"
-                                             Opciones="@(ConservarOpcionesSeleccionadas(OpcionesAreasTurno, areasFiltro, "Área"))" @bind-Seleccionadas="areasFiltro"
-                                             VersionLimpieza="versionLimpiezaAdicional" />
-                        <SelectorConBusqueda Id="filtroPrestacionesTurno" Etiqueta="Prestación"
-                                             Placeholder="Todos" MostrarOpcionTodos="true"
-                                             Opciones="@(ConservarOpcionesSeleccionadas(OpcionesPrestacionesTurno, prestacionesFiltro, "Prestación"))" @bind-Seleccionadas="prestacionesFiltro"
-                                             VersionLimpieza="versionLimpiezaAdicional" />
-                        <SelectorConBusqueda Id="filtroEstadosTurno" Etiqueta="Estado"
-                                             Placeholder="Todos" MostrarOpcionTodos="true"
-                                             Opciones="OpcionesEstadosTurno" @bind-Seleccionadas="estadosFiltro"
-                                             VersionLimpieza="versionLimpiezaAdicional" />
-                    </div>
-                    @if (errorFiltrosAgenda)
-                    {
-                        <p role="status">No pudimos cargar todas las opciones de filtros. <button type="button" @onclick="CargarFiltrosAgenda">Reintentar</button></p>
-                    }
-                    <p class="filtros-estado">@(CantidadFiltrosActivos == 0 ? "Mostrando todos los turnos." : "Los filtros se combinan entre sí.")</p>
-                </div>
-            </div>
+            <TurnoFiltros CantidadFiltrosActivos="@CantidadFiltrosActivos" VersionLimpieza="@versionLimpiezaAdicional"
+                ErrorCarga="@errorFiltrosAgenda" OnLimpiar="LimpiarFiltrosYVolverAAhora" OnReintentar="CargarFiltrosAgenda"
+                OpcionesConsultorios="OpcionesConsultoriosFiltro" @bind-Consultorios="ConsultoriosFiltro"
+                OpcionesTipos="OpcionesTiposFiltro" @bind-Tipos="TiposFiltro"
+                OpcionesProfesionales="OpcionesProfesionalesFiltro" @bind-Profesionales="ProfesionalesFiltro"
+                OpcionesPacientes="OpcionesPacientesFiltro" @bind-Pacientes="PacientesFiltro"
+                OpcionesAreas="@(ConservarOpcionesSeleccionadas(OpcionesAreasTurno, areasFiltro, "Área"))" @bind-Areas="areasFiltro"
+                OpcionesPrestaciones="@(ConservarOpcionesSeleccionadas(OpcionesPrestacionesTurno, prestacionesFiltro, "Prestación"))" @bind-Prestaciones="prestacionesFiltro"
+                OpcionesEstados="OpcionesEstadosTurno" @bind-Estados="estadosFiltro" />
 
         </aside>
 
@@ -705,815 +654,50 @@
 
 </div>
 
-@if (mostrarBusquedaTurno)
-{
-    <div class="busqueda-turno-fondo" @onclick="CerrarBusquedaTurno" inert="@(mostrarDetalle || mostrarReprogramacion)">
-        <section class="busqueda-turno" role="dialog" aria-modal="true" aria-labelledby="titulo-busqueda-turno"
-                 @onclick:stopPropagation="true" @onkeydown="TeclaBusquedaTurno">
-            <header class="busqueda-turno-cabecera">
-                <h2 id="titulo-busqueda-turno">Buscar próximo turno</h2>
-                <button type="button" class="busqueda-turno-cerrar" aria-label="Cerrar búsqueda" @onclick="CerrarBusquedaTurno">
-                    <i class="bi bi-x-lg" aria-hidden="true"></i>
-                </button>
-            </header>
-            <label for="buscar-paciente-turno">Nombre o apellido del paciente</label>
-            <div class="busqueda-turno-campo">
-                <i class="bi bi-search" aria-hidden="true"></i>
-                <input id="buscar-paciente-turno" type="search" autocomplete="off" placeholder="Escribí el nombre o apellido"
-                       @bind="textoBusquedaTurno" @bind:event="oninput" @bind:after="BuscarProximosTurnos" @ref="campoBusquedaTurno" />
-            </div>
-            <div class="busqueda-turno-resultados" aria-label="Resultados de búsqueda">
-                @if (!string.IsNullOrWhiteSpace(textoBusquedaTurno))
-                {
-                    var grupos = TurnosEncontrados();
-                    @if (buscandoProximos)
-                    {
-                        <p role="status">Buscando próximos turnos...</p>
-                    }
-                    else if (errorBusquedaProximos)
-                    {
-                        <p role="alert">No pudimos realizar la búsqueda.</p>
-                        <button type="button" @onclick="BuscarProximosTurnos">Reintentar</button>
-                    }
-                    else if (grupos.Count == 0)
-                    {
-                        <p role="status">No encontramos próximos turnos para esa búsqueda.</p>
-                    }
-                    @foreach (var grupo in grupos)
-                    {
-                        <section class="busqueda-turno-dia" @key="grupo.Key">
-                            <h3>@grupo.Key.ToString("dddd d 'de' MMMM 'de' yyyy", CultureInfo.GetCultureInfo("es-AR"))</h3>
-                            @foreach (var turno in grupo)
-                            {
-                                var oculto = !CoincideFiltrosDeTurno(turno);
-                                var visibleEnAgenda = !oculto && EstaEnHorarioDeGrilla(turno) &&
-                                    ConsultoriosVisibles.Any(consultorio => consultorio.Id == turno.TipoConsultorioId);
-                                <article class="busqueda-turno-tarjeta" @key="turno.Id">
-                                    <div class="busqueda-turno-identidad">
-                                        <strong>@ObtenerTextoPacientes(turno)</strong>
-                                        <span><i class="bi bi-clock" aria-hidden="true"></i> @turno.FechaInicio.ToString("HH:mm")–@turno.FechaFin.ToString("HH:mm")</span>
-                                    </div>
-                                    <div class="busqueda-turno-datos">
-                                        <span><i class="bi bi-person-badge" aria-hidden="true"></i> @(turno.NombresProfesionales.Count == 0 ? "Sin profesional" : string.Join(", ", turno.NombresProfesionales))</span>
-                                        <span><i class="bi bi-door-open" aria-hidden="true"></i> @turno.NombreTipoConsultorio</span>
-                                    </div>
-                                    @if (oculto)
-                                    {
-                                        <p class="busqueda-turno-oculto">Oculto por los filtros actuales</p>
-                                    }
-                                    <div class="busqueda-turno-acciones">
-                                        @if (visibleEnAgenda)
-                                        {
-                                            <button type="button" @onclick="() => IrATurnoEncontrado(turno)">Ver en agenda</button>
-                                        }
-                                        <button type="button" @onclick="() => AbrirDetalle(turno)">Abrir detalle</button>
-                                    </div>
-                                </article>
-                            }
-                        </section>
-                    }
-                }
-            </div>
-        </section>
-    </div>
-}
+<TurnoBusquedaProximos @ref="componenteBusqueda" Visible="@mostrarBusquedaTurno"
+                      Inerte="@(mostrarDetalle || mostrarReprogramacion)" TurnosPeriodo="@listaTurnos"
+                      CoincideFiltros="CoincideFiltrosDeTurno" EsVisibleEnAgenda="EsVisibleEnAgendaBusqueda"
+                      TextoPacientes="ObtenerTextoPacientes" OnCerrar="CerrarBusquedaTurno"
+                      OnVerAgenda="IrATurnoEncontrado" OnDetalle="AbrirDetalle" />
 
 @if (mostrarDetalle && turnoSeleccionado is not null)
 {
-    <div class="detalle-turno-fondo" inert="@mostrarReprogramacion"
-         @onclick="CerrarDetalle">
-
-        <section class="detalle-turno-modal"
-                 role="dialog"
-                 aria-modal="true"
-                 aria-label="Detalle del turno"
-                 @onclick:stopPropagation="true">
-
-            <header class="detalle-nuevo-encabezado">
-
-                <div class="detalle-nuevo-identidad">
-
-                    <span class="detalle-codigo-consultorio">
-                        @ObtenerCodigoConsultorio(
-                            turnoSeleccionado.NombreTipoConsultorio)
-                    </span>
-
-                    <div>
-                        <span>Detalle del turno</span>
-                        <strong>
-                            @FormatearFechaDetalle(
-                                turnoSeleccionado.FechaInicio)
-                        </strong>
-                    </div>
-
-                </div>
-
-                <div class="detalle-nuevo-encabezado-acciones">
-
-                    <span class="@ObtenerClaseEstado(turnoSeleccionado)">
-                        @ObtenerTextoEstado(turnoSeleccionado)
-                    </span>
-                    @if (turnoSeleccionado.CierreAutomaticoUtc.HasValue)
-                    {
-                        <span class="asistencia-mensaje">Completado automáticamente</span>
-                    }
-
-
-                    <button type="button"
-                            class="detalle-turno-cerrar"
-                            title="Cerrar"
-                            disabled="@GuardandoDetalle"
-                            @onclick="CerrarDetalle">
-                        <i class="bi bi-x-lg"></i>
-                    </button>
-
-                </div>
-
-            </header>
-
-            <div class="detalle-nuevo-contenido">
-                @if (!mostrarReprogramacion && !string.IsNullOrEmpty(mensajeReprogramacion))
-                {
-                    <AvisoSenderos Exito="true" Titulo="Turno reprogramado"
-                                   Mensaje="@mensajeReprogramacion" />
-                }
-
-                <section class="detalle-nuevo-contexto">
-
-                    <div class="detalle-nuevo-contexto-item">
-                        <span>Horario</span>
-                        <strong class="turno-hora-destacada">
-                            <i class="bi bi-clock" aria-hidden="true"></i>
-                            @turnoSeleccionado.FechaInicio.ToString("HH:mm")
-                            <small>—</small>
-                            @turnoSeleccionado.FechaFin.ToString("HH:mm")
-                        </strong>
-                    </div>
-
-                    <div class="detalle-nuevo-contexto-item">
-                        <span>Tipo de turno</span>
-                        <strong>
-                            @(string.IsNullOrWhiteSpace(turnoSeleccionado.NombreTipoTurno)
-                                ? "Sin especificar"
-                                : turnoSeleccionado.NombreTipoTurno)
-                        </strong>
-                    </div>
-
-                </section>
-
-                <section class="detalle-nuevo-principal">
-
-                    <article class="detalle-nuevo-panel detalle-panel-pacientes">
-
-                        <div class="detalle-nuevo-panel-titulo">
-                            <i class="bi bi-people"></i>
-                            <span>Pacientes</span>
-                        </div>
-
-                        @if (turnoSeleccionado.PacientesDetalle.Count > 0)
-                        {
-                            @if (turnoSeleccionado.PacientesDetalle.Count > 1)
-                            {
-                                var total = turnoSeleccionado.PacientesDetalle.Count;
-                                var presentes = turnoSeleccionado.PacientesDetalle.Count(p => p.Asistencia == EnumAsistenciaPaciente.asistio);
-                                var ausentes = turnoSeleccionado.PacientesDetalle.Count(p => p.Asistencia == EnumAsistenciaPaciente.ausente);
-                                var pendientes = total - presentes - ausentes;
-                                var registradas = presentes + ausentes;
-                                var pendientesProtegidas = turnoSeleccionado.PacientesDetalle.Any(p => !p.Asistencia.HasValue && p.AsistenciaProtegida);
-
-                                <section class="asistencia-resumen-grupal" aria-label="Resumen de asistencias grupales">
-                                    <div class="asistencia-resumen-cabecera">
-                                        <strong>Resumen de asistencias</strong>
-                                        <span aria-live="polite">@registradas de @total registradas</span>
-                                    </div>
-                                    <div class="asistencia-resumen-barra" role="img"
-                                         aria-label="@($"{presentes} asistieron, {ausentes} no asistieron, {pendientes} pendientes")">
-                                        <span class="asistencia-resumen-presente" style="@($"flex-grow: {presentes}")"></span>
-                                        <span class="asistencia-resumen-ausente" style="@($"flex-grow: {ausentes}")"></span>
-                                        <span class="asistencia-resumen-pendiente" style="@($"flex-grow: {pendientes}")"></span>
-                                    </div>
-                                    <div class="asistencia-resumen-contadores">
-                                        <div class="asistencia-resumen-contador presente">
-                                            <strong>@presentes</strong>
-                                            <span>Asistieron</span>
-                                        </div>
-                                        <div class="asistencia-resumen-contador ausente">
-                                            <strong>@ausentes</strong>
-                                            <span>No asistieron</span>
-                                        </div>
-                                        <div class="asistencia-resumen-contador pendiente">
-                                            <strong>@pendientes</strong>
-                                            <span>Pendientes</span>
-                                        </div>
-                                    </div>
-                                    @if (pendientesProtegidas)
-                                    {
-                                        <span class="asistencia-protegida"><i class="bi bi-lock-fill"></i> Hay pendientes liquidados. El registro masivo está bloqueado.</span>
-                                    }
-                                    @if (!pendientesProtegidas && pendientes > 0 && turnoSeleccionado.EstadoTurno != EnumEstadoTurno.cancelado && turnoSeleccionado.FechaInicio <= HoraActualAgenda())
-                                    {
-                                        <button type="button" class="detalle-estado-guardar asistencia-masiva-btn"
-                                                disabled="@GuardandoDetalle" @onclick="SolicitarAsistenciaMasiva">
-                                            <i class="bi bi-check2-all" aria-hidden="true"></i>
-                                            Marcar @pendientes pendientes como Asistió
-                                        </button>
-                                    }
-                                    <div class="asistencia-filtro-grupal" role="group" aria-label="Filtrar pacientes por asistencia">
-                                        <button type="button" class="@(!soloAsistenciasPendientes ? "activo" : "")"
-                                                aria-pressed="@(!soloAsistenciasPendientes ? "true" : "false")"
-                                                disabled="@GuardandoDetalle" @onclick="() => soloAsistenciasPendientes = false">
-                                            Todos <span>@total</span>
-                                        </button>
-                                        <button type="button" class="@(soloAsistenciasPendientes ? "activo" : "")"
-                                                aria-pressed="@(soloAsistenciasPendientes ? "true" : "false")"
-                                                disabled="@GuardandoDetalle" @onclick="() => soloAsistenciasPendientes = true">
-                                            Solo pendientes <span>@pendientes</span>
-                                        </button>
-                                    </div>
-                                    @if (!string.IsNullOrEmpty(mensajeAsistenciaMasiva))
-                                    {
-                                        <p class="asistencia-mensaje @(errorAsistenciaMasiva ? "es-error" : "")" role="status">@mensajeAsistenciaMasiva</p>
-                                    }
-                                </section>
-                            }
-
-                            @if (soloAsistenciasPendientes && turnoSeleccionado.PacientesDetalle.All(p => p.Asistencia.HasValue))
-                            {
-                                <div class="asistencia-filtro-vacio" role="status">
-                                    <i class="bi bi-check-circle" aria-hidden="true"></i>
-                                    <div>
-                                        <strong>No quedan asistencias pendientes</strong>
-                                        <span>Todos los pacientes tienen una asistencia registrada.</span>
-                                    </div>
-                                    <button type="button" @onclick="() => soloAsistenciasPendientes = false">Ver todos</button>
-                                </div>
-                            }
-                            else
-                            {
-                                <p class="asistencia-ayuda">
-                                    Seleccioná una opción para guardar la asistencia.
-                                </p>
-                            }
-
-                            @foreach (var paciente in turnoSeleccionado.PacientesDetalle.Where(p => !soloAsistenciasPendientes || !p.Asistencia.HasValue || pacienteGuardandoAsistencia == p.PacienteId))
-                            {
-                                <div class="detalle-nuevo-paciente" @key="paciente.PacienteId">
-
-                                    <strong>@paciente.NombrePaciente</strong>
-                                    @if (paciente.AsistenciaProtegida)
-                                    {
-                                        <span class="asistencia-protegida" title="Primero corregí la liquidación para modificar la asistencia."><i class="bi bi-lock-fill" aria-hidden="true"></i> Liquidado · asistencia protegida</span>
-                                    }
-
-                                    <span>
-                                        @(string.IsNullOrWhiteSpace(paciente.NombreObraSocial)
-                                            ? "Sin obra social histórica"
-                                            : paciente.NombreObraSocial)
-                                        -
-                                        @(string.IsNullOrWhiteSpace(paciente.NombreDiagnostico)
-                                            ? "Sin diagnóstico registrado"
-                                            : paciente.NombreDiagnostico)
-                                    </span>
-
-                                    @if (paciente.AsistenciaAutomatica)
-                                    {
-                                        <span class="asistencia-mensaje">Asistió · registro automático</span>
-                                    }
-
-                                    <div class="asistencia-selector"
-                                         role="group"
-                                         aria-label="@($"Asistencia de {paciente.NombrePaciente}")"
-                                         aria-busy="@(pacienteGuardandoAsistencia == paciente.PacienteId)">
-
-                                        @foreach (var asistencia in opcionesAsistencia)
-                                        {
-                                            <button type="button"
-                                                    class="@($"{ObtenerClaseAsistencia(asistencia)} {(paciente.Asistencia == asistencia ? "activa" : "")}")"
-                                                    aria-pressed="@(paciente.Asistencia == asistencia ? "true" : "false")"
-                                                    disabled="@(GuardandoDetalle || paciente.AsistenciaProtegida || !PuedeRegistrarAgenda(turnoSeleccionado))"
-                                                    @onclick="() => GuardarAsistenciaPaciente(paciente, asistencia)">
-
-                                                @ObtenerTextoAsistencia(asistencia)
-
-                                            </button>
-                                        }
-
-                                    </div>
-
-                                    @if (pacienteGuardandoAsistencia == paciente.PacienteId)
-                                    {
-                                        <p class="asistencia-mensaje" role="status">
-                                            Guardando...
-                                        </p>
-                                    }
-                                    else if (
-                                        pacienteMensajeAsistencia == paciente.PacienteId &&
-                                        !string.IsNullOrWhiteSpace(mensajeAsistencia))
-                                    {
-                                        <p class="asistencia-mensaje @(errorAsistencia ? "es-error" : "")"
-                                           role="status">
-                                            @mensajeAsistencia
-                                        </p>
-                                    }
-
-                                </div>
-                            }
-                        }
-                        else
-                        {
-                            <div class="detalle-nuevo-paciente">
-                                <strong>
-                                    @ObtenerTextoPacientes(turnoSeleccionado)
-                                </strong>
-                                <span>Sin pacientes asignados</span>
-                            </div>
-                        }
-
-                    </article>
-
-                    <article class="detalle-nuevo-panel detalle-panel-atencion">
-
-                        <div class="detalle-nuevo-panel-titulo">
-                            <i class="bi bi-briefcase"></i>
-                            <span>Profesionales y prestaciones</span>
-                        </div>
-
-                        @if (turnoSeleccionado.ProfesionalPrestaciones.Count > 0)
-                        {
-                            @foreach (var atencion in turnoSeleccionado.ProfesionalPrestaciones)
-                            {
-                                <div class="detalle-nuevo-atencion-relacion">
-
-                                    <strong>
-                                        @(string.IsNullOrWhiteSpace(atencion.NombreProfesional)
-                                            ? "Sin profesional"
-                                            : atencion.NombreProfesional)
-                                    </strong>
-
-                                    <span>—</span>
-
-                                    <strong>
-                                        @(string.IsNullOrWhiteSpace(atencion.NombreTipoPrestacion)
-                                            ? "Sin prestación"
-                                            : atencion.NombreTipoPrestacion)
-                                    </strong>
-
-                                </div>
-                            }
-                        }
-                        else
-                        {
-                            <div class="detalle-nuevo-atencion-relacion">
-
-                                <strong>
-                                    @ObtenerTextoProfesionales(turnoSeleccionado)
-                                </strong>
-
-                                <span>—</span>
-
-                                <strong>
-                                    @ObtenerTextoPrestaciones(turnoSeleccionado)
-                                </strong>
-
-                            </div>
-                        }
-
-                    </article>
-
-                </section>
-
-
-                @if (turnoSeleccionado.SerieTurnoId.HasValue)
-                {
-                    <div class="detalle-nuevo-recurrencia">
-
-                        <i class="bi bi-arrow-repeat"></i>
-
-                        <span>
-
-                            <strong>
-                                @ObtenerTextoRecurrencia(turnoSeleccionado)
-                            </strong>
-
-                            @if (turnoSeleccionado.FechaHastaRecurrencia.HasValue)
-                            {
-                                <text>
-                                    · hasta el
-                                    @(turnoSeleccionado.FechaHastaRecurrencia.Value
-                                        .ToString("dd/MM/yyyy"))
-                                </text>
-                            }
-
-                        </span>
-
-                    </div>
-                }
-
-            </div>
-
-            <section class="detalle-cambio-estado"
-                     aria-label="Cambiar estado del turno"
-                     aria-busy="@guardandoEstado">
-
-                <div class="detalle-estado-cabecera">
-
-                    <span class="detalle-estado-titulo">
-                        Estado del turno
-                    </span>
-
-                    @if (estadoSeleccionado != turnoSeleccionado.EstadoTurno)
-                    {
-                        <span class="detalle-estado-pendiente">
-                            Sin guardar
-                        </span>
-                    }
-
-                </div>
-
-                <div class="detalle-estado-opciones"
-                     role="group"
-                     aria-label="Estados disponibles">
-
-                    @foreach (var estado in estadosDisponibles)
-                    {
-                        var nombre = estado switch
-                        {
-                            EnumEstadoTurno.reservado => "Reservado",
-                            EnumEstadoTurno.atendido => "Completado",
-                            EnumEstadoTurno.cancelado => "Cancelado",
-                            EnumEstadoTurno.ausente => "Ausente",
-                            _ => "Sin especificar"
-                        };
-
-                        var icono = estado switch
-                        {
-                            EnumEstadoTurno.reservado => "bi-clock",
-                            EnumEstadoTurno.atendido => "bi-check-circle",
-                            EnumEstadoTurno.cancelado => "bi-x-circle",
-                            _ => "bi-person-x"
-                        };
-
-                        <button type="button"
-                                class="detalle-estado-opcion opcion-@estado @(estadoSeleccionado == estado ? "seleccionado" : "")"
-                                aria-pressed="@(estadoSeleccionado == estado ? "true" : "false")"
-                                disabled="@GuardandoDetalle"
-                                @onclick="() =>
-                                                              {
-                                                                  estadoSeleccionado = estado;
-                                                                  mensajeEstado = string.Empty;
-                                                              }">
-
-                            <i class="bi @icono" aria-hidden="true"></i>
-                            <span>@nombre</span>
-
-                        </button>
-                    }
-
-                </div>
-
-                <div class="detalle-estado-pie">
-
-                    <span class="detalle-estado-ayuda">
-                        Se aplica únicamente a este turno.
-                    </span>
-
-                    <button type="button"
-                            class="detalle-estado-guardar"
-                            disabled="@(GuardandoDetalle ||
-                                estadoSeleccionado == turnoSeleccionado.EstadoTurno)"
-                            @onclick="SolicitarCambioEstado">
-
-                        <i class="bi bi-check2" aria-hidden="true"></i>
-                        @(guardandoEstado ? "Guardando..." : "Guardar estado")
-
-                    </button>
-
-                </div>
-
-                @if (!string.IsNullOrWhiteSpace(mensajeEstado))
-                {
-                    <div class="detalle-estado-mensaje @(errorEstado ? "es-error" : "")"
-                         role="@(errorEstado ? "alert" : "status")">
-                        @if (errorEstado)
-                        {
-                            <i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i>
-                        }
-                        <div>
-                            @if (errorEstado)
-                            {
-                                <strong>No se pudo cambiar el estado</strong>
-                            }
-                            <span>@mensajeEstado</span>
-                        </div>
-                    </div>
-                }
-
-            </section>
-
-            <section class="historial-asistencias">
-                <button type="button" class="historial-asistencias-toggle"
-                        aria-expanded="@(historialAbierto ? "true" : "false")"
-                        @onclick="AlternarHistorialAsistencias">
-                    <i class="bi bi-clock-history" aria-hidden="true"></i>
-                    <span>Historial de asistencias</span>
-                    <i class="bi @(historialAbierto ? "bi-chevron-up" : "bi-chevron-down")" aria-hidden="true"></i>
-                </button>
-                @if (historialAbierto)
-                {
-                    <div class="historial-asistencias-contenido" aria-live="polite">
-                        @if (historialCargando)
-                        {
-                            <p>Cargando historial...</p>
-                        }
-                        else if (historialError)
-                        {
-                            <p>No pudimos cargar el historial.</p>
-                            <button type="button" class="detalle-btn-cerrar" @onclick="CargarHistorialAsistencias">Reintentar</button>
-                        }
-                        else if (historialAsistencias.Count == 0)
-                        {
-                            <p>Todavía no hay cambios de asistencia registrados.</p>
-                        }
-                        else
-                        {
-                            @foreach (var movimiento in historialAsistencias)
-                            {
-                                <article class="historial-asistencias-item" @key="movimiento.Id">
-                                    <div class="historial-asistencias-cabecera">
-                                        <strong>@(movimiento.NombrePaciente ?? turnoSeleccionado.PacientesDetalle.FirstOrDefault(p => p.PacienteId == movimiento.PacienteId)?.NombrePaciente ?? "Paciente no disponible")</strong>
-                                        <time>@TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.SpecifyKind(movimiento.FechaUtc, DateTimeKind.Utc), "America/Argentina/Cordoba").ToString("dd/MM/yyyy HH:mm")</time>
-                                    </div>
-                                    <span class="historial-asistencias-origen">@(movimiento.Origen == "Automatico" ? "Cierre automático · Sistema" : movimiento.Origen == "Estructural" ? "Cambio de participantes" : "Registro manual")</span>
-                                    <div class="historial-asistencias-cambio">
-                                        <span class="@ClaseHistorialAsistencia(movimiento.AsistenciaAnterior)">@ObtenerTextoAsistencia(movimiento.AsistenciaAnterior)</span>
-                                        <i class="bi bi-arrow-right" aria-hidden="true"></i>
-                                        <span class="@ClaseHistorialAsistencia(movimiento.AsistenciaNueva)">@ObtenerTextoAsistencia(movimiento.AsistenciaNueva)</span>
-                                    </div>
-                                    @if (movimiento.Origen != "Automatico")
-                                    {
-                                        <small>Responsable: @(movimiento.NombreResponsable ?? "No identificado")</small>
-                                    }
-                                </article>
-                            }
-                        }
-                    </div>
-                }
-            </section>
-
-            <footer class="detalle-turno-acciones detalle-nuevo-acciones">
-
-                <button type="button"
-                        class="detalle-btn-cerrar"
-                        disabled="@GuardandoDetalle"
-                        @onclick="CerrarDetalle">
-                    Cerrar
-                </button>
-
-                @if (turnoSeleccionado.EstadoTurno == EnumEstadoTurno.reservado && !mostrarReprogramacion)
-                {
-                    <button type="button" class="detalle-btn-editar detalle-btn-duplicar" @ref="botonAbrirReprogramacion"
-                            disabled="@GuardandoDetalle" @onclick="AbrirReprogramacion">
-                        <i class="bi bi-calendar-event" aria-hidden="true"></i>
-                        <span>Reprogramar</span>
-                    </button>
-                }
-
-                <button type="button"
-                        class="detalle-btn-editar detalle-btn-duplicar"
-                        disabled="@GuardandoDetalle"
-                        @onclick="DuplicarTurnoSeleccionado">
-                    <i class="bi bi-copy"></i>
-                    <span>Duplicar turno</span>
-                </button>
-
-                <button type="button"
-                        class="detalle-btn-editar"
-                        disabled="@GuardandoDetalle"
-                        @onclick="EditarTurnoSeleccionado">
-                    <i class="bi bi-pencil"></i>
-                    <span>Editar turno</span>
-                </button>
-
-                
-                @if (mostrarConfirmacionMasiva && turnoSeleccionado is not null)
-                {
-                    <div class="modal-backdrop-custom">
-                        <section class="modal-cancelacion" role="dialog" aria-modal="true" aria-label="Confirmar asistencias pendientes">
-                            <h3>Registrar asistencias pendientes</h3>
-                            <p>Se marcarán como Asistió los siguientes @pacientesConfirmacionMasiva.Length pacientes:</p>
-                            <ul class="modal-cancelacion-aviso">
-                                @foreach (var paciente in turnoSeleccionado.PacientesDetalle.Where(p => pacientesConfirmacionMasiva.Contains(p.PacienteId)))
-                                {
-                                    <li>@paciente.NombrePaciente</li>
-                                }
-                            </ul>
-                            <p>Las asistencias ya registradas no se modificarán.</p>
-                            <div class="modal-cancelacion-acciones">
-                                <button type="button" class="detalle-btn-cerrar" disabled="@guardandoMasiva" @onclick="() => mostrarConfirmacionMasiva = false">Volver</button>
-                                <button type="button" class="detalle-estado-guardar" disabled="@guardandoMasiva" @onclick="ConfirmarAsistenciaMasiva">@(guardandoMasiva ? "Guardando..." : "Confirmar asistencias")</button>
-                            </div>
-                        </section>
-                    </div>
-                }
-
-                @if (mostrarConfirmacionAusencia && turnoSeleccionado is not null)
-                {
-                    <div class="modal-backdrop-custom">
-                        <section class="modal-cancelacion" role="dialog" aria-modal="true" aria-label="Confirmar cambio de asistencias">
-                            <div class="modal-cancelacion-icono">
-                                <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
-                            </div>
-                            <h3>Confirmar cambio de asistencias</h3>
-                            <p>Al marcar este turno como Ausente, todos los pacientes quedarán como No asistió.</p>
-                            <div class="modal-cancelacion-aviso">
-                                <strong>Asistencias que se van a modificar:</strong>
-                                <ul>
-                                    @foreach (var paciente in turnoSeleccionado.PacientesDetalle.Where(p => p.Asistencia != EnumAsistenciaPaciente.ausente))
-                                    {
-                                        <li>@paciente.NombrePaciente: @ObtenerTextoAsistencia(paciente.Asistencia) → No asistió</li>
-                                    }
-                                </ul>
-                            </div>
-                            <div class="modal-cancelacion-acciones">
-                                <button type="button" class="detalle-btn-cerrar" disabled="@guardandoEstado" @onclick="CerrarConfirmacionAusencia">Volver</button>
-                                <button type="button" class="btn-confirmar-cancelacion" disabled="@guardandoEstado" @onclick="ConfirmarAusencia">@(guardandoEstado ? "Guardando..." : "Confirmar ausencia")</button>
-                            </div>
-                        </section>
-                    </div>
-                }
-
-                @if (mostrarConfirmacionCancelacion && turnoSeleccionado is not null)
-                {
-                    <div class="modal-backdrop-custom">
-                        <section class="modal-cancelacion"
-                                 role="dialog"
-                                 aria-modal="true"
-                                 aria-label="Confirmar cancelación de turno">
-
-                            <div class="modal-cancelacion-icono">
-                                <i class="bi bi-exclamation-circle"></i>
-                            </div>
-
-                            <h3>Cancelar turno</h3>
-
-                            <p>
-                                Estás por cancelar el turno del
-                                <strong>
-                                    @turnoSeleccionado.FechaInicio.ToString("dd/MM/yyyy")
-                                </strong>.
-                            </p>
-
-                            @if (turnoSeleccionado.SerieTurnoId.HasValue)
-                            {
-                                <div class="modal-cancelacion-opciones">
-                                    <label>
-                                        <input type="radio"
-                                               name="alcanceCancelacion"
-                                               checked="@(!cancelarTurnosSiguientes)"
-                                               @onchange="() => cancelarTurnosSiguientes = false" />
-                                        Solo este turno
-                                    </label>
-
-                                    <label>
-                                        <input type="radio"
-                                               name="alcanceCancelacion"
-                                               checked="@cancelarTurnosSiguientes"
-                                               @onchange="() => cancelarTurnosSiguientes = true" />
-                                        Este turno y los siguientes
-                                    </label>
-                                </div>
-                            }
-
-                            <p class="modal-cancelacion-aviso">
-                                Los turnos cancelados liberarán sus horarios.
-                                No se eliminarán los registros ni las asistencias.
-                            </p>
-
-                            <div class="modal-cancelacion-acciones">
-                                <button type="button"
-                                        class="detalle-btn-cerrar"
-                                        disabled="@guardandoEstado"
-                                        @onclick="CerrarConfirmacionCancelacion">
-                                    Volver
-                                </button>
-
-                                <button type="button"
-                                        class="btn-confirmar-cancelacion"
-                                        disabled="@guardandoEstado"
-                                        @onclick="ConfirmarCancelacionTurno">
-                                    @(guardandoEstado ? "Cancelando..." : "Confirmar cancelación")
-                                </button>
-                            </div>
-
-                        </section>
-                    </div>
-                }
-
-
-            </footer>
-
-        </section>
-
-    </div>
+    <TurnoDetalle @key="versionHistorialComponente" @ref="componenteDetalle" Turno="@turnoSeleccionado"
+        Reprogramando="@mostrarReprogramacion" Ocupado="@GuardandoDetalle"
+        CodigoConsultorio="@ObtenerCodigoConsultorio(turnoSeleccionado.NombreTipoConsultorio)"
+        FechaDetalle="@FormatearFechaDetalle(turnoSeleccionado.FechaInicio)"
+        ClaseEstado="@ObtenerClaseEstado(turnoSeleccionado)" TextoEstado="@ObtenerTextoEstado(turnoSeleccionado)"
+        TextoProfesionales="@ObtenerTextoProfesionales(turnoSeleccionado)" TextoPrestaciones="@ObtenerTextoPrestaciones(turnoSeleccionado)"
+        TextoRecurrencia="@ObtenerTextoRecurrencia(turnoSeleccionado)" TextoPacientes="@ObtenerTextoPacientes(turnoSeleccionado)"
+        MensajeReprogramacion="@mensajeReprogramacion" PuedeRegistrar="@PuedeRegistrarAgenda(turnoSeleccionado)"
+        @bind-SoloPendientes="soloAsistenciasPendientes" MensajeMasivo="@mensajeAsistenciaMasiva" ErrorMasivo="@errorAsistenciaMasiva"
+        PacienteGuardando="@pacienteGuardandoAsistencia" PacienteMensaje="@pacienteMensajeAsistencia"
+        MensajeAsistencia="@mensajeAsistencia" ErrorAsistencia="@errorAsistencia"
+        OnMasiva="SolicitarAsistenciaMasiva" OnRegistrar="RegistrarAsistenciaDesdeComponente"
+        GuardandoEstado="@guardandoEstado" EstadoSeleccionado="@estadoSeleccionado" MensajeEstado="@mensajeEstado" ErrorEstado="@errorEstado"
+        OnSeleccionarEstado="SeleccionarEstadoDetalle" OnGuardarEstado="SolicitarCambioEstado" VersionHistorial="@versionHistorialComponente"
+        OnCerrar="CerrarDetalle" OnReprogramar="AbrirReprogramacion" OnDuplicar="DuplicarTurnoSeleccionado" OnEditar="EditarTurnoSeleccionado"
+        ConfirmacionMasiva="@mostrarConfirmacionMasiva" PacientesConfirmacionMasiva="@pacientesConfirmacionMasiva" GuardandoMasiva="@guardandoMasiva"
+        OnCerrarMasiva="() => mostrarConfirmacionMasiva = false" OnConfirmarMasiva="ConfirmarAsistenciaMasiva"
+        ConfirmacionAusencia="@mostrarConfirmacionAusencia" OnCerrarAusencia="CerrarConfirmacionAusencia" OnConfirmarAusencia="ConfirmarAusencia"
+        ConfirmacionCancelacion="@mostrarConfirmacionCancelacion" @bind-CancelarSiguientes="cancelarTurnosSiguientes"
+        OnCerrarCancelacion="CerrarConfirmacionCancelacion" OnConfirmarCancelacion="ConfirmarCancelacionTurno" />
 }
 
 @if (mostrarReprogramacion && turnoSeleccionado is not null)
 {
-    <div class="modal-backdrop-custom reprogramacion-fondo" inert="@mostrarDescarteReprogramacion"
-         @onclick="() => SolicitarCierreReprogramacion(desdeFondo: true)">
-        <section class="reprogramacion-turno" role="dialog" aria-modal="true"
-                 aria-labelledby="titulo-reprogramacion" @onclick:stopPropagation="true"
-                 @onkeydown="ManejarTeclaReprogramacion">
-            <header class="reprogramacion-encabezado">
-                <span class="reprogramacion-icono">
-                    <i class="bi bi-calendar-event" aria-hidden="true"></i>
-                </span>
-                <div>
-                    <h2 id="titulo-reprogramacion" tabindex="-1" @ref="tituloReprogramacion">Reprogramar turno</h2>
-                    @if (turnoSeleccionado.SerieTurnoId.HasValue)
-                    {
-                        <p>Solo se moverá este turno de la serie.</p>
-                    }
-                </div>
-                <button type="button" class="reprogramacion-cerrar" aria-label="Cerrar reprogramación"
-                        disabled="@guardandoReprogramacion" @onclick="() => SolicitarCierreReprogramacion()">
-                    <i class="bi bi-x-lg" aria-hidden="true"></i>
-                </button>
-            </header>
-
-            <div class="reprogramacion-resumen">
-                <div>
-                    <span>Horario actual</span>
-                    <strong>@turnoSeleccionado.FechaInicio.ToString("dd/MM/yyyy · HH:mm")</strong>
-                    <span>@turnoSeleccionado.NombreTipoConsultorio</span>
-                </div>
-                <i class="bi bi-arrow-right" aria-hidden="true"></i>
-                <div>
-                    <span>Nuevo horario</span>
-                    <strong>@(string.IsNullOrEmpty(horaReprogramacion)
-                        ? "Por elegir"
-                        : $"{fechaReprogramacion:dd/MM/yyyy} · {horaReprogramacion}")</strong>
-                    <span>@(consultorioDestinoReprogramacion?.Nombre ?? turnoSeleccionado.NombreTipoConsultorio)</span>
-                </div>
-            </div>
-
-            <div class="reprogramacion-fecha">
-                <CalendarioGasto TFecha="DateTime" Id="fecha-reprogramacion" Etiqueta="Nueva fecha"
-                                 EnLinea="true" FechaMinima="fechaMinimaReprogramacion"
-                                 FechaHoy="fechaMinimaReprogramacion" Deshabilitado="GuardandoDetalle"
-                                 @bind-Value="fechaReprogramacion" @bind-Value:after="CargarHorariosReprogramacion" />
-            </div>
-
-            <ProximosHorarios Url="@UrlProximosHuecosReprogramacion(turnoSeleccionado.Id)"
-                              Ocupado="GuardandoDetalle"
-                              HoraReferencia="@(TimeOnly.TryParse(horaReprogramacion, out var horaReferencia)
-                                  ? horaReferencia : TimeOnly.FromDateTime(turnoSeleccionado.FechaInicio))"
-                              ConsultorioReferenciaId="@(consultorioDestinoReprogramacion?.Id ?? turnoSeleccionado.TipoConsultorioId)"
-                              AlElegir="ElegirHuecoReprogramacion" />
-
-            @if (cargandoHorariosReprogramacion)
-            {
-                <p role="status">Buscando horarios disponibles…</p>
-            }
-            else if (horariosReprogramacionCargados)
-            {
-                <SelectorHorario Horarios="@horariosReprogramacion" HoraSeleccionada="@horaReprogramacion"
-                                 Disabled="@GuardandoDetalle" Seleccionado="SeleccionarHoraReprogramacion"
-                                 ConsultarHora="ConsultarHoraReprogramacion"
-                                 HoraEscritaCambiada="ActualizarHoraEscritaReprogramacion" />
-            }
-
-            @if (errorReprogramacion)
-            {
-                <p class="detalle-estado-mensaje es-error" role="alert">@mensajeReprogramacion</p>
-            }
-
-            <footer class="detalle-estado-pie reprogramacion-acciones">
-                @if (errorReprogramacion)
-                {
-                    <button type="button" class="detalle-btn-cerrar"
-                            disabled="@GuardandoDetalle" @onclick="CargarHorariosReprogramacion">
-                        Actualizar horarios
-                    </button>
-                }
-                <button type="button" class="detalle-btn-cerrar"
-                        disabled="@guardandoReprogramacion" @onclick="() => SolicitarCierreReprogramacion()">
-                    Volver
-                </button>
-                <button type="button" class="detalle-estado-guardar"
-                        disabled="@(GuardandoDetalle || string.IsNullOrEmpty(horaReprogramacion))"
-                        @onclick="ConfirmarReprogramacion">
-                    @(guardandoReprogramacion ? "Guardando…" : "Confirmar cambio")
-                </button>
-            </footer>
-        </section>
-    </div>
-
-    @if (mostrarDescarteReprogramacion)
-    {
-        <ConfirmacionDescarte Mensaje="El turno conservará su horario actual."
-                              OnContinuar="ContinuarReprogramacion" OnDescartar="CerrarReprogramacion" />
-    }
+    <TurnoReprogramacion Turno="@turnoSeleccionado" MostrarDescarte="@mostrarDescarteReprogramacion"
+        Guardando="@guardandoReprogramacion" Ocupado="@GuardandoDetalle"
+        Fecha="@fechaReprogramacion" FechaMinima="@fechaMinimaReprogramacion" Hora="@horaReprogramacion"
+        ConsultorioDestinoId="@consultorioDestinoReprogramacion?.Id" ConsultorioDestinoNombre="@consultorioDestinoReprogramacion?.Nombre"
+        UrlProximos="@UrlProximosHuecosReprogramacion(turnoSeleccionado.Id)"
+        Cargando="@cargandoHorariosReprogramacion" HorariosCargados="@horariosReprogramacionCargados"
+        Horarios="@horariosReprogramacion" Error="@errorReprogramacion" Mensaje="@mensajeReprogramacion"
+        OnSolicitarCierre="SolicitarCierreReprogramacion" OnFecha="CambiarFechaReprogramacion"
+        OnElegirHueco="ElegirHuecoReprogramacion" OnSeleccionarHora="SeleccionarHoraReprogramacion"
+        ConsultarHora="ConsultarHoraReprogramacion" OnHoraEscrita="ActualizarHoraEscritaReprogramacion"
+        OnRecargar="CargarHorariosReprogramacion" OnConfirmar="ConfirmarReprogramacion"
+        OnContinuar="ContinuarReprogramacion" OnDescartar="CerrarReprogramacion" />
 }
 
 @code {
@@ -1705,7 +889,6 @@
     private bool cargando = true;
     private string Mensaje = string.Empty;
 
-    private bool filtrosAbiertos;
     private bool vistaSemanal;
     private bool vistaAmpliada = true;
     private ElementReference grillaAgenda;
@@ -1715,71 +898,25 @@
     private bool irAMarcaActualAgenda;
 
     private bool mostrarBusquedaTurno;
-    private string textoBusquedaTurno = string.Empty;
-    private List<TurnoListadoDTO> resultadosBusquedaTurno = new();
-    private int versionBusquedaTurno;
-    private bool buscandoProximos;
-    private bool errorBusquedaProximos;
-    private ElementReference campoBusquedaTurno;
+    private TurnoBusquedaProximos? componenteBusqueda;
     private ElementReference botonBuscarTurno;
-    private bool enfocarCampoBusqueda;
     private bool enfocarBotonBusqueda;
     private int? turnoPendienteAgenda;
 
-    private async Task AbrirBusquedaTurno()
+    private void AbrirBusquedaTurno()
     {
         mostrarBusquedaTurno = true;
-        enfocarCampoBusqueda = true;
-        await BuscarProximosTurnos();
     }
 
     private void CerrarBusquedaTurno()
     {
         mostrarBusquedaTurno = false;
-        versionBusquedaTurno++;
-        buscandoProximos = false;
         enfocarBotonBusqueda = true;
     }
 
-    private void TeclaBusquedaTurno(KeyboardEventArgs args)
-    {
-        if (args.Key == "Escape")
-            CerrarBusquedaTurno();
-    }
-
-    private async Task BuscarProximosTurnos()
-    {
-        var version = ++versionBusquedaTurno;
-        var texto = textoBusquedaTurno.Trim();
-        resultadosBusquedaTurno = new();
-        errorBusquedaProximos = false;
-        buscandoProximos = texto.Length > 0;
-        if (!buscandoProximos) return;
-        try
-        {
-            await Task.Delay(300);
-            if (version != versionBusquedaTurno || !mostrarBusquedaTurno) return;
-            var respuesta = await Http.Get<List<TurnoListadoDTO>>(
-                $"api/turno/buscar-proximos?texto={Uri.EscapeDataString(texto)}");
-            if (version != versionBusquedaTurno || !mostrarBusquedaTurno) return;
-            errorBusquedaProximos = respuesta.Error;
-            resultadosBusquedaTurno = respuesta.Respuesta ?? new();
-        }
-        catch
-        {
-            if (version == versionBusquedaTurno) errorBusquedaProximos = true;
-        }
-        finally
-        {
-            if (version == versionBusquedaTurno) buscandoProximos = false;
-        }
-    }
-
-    private List<IGrouping<DateTime, TurnoListadoDTO>> TurnosEncontrados() =>
-        resultadosBusquedaTurno.Select(t => listaTurnos.FirstOrDefault(x => x.Id == t.Id) ?? t)
-            .Where(t => t.EstadoTurno == EnumEstadoTurno.reservado && t.FechaInicio >= HoraActualAgenda())
-            .OrderBy(t => t.FechaInicio).ThenBy(t => t.Id)
-            .GroupBy(t => t.FechaInicio.Date).ToList();
+    private bool EsVisibleEnAgendaBusqueda(TurnoListadoDTO turno) =>
+        EstaEnHorarioDeGrilla(turno) &&
+        ConsultoriosVisibles.Any(consultorio => consultorio.Id == turno.TipoConsultorioId);
 
     private static string MensajeNuevoHorario(TurnoListadoDTO turno) =>
         $"{turno.FechaInicio:dd/MM/yyyy} a las {turno.FechaInicio:HH:mm} · {turno.NombreTipoConsultorio}";
@@ -1815,7 +952,6 @@
     private bool mostrarReprogramacion;
     private bool mostrarDescarteReprogramacion;
     private bool horariosReprogramacionCargados;
-    private bool enfocarReprogramacion;
     private bool enfocarBotonReprogramacion;
     private bool enfocarAgendaReprogramacion;
     private ElementReference barraAgenda;
@@ -1825,8 +961,6 @@
     private int? turnoActualizadoDesdeUrl;
     private string? posicionPendienteAgenda;
     private int versionReprogramacion;
-    private ElementReference tituloReprogramacion;
-    private ElementReference botonAbrirReprogramacion;
     private bool cargandoHorariosReprogramacion;
     private bool guardandoReprogramacion;
     private bool errorReprogramacion;
@@ -1975,11 +1109,8 @@
             mostrarConfirmacionMasiva = false;
         }
     }
-    private bool historialAbierto;
-    private bool historialCargando;
-    private bool historialError;
-    private int historialVersion;
-    private List<TurnoAsistenciaHistorialDTO> historialAsistencias = new();
+    private TurnoDetalle? componenteDetalle;
+    private int versionHistorialComponente;
 
     private void ReiniciarHistorialAsistencias()
     {
@@ -1987,51 +1118,13 @@
         mostrarConfirmacionMasiva = false;
         mensajeAsistenciaMasiva = string.Empty;
         errorAsistenciaMasiva = false;
-        historialVersion++;
-        historialAbierto = false;
-        historialCargando = false;
-        historialError = false;
-        historialAsistencias.Clear();
+        versionHistorialComponente++;
+        componenteDetalle = null;
     }
 
-    private async Task AlternarHistorialAsistencias()
-    {
-        historialAbierto = !historialAbierto;
-        if (historialAbierto)
-            await CargarHistorialAsistencias();
-    }
+    private Task CargarHistorialAsistencias() =>
+        componenteDetalle?.RefrescarHistorialAsync() ?? Task.CompletedTask;
 
-    private async Task CargarHistorialAsistencias()
-    {
-        if (!historialAbierto || turnoSeleccionado is null) return;
-        var id = turnoSeleccionado.Id;
-        var version = ++historialVersion;
-        historialCargando = true;
-        historialError = false;
-        try
-        {
-            var respuesta = await Http.Get<List<TurnoAsistenciaHistorialDTO>>($"api/turno/{id}/historial-asistencias");
-            if (version != historialVersion) return;
-            historialError = respuesta.Error;
-            historialAsistencias = respuesta.Respuesta ?? new();
-        }
-        catch
-        {
-            if (version == historialVersion) historialError = true;
-        }
-        finally
-        {
-            if (version == historialVersion) historialCargando = false;
-        }
-    }
-
-    private static string ClaseHistorialAsistencia(EnumAsistenciaPaciente? asistencia) =>
-        asistencia switch
-        {
-            EnumAsistenciaPaciente.asistio => "historial-asistencia-valor presente",
-            EnumAsistenciaPaciente.ausente => "historial-asistencia-valor ausente",
-            _ => "historial-asistencia-valor pendiente"
-        };
     private bool cancelarTurnosSiguientes;
 
     private int? pacienteGuardandoAsistencia;
@@ -2047,13 +1140,11 @@
         guardandoEstado || GuardandoAsistencia || guardandoMasiva || guardandoAsistenciaAgenda ||
         cargandoHorariosReprogramacion || guardandoReprogramacion;
 
-    private readonly EnumEstadoTurno[] estadosDisponibles =
+    private void SeleccionarEstadoDetalle(EnumEstadoTurno estado)
     {
-        EnumEstadoTurno.reservado,
-        EnumEstadoTurno.atendido,
-        EnumEstadoTurno.cancelado,
-        EnumEstadoTurno.ausente
-    };
+        estadoSeleccionado = estado;
+        mensajeEstado = string.Empty;
+    }
 
     private readonly EnumAsistenciaPaciente?[] opcionesAsistencia =
     {
@@ -3111,7 +2202,6 @@
         fechaInicialReprogramacion = fechaReprogramacion;
         consultorioDestinoReprogramacion = consultorio?.Id != turnoSeleccionado.TipoConsultorioId ? consultorio : null;
         mostrarReprogramacion = true;
-        enfocarReprogramacion = true;
         await CargarHorariosReprogramacion(destino?.ToString("HH:mm", CultureInfo.InvariantCulture));
     }
 
@@ -3136,6 +2226,12 @@
             : new OpcionFiltro { Id = hueco.ConsultorioId, Nombre = hueco.Consultorio };
         fechaReprogramacion = hueco.Fecha.ToDateTime(TimeOnly.MinValue);
         await CargarHorariosReprogramacion(hueco.Hora.ToString("HH:mm"));
+    }
+
+    private Task CambiarFechaReprogramacion(DateTime fecha)
+    {
+        fechaReprogramacion = fecha;
+        return CargarHorariosReprogramacion();
     }
 
     private Task CargarHorariosReprogramacion() => CargarHorariosReprogramacion(null);
@@ -3302,7 +2398,6 @@
         versionReprogramacion++;
         consultorioDestinoReprogramacion = null;
         mostrarReprogramacion = false;
-        enfocarReprogramacion = false;
         mostrarDescarteReprogramacion = false;
         cargandoHorariosReprogramacion = false;
         horariosReprogramacionCargados = false;
@@ -3328,16 +2423,9 @@
         CerrarReprogramacion();
     }
 
-    private void ManejarTeclaReprogramacion(KeyboardEventArgs evento)
-    {
-        if (evento.Key == "Escape")
-            SolicitarCierreReprogramacion();
-    }
-
     private void ContinuarReprogramacion()
     {
         mostrarDescarteReprogramacion = false;
-        enfocarReprogramacion = true;
     }
 
     private void CerrarReprogramacion()
@@ -3510,7 +2598,6 @@
     {
         agendaLiberada = true;
         versionCargaAgenda++;
-        versionBusquedaTurno++;
         relojAgenda?.Dispose();
 
         if (moduloAgenda is not null)
@@ -3536,12 +2623,6 @@
                     (fechaSeleccionada.Date == hoy || fechaSeleccionada.Date == hoy.AddDays(-1)))
                     StateHasChanged();
             }), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
-        }
-
-        if (enfocarCampoBusqueda)
-        {
-            enfocarCampoBusqueda = false;
-            await campoBusquedaTurno.FocusAsync(preventScroll: true);
         }
 
         if (enfocarBotonBusqueda)
@@ -3612,15 +2693,11 @@
             }
         }
 
-        if (enfocarReprogramacion)
-        {
-            enfocarReprogramacion = false;
-            await tituloReprogramacion.FocusAsync();
-        }
-        else if (enfocarBotonReprogramacion)
+        if (enfocarBotonReprogramacion)
         {
             enfocarBotonReprogramacion = false;
-            await botonAbrirReprogramacion.FocusAsync();
+            if (componenteDetalle is not null)
+                await componenteDetalle.EnfocarReprogramacionAsync();
         }
         else if (enfocarAgendaReprogramacion)
         {
@@ -3822,8 +2899,8 @@
 
             mostrarConfirmacionCancelacion = false;
             cancelarTurnosSiguientes = false;
-            if (mostrarBusquedaTurno)
-                await BuscarProximosTurnos();
+            if (mostrarBusquedaTurno && componenteBusqueda is not null)
+                await componenteBusqueda.RefrescarAsync();
         }
         catch
         {
@@ -3930,6 +3007,9 @@
             _ => "asistencia-opcion asistencia-pendiente"
         };
     }
+
+    private Task RegistrarAsistenciaDesdeComponente((TurnoPacienteDetalleDTO Paciente, EnumAsistenciaPaciente? Asistencia) cambio) =>
+        GuardarAsistenciaPaciente(cambio.Paciente, cambio.Asistencia);
 
     private async Task GuardarAsistenciaPaciente(TurnoPacienteDetalleDTO paciente, EnumAsistenciaPaciente? asistencia)
     {
