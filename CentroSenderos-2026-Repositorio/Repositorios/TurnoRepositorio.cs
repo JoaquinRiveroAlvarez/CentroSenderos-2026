@@ -845,15 +845,16 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
         private async Task<List<HuecoTurnoDTO>> BuscarHuecos(DateOnly fecha, TimeSpan duracion, int consultorioId,
             List<int> profesionalIds, List<int> pacienteIds, int? turnoIdExcluir, string? franja, DateTime? inicioOriginal = null)
         {
-            var (horaDesde, horaHasta, limite) = franja switch
+            var (horaDesde, horaHasta) = franja switch
             {
-                null => (8, 20, 3),
-                "manana" => (8, 13, 1),
-                "siesta" => (14, 16, 1),
-                "tarde" => (17, 20, 1),
+                null => (8, 20),
+                "manana" => (8, 13),
+                "siesta" => (14, 16),
+                "tarde" => (17, 20),
                 _ => throw new ApplicationException("Elegí una franja horaria válida.")
             };
 
+            const int limiteSugerencias = 3;
             const int diasBusqueda = 14;
             var ahora = HoraActualAgenda();
             var hoy = DateOnly.FromDateTime(ahora);
@@ -890,7 +891,7 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                         continue;
 
                     huecos.Add(new(dia, TimeOnly.FromDateTime(inicio), consultorioId, consultorio));
-                    if (huecos.Count == limite)
+                    if (huecos.Count == limiteSugerencias)
                         return huecos;
                 }
             }
