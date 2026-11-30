@@ -185,7 +185,7 @@
 
             </div>
 
-            @if (!cargando && string.IsNullOrWhiteSpace(Mensaje))
+            @if (!vistaSemanal && !cargando && string.IsNullOrWhiteSpace(Mensaje))
             {
                 <div class="agenda-atajos" role="group" aria-label="Atajos de horario de la agenda">
                     <button type="button" class="agenda-atajo-ahora" @onclick="IrAHoraActualAgenda">
