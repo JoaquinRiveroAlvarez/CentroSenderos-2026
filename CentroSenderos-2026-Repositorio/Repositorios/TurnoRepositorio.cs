@@ -2325,6 +2325,38 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
             }
         }
 
+        public async Task<bool> RegistrarAsistenciasPendientes(int turnoId, int[] pacientesEsperados)
+        {
+            if (context.Database.ProviderName == "Npgsql.EntityFrameworkCore.PostgreSQL")
+            {
+                await context.Database.ExecuteSqlInterpolatedAsync(
+                    $"SELECT 1 FROM \"Turnos\" WHERE \"Id\" = {turnoId} FOR UPDATE");
+                await context.Database.ExecuteSqlInterpolatedAsync(
+                    $"SELECT 1 FROM \"TurnoPaciente\" WHERE \"TurnoId\" = {turnoId} FOR UPDATE");
+            }
+
+            var turno = await context.Turnos.Include(t => t.TurnoPacientes)
+                .FirstOrDefaultAsync(t => t.Id == turnoId && t.EstadoRegistro == EnumEstadoRegistro.activo);
+            if (turno is null) return false;
+            if (turno.EstadoTurno == EnumEstadoTurno.cancelado)
+                throw new ApplicationException("No podés registrar asistencias en un turno cancelado.");
+            if (turno.FechaInicio > HoraActualAgenda())
+                throw new ApplicationException("Podés registrar asistencias a partir del horario de inicio del turno.");
+
+            var pacientes = turno.TurnoPacientes.Where(p => p.EstadoRegistro == EnumEstadoRegistro.activo).ToList();
+            var pendientes = pacientes.Where(p => !p.Asistencia.HasValue).ToList();
+            if (pacientes.Count < 2 || pendientes.Count == 0 ||
+                !pendientes.Select(p => p.PacienteId).OrderBy(id => id).SequenceEqual(pacientesEsperados.OrderBy(id => id)))
+                throw new ApplicationException("Las asistencias pendientes cambiaron. Volvé a abrir el detalle y revisalas antes de confirmar.");
+
+            foreach (var paciente in pendientes)
+                paciente.Asistencia = EnumAsistenciaPaciente.asistio;
+            turno.EstadoTurno = ReglasTurno.EstadoSegunAsistencias(
+                turno.EstadoTurno, pacientes.Select(p => p.Asistencia).ToList());
+            await context.SaveChangesAsync();
+            return true;
+        }
+
         public async Task<bool> CambiarAsistenciaPaciente(int turnoId,int pacienteId,EnumAsistenciaPaciente? asistencia)
         {
             if (asistencia.HasValue &&
