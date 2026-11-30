@@ -2287,6 +2287,24 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                         "No hay turnos reservados para cancelar.");
                 }
 
+                var idsACancelar = turnosACancelar.Select(t => t.Id).ToList();
+                var turnoConAsistencia = await context.Turnos
+                    .Where(t => idsACancelar.Contains(t.Id) &&
+                        t.TurnoPacientes.Any(p =>
+                            p.EstadoRegistro == EnumEstadoRegistro.activo &&
+                            p.Asistencia.HasValue))
+                    .OrderBy(t => t.FechaInicio)
+                    .Select(t => new { t.FechaInicio })
+                    .FirstOrDefaultAsync();
+
+                if (turnoConAsistencia is not null)
+                {
+                    throw new ApplicationException(
+                        $"No podés cancelar el turno del {turnoConAsistencia.FechaInicio:dd/MM/yyyy HH:mm} " +
+                        "porque tiene asistencias registradas. Cambialas a Sin registrar antes de cancelar. " +
+                        "No se canceló ningún turno.");
+                }
+
                 foreach (var turno in turnosACancelar)
                 {
                     turno.EstadoTurno = EnumEstadoTurno.cancelado;
