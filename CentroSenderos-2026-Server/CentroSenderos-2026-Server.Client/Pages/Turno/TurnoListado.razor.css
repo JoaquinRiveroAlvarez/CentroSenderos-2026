@@ -440,6 +440,7 @@
 }
 
 .filtros-cabecera {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 6px;
@@ -448,10 +449,8 @@
 
 .filtros-toggle {
     display: flex;
-    flex: 1;
     align-items: center;
     gap: 8px;
-    min-width: 0;
     min-height: 38px;
     padding: 0;
     border: 0;
@@ -463,12 +462,13 @@
 }
 
 .filtros-titulo {
-    flex: 1;
     font-size: 13px;
     font-weight: 600;
 }
 
 .filtros-flecha {
+    position: absolute;
+    inset-inline-end: 0;
     font-size: 11px;
 }
 
@@ -500,18 +500,18 @@
     }
 
 .btn-limpiar-filtros {
-    display: grid;
-    place-items: center;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
     flex-shrink: 0;
-    width: 26px;
     height: 26px;
-    padding: 0;
+    padding: 0 6px;
     border: 1px solid #dfe5d6;
     border-radius: 9px;
     background: #f4f7f0;
     color: #627b56;
     font: inherit;
-    font-size: 13px;
+    font-size: 11px;
     line-height: 1;
     cursor: pointer;
 }

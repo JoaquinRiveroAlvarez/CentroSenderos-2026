@@ -201,20 +201,21 @@
                             aria-label="Limpiar filtros y volver a ahora" title="Limpiar filtros y volver a ahora"
                             @onclick="LimpiarFiltrosYVolverAAhora">
                         <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+                        Limpiar
                     </button>
                 </div>
+                @if (!cargando && vistaAmpliada && !vistaSemanal && ConsultoriosVisibles.Count > 0)
+                {
+                    <div class="agenda-atajos" role="group" aria-label="Atajos de horario de la agenda">
+                        <button type="button" class="agenda-atajo-ahora" @onclick="IrAHoraActualAgenda">
+                            <i class="bi bi-clock" aria-hidden="true"></i> Ahora
+                        </button>
+                        <button type="button" title="Ir a las 08:00" @onclick="() => horaPendienteAgenda = 8">Mañana</button>
+                        <button type="button" title="Ir a las 14:00" @onclick="() => horaPendienteAgenda = 14">Siesta</button>
+                        <button type="button" title="Ir a las 17:00" @onclick="() => horaPendienteAgenda = 17">Tarde</button>
+                    </div>
+                }
                 <div id="filtros-turnos" hidden="@(!filtrosAbiertos)">
-                    @if (!cargando && vistaAmpliada && !vistaSemanal && ConsultoriosVisibles.Count > 0)
-                    {
-                        <div class="agenda-atajos" role="group" aria-label="Atajos de horario de la agenda">
-                            <button type="button" class="agenda-atajo-ahora" @onclick="IrAHoraActualAgenda">
-                                <i class="bi bi-clock" aria-hidden="true"></i> Ahora
-                            </button>
-                            <button type="button" title="Ir a las 08:00" @onclick="() => horaPendienteAgenda = 8">Mañana</button>
-                            <button type="button" title="Ir a las 14:00" @onclick="() => horaPendienteAgenda = 14">Siesta</button>
-                            <button type="button" title="Ir a las 17:00" @onclick="() => horaPendienteAgenda = 17">Tarde</button>
-                        </div>
-                    }
                     <div class="filtros-campos">
                         <SelectorConBusqueda Id="filtroConsultoriosTurno" Etiqueta="Consultorio"
                                              Placeholder="Todos" MostrarOpcionTodos="true"
