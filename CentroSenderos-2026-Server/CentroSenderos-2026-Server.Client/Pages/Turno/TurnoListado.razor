@@ -185,9 +185,10 @@
 
             </div>
 
-            <div class="filtros-panel">
-                <details class="filtros-agenda">
-                    <summary class="filtros-cabecera">
+            <div class="filtros-agenda">
+                <div class="filtros-cabecera">
+                    <button type="button" class="filtros-toggle" aria-expanded="@(filtrosAbiertos ? "true" : "false")"
+                            aria-controls="filtros-turnos" @onclick="() => filtrosAbiertos = !filtrosAbiertos">
                         <i class="bi bi-funnel" aria-hidden="true"></i>
                         <span class="filtros-titulo">Filtros</span>
                         @if (CantidadFiltrosActivos > 0)
@@ -195,7 +196,14 @@
                             <span class="filtros-activos" aria-label="@($"{CantidadFiltrosActivos} filtros activos")">@CantidadFiltrosActivos</span>
                         }
                         <i class="bi bi-chevron-down filtros-flecha" aria-hidden="true"></i>
-                    </summary>
+                    </button>
+                    <button type="button" class="btn-limpiar-filtros"
+                            aria-label="Limpiar filtros y volver a ahora" title="Limpiar filtros y volver a ahora"
+                            @onclick="LimpiarFiltrosYVolverAAhora">
+                        <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+                    </button>
+                </div>
+                <div id="filtros-turnos" hidden="@(!filtrosAbiertos)">
                     @if (!cargando && vistaAmpliada && !vistaSemanal && ConsultoriosVisibles.Count > 0)
                     {
                         <div class="agenda-atajos" role="group" aria-label="Atajos de horario de la agenda">
@@ -238,12 +246,7 @@
                                              VersionLimpieza="versionLimpiezaAdicional" />
                     </div>
                     <p class="filtros-estado">@(CantidadFiltrosActivos == 0 ? "Mostrando todos los turnos." : "Los filtros se combinan entre sí.")</p>
-                </details>
-                <button type="button" class="btn-limpiar-filtros"
-                        aria-label="Limpiar filtros y volver a ahora" title="Limpiar filtros y volver a ahora"
-                        @onclick="LimpiarFiltrosYVolverAAhora">
-                    <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
-                </button>
+                </div>
             </div>
 
         </aside>
@@ -1337,6 +1340,7 @@
     private bool cargando = true;
     private string Mensaje = string.Empty;
 
+    private bool filtrosAbiertos;
     private bool vistaSemanal;
     private bool vistaAmpliada = true;
     private ElementReference grillaAgenda;
