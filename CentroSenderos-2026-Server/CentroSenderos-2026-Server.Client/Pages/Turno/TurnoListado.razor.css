@@ -1193,6 +1193,28 @@
     color: #ffffff;
 }
 
+.agenda-atajos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-block: 8px;
+}
+
+.agenda-atajos button {
+    padding: 5px 12px;
+    border: 1px solid #dfe5dc;
+    border-radius: 6px;
+    background: #f5f3ef;
+    color: #526c4d;
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+.agenda-atajos button:hover {
+    background: #dfe5dc;
+}
+
 .grilla-agenda-scroll {
     overflow-x: auto;
     overflow-y: auto;

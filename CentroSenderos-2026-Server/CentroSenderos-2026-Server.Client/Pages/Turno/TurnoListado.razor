@@ -6,7 +6,8 @@
 @using System.Globalization
 @inject IHttpServicio Http
 @inject NavigationManager Nav
-@implements IDisposable
+@inject IJSRuntime JS
+@implements IAsyncDisposable
 @rendermode InteractiveAuto
 
 <div class="agenda-page" inert="@mostrarReprogramacion">
@@ -358,7 +359,15 @@
                     }
                     else
                     {
-                        <div class="grilla-agenda-scroll">
+                        <div class="agenda-atajos" role="group" aria-label="Atajos de horario de la agenda">
+                            <button type="button" @onclick="IrAHoraActualAgenda">
+                                <i class="bi bi-clock" aria-hidden="true"></i> Ahora
+                            </button>
+                            <button type="button" title="Ir a las 08:00" @onclick="() => horaPendienteAgenda = 8">Mañana</button>
+                            <button type="button" title="Ir a las 17:00" @onclick="() => horaPendienteAgenda = 17">Tarde</button>
+                        </div>
+
+                        <div class="grilla-agenda-scroll" @ref="grillaAgenda">
 
                             <div class="grilla-agenda"
                                  style="--cantidad-consultorios: @ConsultoriosVisibles.Count;">
@@ -431,7 +440,7 @@
                             var estiloLinea =
                                 $"grid-column: 2 / -1; grid-row: {fila};";
 
-                            <div class="@claseHora" style="@estiloHora">
+                            <div class="@claseHora" style="@estiloHora" data-hora-agenda="@horaActual">
                                 @($"{horaActual:00}:00")
                             </div>
 
@@ -1326,7 +1335,11 @@
     private string Mensaje = string.Empty;
 
     private bool vistaSemanal;
-    private bool vistaAmpliada;
+    private bool vistaAmpliada = true;
+    private ElementReference grillaAgenda;
+    private IJSObjectReference? moduloAgenda;
+    private int? horaPendienteAgenda;
+    private bool irAMarcaActualAgenda;
 
     private bool mostrarDetalle;
 
@@ -2178,14 +2191,14 @@
                 vistaAmpliada = false;
                 break;
 
-            case "ampliada":
+            case "diaria":
                 vistaSemanal = false;
-                vistaAmpliada = true;
+                vistaAmpliada = false;
                 break;
 
             default:
                 vistaSemanal = false;
-                vistaAmpliada = false;
+                vistaAmpliada = true;
                 break;
         }
     }
@@ -2765,10 +2778,29 @@
         return $"turno-grilla {claseEstado}";
     }
 
-    public void Dispose()
+    private void IrAHoraActualAgenda()
+    {
+        var ahora = HoraActualAgenda();
+        SeleccionarFecha(ahora);
+        horaPendienteAgenda = Math.Clamp(ahora.Hour, 8, 20);
+        irAMarcaActualAgenda = ahora.Hour is >= 8 and < 20;
+    }
+
+    public async ValueTask DisposeAsync()
     {
         agendaLiberada = true;
         relojAgenda?.Dispose();
+
+        if (moduloAgenda is not null)
+        {
+            try
+            {
+                await moduloAgenda.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+        }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -2782,6 +2814,15 @@
                     (fechaSeleccionada.Date == hoy || fechaSeleccionada.Date == hoy.AddDays(-1)))
                     StateHasChanged();
             }), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
+        }
+
+        if (horaPendienteAgenda is int hora)
+        {
+            var usarMarcaActual = irAMarcaActualAgenda;
+            horaPendienteAgenda = null;
+            irAMarcaActualAgenda = false;
+            moduloAgenda ??= await JS.InvokeAsync<IJSObjectReference>("import", "./Pages/Turno/TurnoListado.razor.js");
+            await moduloAgenda.InvokeVoidAsync("desplazarAHora", grillaAgenda, hora, usarMarcaActual);
         }
 
         if (enfocarReprogramacion)
