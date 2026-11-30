@@ -837,6 +837,18 @@
                                             <span>Pendientes</span>
                                         </div>
                                     </div>
+                                    @if (pendientes > 0 && turnoSeleccionado.EstadoTurno != EnumEstadoTurno.cancelado && turnoSeleccionado.FechaInicio <= HoraActualAgenda())
+                                    {
+                                        <button type="button" class="detalle-estado-guardar asistencia-masiva-btn"
+                                                disabled="@GuardandoDetalle" @onclick="SolicitarAsistenciaMasiva">
+                                            <i class="bi bi-check2-all" aria-hidden="true"></i>
+                                            Marcar @pendientes pendientes como Asistió
+                                        </button>
+                                    }
+                                    @if (!string.IsNullOrEmpty(mensajeAsistenciaMasiva))
+                                    {
+                                        <p class="asistencia-mensaje @(errorAsistenciaMasiva ? "es-error" : "")" role="status">@mensajeAsistenciaMasiva</p>
+                                    }
                                 </section>
                             }
 
@@ -1180,6 +1192,27 @@
                 </button>
 
                 
+                @if (mostrarConfirmacionMasiva && turnoSeleccionado is not null)
+                {
+                    <div class="modal-backdrop-custom">
+                        <section class="modal-cancelacion" role="dialog" aria-modal="true" aria-label="Confirmar asistencias pendientes">
+                            <h3>Registrar asistencias pendientes</h3>
+                            <p>Se marcarán como Asistió los siguientes @pacientesConfirmacionMasiva.Length pacientes:</p>
+                            <ul class="modal-cancelacion-aviso">
+                                @foreach (var paciente in turnoSeleccionado.PacientesDetalle.Where(p => pacientesConfirmacionMasiva.Contains(p.PacienteId)))
+                                {
+                                    <li>@paciente.NombrePaciente</li>
+                                }
+                            </ul>
+                            <p>Las asistencias ya registradas no se modificarán.</p>
+                            <div class="modal-cancelacion-acciones">
+                                <button type="button" class="detalle-btn-cerrar" disabled="@guardandoMasiva" @onclick="() => mostrarConfirmacionMasiva = false">Volver</button>
+                                <button type="button" class="detalle-estado-guardar" disabled="@guardandoMasiva" @onclick="ConfirmarAsistenciaMasiva">@(guardandoMasiva ? "Guardando..." : "Confirmar asistencias")</button>
+                            </div>
+                        </section>
+                    </div>
+                }
+
                 @if (mostrarConfirmacionAusencia && turnoSeleccionado is not null)
                 {
                     <div class="modal-backdrop-custom">
@@ -1681,6 +1714,72 @@
     private string mensajeEstado = string.Empty;
     private bool mostrarConfirmacionCancelacion;
     private bool mostrarConfirmacionAusencia;
+    private bool mostrarConfirmacionMasiva;
+    private bool guardandoMasiva;
+    private bool errorAsistenciaMasiva;
+    private string mensajeAsistenciaMasiva = string.Empty;
+    private int[] pacientesConfirmacionMasiva = Array.Empty<int>();
+
+    private void SolicitarAsistenciaMasiva()
+    {
+        if (GuardandoDetalle || turnoSeleccionado is null) return;
+        pacientesConfirmacionMasiva = turnoSeleccionado.PacientesDetalle
+            .Where(p => !p.Asistencia.HasValue).Select(p => p.PacienteId).ToArray();
+        mostrarConfirmacionMasiva = pacientesConfirmacionMasiva.Length > 0;
+    }
+
+    private async Task ConfirmarAsistenciaMasiva()
+    {
+        if (GuardandoDetalle || turnoSeleccionado is not { } turno) return;
+        guardandoMasiva = true;
+        errorAsistenciaMasiva = false;
+        mensajeAsistenciaMasiva = string.Empty;
+        var guardado = false;
+        try
+        {
+            var respuesta = await Http.Put<int[], RespuestaDTO>(
+                $"api/turno/{turno.Id}/asistencias-pendientes", pacientesConfirmacionMasiva);
+            if (respuesta.Error)
+            {
+                errorAsistenciaMasiva = true;
+                mensajeAsistenciaMasiva = respuesta.ObtenerError();
+                return;
+            }
+            guardado = true;
+            var actualizado = await Http.Get<TurnoDTO>($"api/turno/{turno.Id}");
+            if (actualizado.Error || actualizado.Respuesta is null)
+            {
+                mensajeAsistenciaMasiva = "Asistencias guardadas. Volvé a abrir el detalle para actualizar los datos.";
+                return;
+            }
+            if (turno.EstadoTurno != actualizado.Respuesta.EstadoTurno)
+                turno.CierreAutomaticoUtc = null;
+            turno.EstadoTurno = actualizado.Respuesta.EstadoTurno;
+            turno.PacientesDetalle = actualizado.Respuesta.PacientesDetalle;
+            estadoSeleccionado = turno.EstadoTurno;
+            var enAgenda = listaTurnos.FirstOrDefault(t => t.Id == turno.Id);
+            if (enAgenda is not null)
+            {
+                enAgenda.EstadoTurno = turno.EstadoTurno;
+                enAgenda.CierreAutomaticoUtc = turno.CierreAutomaticoUtc;
+                enAgenda.PacientesDetalle = turno.PacientesDetalle;
+            }
+            mensajeAsistenciaMasiva = "Asistencias pendientes registradas correctamente.";
+            await CargarHistorialAsistencias();
+        }
+        catch
+        {
+            errorAsistenciaMasiva = !guardado;
+            mensajeAsistenciaMasiva = guardado
+                ? "Asistencias guardadas. Volvé a abrir el detalle para actualizar los datos."
+                : "No pudimos guardar las asistencias. Intentá nuevamente.";
+        }
+        finally
+        {
+            guardandoMasiva = false;
+            mostrarConfirmacionMasiva = false;
+        }
+    }
     private bool historialAbierto;
     private bool historialCargando;
     private bool historialError;
@@ -1689,6 +1788,9 @@
 
     private void ReiniciarHistorialAsistencias()
     {
+        mostrarConfirmacionMasiva = false;
+        mensajeAsistenciaMasiva = string.Empty;
+        errorAsistenciaMasiva = false;
         historialVersion++;
         historialAbierto = false;
         historialCargando = false;
@@ -1746,7 +1848,7 @@
         pacienteGuardandoAsistencia.HasValue;
 
     private bool GuardandoDetalle =>
-        guardandoEstado || GuardandoAsistencia ||
+        guardandoEstado || GuardandoAsistencia || guardandoMasiva ||
         cargandoHorariosReprogramacion || guardandoReprogramacion;
 
     private readonly EnumEstadoTurno[] estadosDisponibles =
