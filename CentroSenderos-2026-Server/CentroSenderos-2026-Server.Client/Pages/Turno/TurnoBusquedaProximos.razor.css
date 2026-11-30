@@ -1,0 +1,231 @@
+/* #region Búsqueda de próximos turnos */
+.busqueda-turno-acciones button,
+.busqueda-turno-cerrar {
+    border: 1px solid #d9e0d6;
+    border-radius: 8px;
+    background: #f4f7f0;
+    color: #405a37;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.busqueda-turno-acciones button {
+    padding: 7px 11px;
+}
+
+.busqueda-turno-fondo {
+    position: fixed;
+    inset: 0;
+    z-index: 1090;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+    background: rgb(31 39 28 / 38%);
+}
+
+.busqueda-turno {
+    display: flex;
+    flex-direction: column;
+    width: min(100%, 580px);
+    max-height: min(85dvh, 660px);
+    padding: clamp(12px, 4vw, 22px);
+    border: 1px solid #d9e0d6;
+    border-radius: 18px;
+    background: #faf8f5;
+    color: #30332e;
+    box-shadow: 0 18px 56px rgb(27 38 23 / 23%);
+}
+
+.busqueda-turno-cabecera,
+.busqueda-turno-identidad {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.busqueda-turno-cabecera {
+    padding-bottom: 12px;
+    border-bottom: 1px solid #e7e3dc;
+}
+
+.busqueda-turno-cabecera h2 {
+    margin: 0;
+    color: #354a30;
+    font-size: 20px;
+    font-weight: 650;
+}
+
+.busqueda-turno-cerrar {
+    flex: none;
+    width: 32px;
+    height: 32px;
+}
+
+.busqueda-turno label {
+    margin-top: 14px;
+    color: #405a37;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.busqueda-turno-campo {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-top: 5px;
+    padding-inline: 12px;
+    border: 1px solid #d9e0d6;
+    border-radius: 9px;
+    background: #fffefa;
+    color: #405a37;
+}
+
+.busqueda-turno-campo:focus-within {
+    border-color: #647b5b;
+    outline: 2px solid #dfe5dc;
+}
+
+.busqueda-turno-campo input {
+    width: 100%;
+    min-width: 0;
+    padding: 10px 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: #30332e;
+}
+
+.busqueda-turno-resultados {
+    min-height: 0;
+    margin-top: 14px;
+    padding-inline-end: 4px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+}
+
+.busqueda-turno-dia h3 {
+    margin: 0 0 9px;
+    padding: 7px 10px;
+    border-inline-start: 3px solid #73896a;
+    border-radius: 6px;
+    background: #e7efe2;
+    color: #405a37;
+    font-size: 14px;
+}
+
+.busqueda-turno-dia h3::first-letter {
+    text-transform: uppercase;
+}
+
+.busqueda-turno-dia + .busqueda-turno-dia {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid #e7e3dc;
+}
+
+.busqueda-turno-tarjeta {
+    display: grid;
+    gap: 8px;
+    margin: 0 0 8px;
+    padding: 12px 14px;
+    border: 1px solid #e7e3dc;
+    border-radius: 10px;
+    background: #fffefa;
+    overflow-wrap: anywhere;
+}
+
+.busqueda-turno-identidad {
+    flex-wrap: wrap;
+}
+
+.busqueda-turno-identidad span {
+    padding: 3px 7px;
+    border-radius: 6px;
+    background: #e7efe2;
+    color: #405a37;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.busqueda-turno-datos,
+.busqueda-turno-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    font-size: 13px;
+}
+
+.busqueda-turno-datos {
+    color: #566452;
+}
+
+.busqueda-turno-acciones {
+    padding-top: 8px;
+    border-top: 1px solid #eeeae3;
+}
+
+.busqueda-turno button:focus-visible {
+    outline: 2px solid #647b5b;
+    outline-offset: 2px;
+}
+
+.busqueda-turno-oculto {
+    justify-self: start;
+    margin: 0;
+    padding: 4px 8px;
+    border-radius: 5px;
+    background: #fbefe1;
+    color: #704925;
+    font-size: 12px;
+}
+
+.busqueda-turno-acciones button:last-child {
+    background: #556f4f;
+    border-color: #556f4f;
+    color: white;
+}
+
+.busqueda-turno button:hover {
+    filter: brightness(.94);
+}
+/* #endregion */
+
+/* #region Adaptación del buscador a pantallas pequeñas */
+.busqueda-turno {
+    box-sizing: border-box;
+    min-width: 0;
+    max-height: min(85dvh, 660px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.busqueda-turno-cabecera h2,
+.busqueda-turno-identidad strong,
+.busqueda-turno-datos > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.busqueda-turno-resultados {
+    flex: 1 1 auto;
+}
+
+@media (max-width: 480px) {
+    .busqueda-turno-fondo {
+        padding: 10px;
+    }
+
+    .busqueda-turno {
+        max-height: calc(100dvh - 20px);
+    }
+
+    .busqueda-turno-acciones button {
+        flex: 1 1 120px;
+        min-width: 0;
+    }
+}
+/* #endregion */

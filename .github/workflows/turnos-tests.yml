@@ -1,0 +1,137 @@
+name: Validación de Turnos
+
+on:
+  push:
+    branches:
+      - codex/consolidacion-turnos
+  pull_request:
+    branches:
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  caja-blanca:
+    name: Pruebas de caja blanca
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Ejecutar pruebas unitarias de Turnos
+        run: >
+          dotnet test CentroSenderos-2026.Tests/CentroSenderos-2026.Tests.csproj
+          --filter-namespace CentroSenderos_2026.Tests.Unitarias.Turnos
+
+  caja-negra:
+    name: Pruebas de integración de caja negra
+    needs: caja-blanca
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Preparar conexión exclusiva de testing
+        id: testing-db
+        env:
+          TESTING_CONNECTION: ${{ secrets.TESTING_CONNECTION }}
+        run: |
+          if [ -z "$TESTING_CONNECTION" ]; then
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          mkdir -p "$HOME/.microsoft/usersecrets/a8ce7ee0-3837-4a3b-b290-21cb8bea96ba"
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          path = Path.home() / ".microsoft/usersecrets/a8ce7ee0-3837-4a3b-b290-21cb8bea96ba/secrets.json"
+          path.write_text(json.dumps({
+              "ConnectionStrings": {
+                  "TestingConnection": os.environ["TESTING_CONNECTION"]
+              }
+          }))
+          PY
+
+          echo "available=true" >> "$GITHUB_OUTPUT"
+
+      - name: Ejecutar pruebas de integración de Turnos
+        if: steps.testing-db.outputs.available == 'true'
+        run: >
+          dotnet test CentroSenderos-2026.Tests/CentroSenderos-2026.Tests.csproj
+          --filter-namespace CentroSenderos_2026.Tests.Integracion.Turnos
+
+      - name: Informar que falta la conexión de testing
+        if: steps.testing-db.outputs.available != 'true'
+        run: |
+          echo "::notice::Pruebas de caja negra no ejecutadas: falta configurar el secreto TESTING_CONNECTION con la conexión exclusiva de Neon testing."
+
+  api-smoke-produccion:
+    name: Smoke test HTTP de la API de producción
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CENTROSENDEROS_PRODUCTION_URL: ${{ vars.CENTROSENDEROS_PRODUCTION_URL }}
+    steps:
+      - name: Avisar que falta configurar la URL de producción
+        if: ${{ env.CENTROSENDEROS_PRODUCTION_URL == '' }}
+        run: |
+          echo "::notice::Smoke test omitido: configurá la variable CENTROSENDEROS_PRODUCTION_URL con la URL actual del servicio Render."
+
+      - name: Verificar que los endpoints de Turnos exijan sesión
+        if: ${{ env.CENTROSENDEROS_PRODUCTION_URL != '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="${CENTROSENDEROS_PRODUCTION_URL%/}"
+
+          comprobar_bloqueo() {
+            local metodo="$1"
+            local ruta="$2"
+            local archivo_headers archivo_body codigo ubicacion
+            archivo_headers="$(mktemp)"
+            archivo_body="$(mktemp)"
+
+            if [[ "$metodo" == "POST" ]]; then
+              codigo="$(curl --silent --show-error --max-time 120 --request POST \
+                --header "Content-Type: application/json" --data '{}' \
+                --dump-header "$archivo_headers" --output "$archivo_body" \
+                --write-out '%{http_code}' "$base$ruta")"
+            else
+              codigo="$(curl --silent --show-error --max-time 120 --request GET \
+                --dump-header "$archivo_headers" --output "$archivo_body" \
+                --write-out '%{http_code}' "$base$ruta")"
+            fi
+
+            ubicacion="$(awk 'BEGIN{IGNORECASE=1} /^Location:/ {sub(/\r$/, "", $2); print $2}' "$archivo_headers" | tail -n 1)"
+            if [[ "$codigo" == "401" || "$codigo" == "403" ]]; then
+              echo "$metodo $ruta: HTTP $codigo (bloqueado sin sesión)"
+            elif [[ "$codigo" == "302" && "$ubicacion" == *"/Account/Login"* ]]; then
+              echo "$metodo $ruta: HTTP 302 (redirección al login)"
+            else
+              echo "::error::$metodo $ruta devolvió HTTP $codigo; se esperaba 401, 403 o redirección al login."
+              [[ -n "$ubicacion" ]] && echo "Location: $ubicacion"
+              head -c 1000 "$archivo_body" || true
+              exit 1
+            fi
+            rm -f "$archivo_headers" "$archivo_body"
+          }
+
+          comprobar_bloqueo "GET" "/api/turno/ListaTurnos"
+          comprobar_bloqueo "POST" "/api/turno"

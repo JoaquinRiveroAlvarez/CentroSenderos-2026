@@ -77,15 +77,15 @@ namespace CentroSenderos_2026_Shared.Recurrencias
                     break;
                 }
 
-                fechas.Add(fechaCalculada);
-                numeroRepeticion++;
-
                 if (fechas.Count >= MaximoTurnosPorSerie)
                 {
                     throw new ApplicationException(
                         $"Una serie no puede contener más de {MaximoTurnosPorSerie} turnos."
                     );
                 }
+
+                fechas.Add(fechaCalculada);
+                numeroRepeticion++;
             }
 
             return fechas;

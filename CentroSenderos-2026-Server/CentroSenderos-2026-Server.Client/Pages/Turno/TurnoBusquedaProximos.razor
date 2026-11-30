@@ -1,0 +1,172 @@
+@using CentroSenderos_2026_Shared.DTO
+@using System.Globalization
+@inject IHttpServicio Http
+@implements IDisposable
+
+@if (Visible)
+{
+    <div class="busqueda-turno-fondo" @onclick="Cerrar" inert="@Inerte">
+        <section class="busqueda-turno" role="dialog" aria-modal="true" aria-labelledby="titulo-busqueda-turno"
+                 @onclick:stopPropagation="true" @onkeydown="TeclaBusquedaTurno">
+            <header class="busqueda-turno-cabecera">
+                <h2 id="titulo-busqueda-turno">Buscar próximo turno</h2>
+                <button type="button" class="busqueda-turno-cerrar" aria-label="Cerrar búsqueda" @onclick="Cerrar">
+                    <i class="bi bi-x-lg" aria-hidden="true"></i>
+                </button>
+            </header>
+            <label for="buscar-paciente-turno">Nombre o apellido del paciente</label>
+            <div class="busqueda-turno-campo">
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <input id="buscar-paciente-turno" type="search" autocomplete="off" placeholder="Escribí el nombre o apellido"
+                       @bind="textoBusquedaTurno" @bind:event="oninput" @bind:after="BuscarProximosTurnos" @ref="campoBusquedaTurno" />
+            </div>
+            <div class="busqueda-turno-resultados" aria-label="Resultados de búsqueda">
+                @if (!string.IsNullOrWhiteSpace(textoBusquedaTurno))
+                {
+                    var grupos = TurnosEncontrados();
+                    @if (buscandoProximos)
+                    {
+                        <p role="status">Buscando próximos turnos...</p>
+                    }
+                    else if (errorBusquedaProximos)
+                    {
+                        <p role="alert">No pudimos realizar la búsqueda.</p>
+                        <button type="button" @onclick="BuscarProximosTurnos">Reintentar</button>
+                    }
+                    else if (grupos.Count == 0)
+                    {
+                        <p role="status">No encontramos próximos turnos para esa búsqueda.</p>
+                    }
+                    @foreach (var grupo in grupos)
+                    {
+                        <section class="busqueda-turno-dia" @key="grupo.Key">
+                            <h3>@grupo.Key.ToString("dddd d 'de' MMMM 'de' yyyy", CultureInfo.GetCultureInfo("es-AR"))</h3>
+                            @foreach (var turno in grupo)
+                            {
+                                var oculto = !CoincideFiltros(turno);
+                                var visibleEnAgenda = !oculto && EsVisibleEnAgenda(turno);
+                                <article class="busqueda-turno-tarjeta" @key="turno.Id">
+                                    <div class="busqueda-turno-identidad">
+                                        <strong>@TextoPacientes(turno)</strong>
+                                        <span><i class="bi bi-clock" aria-hidden="true"></i> @turno.FechaInicio.ToString("HH:mm")–@turno.FechaFin.ToString("HH:mm")</span>
+                                    </div>
+                                    <div class="busqueda-turno-datos">
+                                        <span><i class="bi bi-person-badge" aria-hidden="true"></i> @(turno.NombresProfesionales.Count == 0 ? "Sin profesional" : string.Join(", ", turno.NombresProfesionales))</span>
+                                        <span><i class="bi bi-door-open" aria-hidden="true"></i> @turno.NombreTipoConsultorio</span>
+                                    </div>
+                                    @if (oculto)
+                                    {
+                                        <p class="busqueda-turno-oculto">Oculto por los filtros actuales</p>
+                                    }
+                                    <div class="busqueda-turno-acciones">
+                                        @if (visibleEnAgenda)
+                                        {
+                                            <button type="button" @onclick="() => OnVerAgenda.InvokeAsync(turno)">Ver en agenda</button>
+                                        }
+                                        <button type="button" @onclick="() => OnDetalle.InvokeAsync(turno)">Abrir detalle</button>
+                                    </div>
+                                </article>
+                            }
+                        </section>
+                    }
+                }
+            </div>
+        </section>
+    </div>
+}
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public bool Inerte { get; set; }
+    [Parameter] public IReadOnlyList<TurnoListadoDTO> TurnosPeriodo { get; set; } = Array.Empty<TurnoListadoDTO>();
+    [Parameter, EditorRequired] public Func<TurnoListadoDTO, bool> CoincideFiltros { get; set; } = default!;
+    [Parameter, EditorRequired] public Func<TurnoListadoDTO, bool> EsVisibleEnAgenda { get; set; } = default!;
+    [Parameter, EditorRequired] public Func<TurnoListadoDTO, string> TextoPacientes { get; set; } = default!;
+    [Parameter] public EventCallback OnCerrar { get; set; }
+    [Parameter] public EventCallback<TurnoListadoDTO> OnVerAgenda { get; set; }
+    [Parameter] public EventCallback<TurnoListadoDTO> OnDetalle { get; set; }
+
+    private string textoBusquedaTurno = string.Empty;
+    private List<TurnoListadoDTO> resultadosBusquedaTurno = new();
+    private int versionBusquedaTurno;
+    private bool buscandoProximos;
+    private bool errorBusquedaProximos;
+    private bool visibleAnterior;
+    private bool enfocarCampo;
+    private ElementReference campoBusquedaTurno;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Visible == visibleAnterior) return;
+        visibleAnterior = Visible;
+        if (Visible)
+        {
+            enfocarCampo = true;
+            await BuscarProximosTurnos();
+        }
+        else
+        {
+            versionBusquedaTurno++;
+            buscandoProximos = false;
+            enfocarCampo = false;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!enfocarCampo || !Visible) return;
+        enfocarCampo = false;
+        await campoBusquedaTurno.FocusAsync(preventScroll: true);
+    }
+
+    private Task Cerrar() => OnCerrar.InvokeAsync();
+
+    private Task TeclaBusquedaTurno(KeyboardEventArgs args) =>
+        args.Key == "Escape" ? Cerrar() : Task.CompletedTask;
+
+    public Task RefrescarAsync() => Visible ? InvokeAsync(BuscarProximosTurnos) : Task.CompletedTask;
+
+    private static DateTime AhoraAgenda() =>
+        TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, "America/Argentina/Cordoba");
+
+    private async Task BuscarProximosTurnos()
+    {
+        var version = ++versionBusquedaTurno;
+        var texto = textoBusquedaTurno.Trim();
+        resultadosBusquedaTurno = new();
+        errorBusquedaProximos = false;
+        buscandoProximos = texto.Length > 0;
+        if (!buscandoProximos) return;
+        StateHasChanged();
+        try
+        {
+            await Task.Delay(300);
+            if (version != versionBusquedaTurno || !Visible) return;
+            var respuesta = await Http.Get<List<TurnoListadoDTO>>(
+                $"api/turno/buscar-proximos?texto={Uri.EscapeDataString(texto)}");
+            if (version != versionBusquedaTurno || !Visible) return;
+            errorBusquedaProximos = respuesta.Error;
+            resultadosBusquedaTurno = respuesta.Respuesta ?? new();
+        }
+        catch
+        {
+            if (version == versionBusquedaTurno) errorBusquedaProximos = true;
+        }
+        finally
+        {
+            if (version == versionBusquedaTurno)
+            {
+                buscandoProximos = false;
+                StateHasChanged();
+            }
+        }
+    }
+
+    private List<IGrouping<DateTime, TurnoListadoDTO>> TurnosEncontrados() =>
+        resultadosBusquedaTurno.Select(t => TurnosPeriodo.FirstOrDefault(x => x.Id == t.Id) ?? t)
+            .Where(t => t.EstadoTurno == EnumEstadoTurno.reservado && t.FechaInicio >= AhoraAgenda())
+            .OrderBy(t => t.FechaInicio).ThenBy(t => t.Id)
+            .GroupBy(t => t.FechaInicio.Date).ToList();
+
+    public void Dispose() => versionBusquedaTurno++;
+}

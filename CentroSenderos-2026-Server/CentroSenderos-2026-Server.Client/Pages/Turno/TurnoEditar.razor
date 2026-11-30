@@ -588,6 +588,7 @@
                                 {
                                     var pacienteGuardado = pacientesGuardados.Contains(pacienteId);
                                     var asistenciaActual = asistenciasGuardadas.GetValueOrDefault(pacienteId);
+                                    var protegida = modelo.PacientesDetalle.Any(p => p.PacienteId == pacienteId && p.AsistenciaProtegida);
 
                                     <article class="paciente-asistencia-card">
                                         <div class="paciente-asistencia-info">
@@ -609,7 +610,7 @@
                                                 </small>
                                             </div>
                                             <button type="button" class="paciente-asistencia-quitar"
-                                                    title="Quitar paciente" disabled="@OperacionEnCurso"
+                                                    title="Quitar paciente" aria-label="@($"Quitar a {ObtenerNombrePaciente(pacienteId)}")" disabled="@(OperacionEnCurso || protegida || (pacienteGuardado && asistenciaActual.HasValue))"
                                                     @onclick="() => QuitarPaciente(pacienteId)">
                                                 <i class="bi bi-x-lg"></i>
                                             </button>
@@ -621,14 +622,22 @@
                                             {
                                                 <button type="button"
                                                         class="@($"{ObtenerClaseAsistencia(asistencia)} {(asistenciaActual == asistencia ? "activa" : "")}")"
-                                                        disabled="@OperacionEnCurso"
+                                                        disabled="@(OperacionEnCurso || protegida || modelo.EstadoTurno == EnumEstadoTurno.cancelado || !InicioAlcanzadoParaAsistencia)"
                                                         aria-pressed="@(asistenciaActual == asistencia ? "true" : "false")"
                                                         @onclick="() => GuardarAsistenciaPaciente(pacienteId, asistencia)">
                                                     @ObtenerTextoAsistencia(asistencia)
                                                 </button>
                                             }
                                         </div>
-                                        @if (!pacienteGuardado)
+                                        @if (protegida)
+                                        {
+                                            <small class="paciente-asistencia-pendiente"><i class="bi bi-lock" aria-hidden="true"></i> Liquidado · asistencia protegida</small>
+                                        }
+                                        else if (modelo.EstadoTurno == EnumEstadoTurno.cancelado || !InicioAlcanzadoParaAsistencia)
+                                        {
+                                            <small class="paciente-asistencia-pendiente">Podés registrar asistencias desde el inicio de un turno no cancelado.</small>
+                                        }
+                                        else if (!pacienteGuardado)
                                         {
                                             <small class="paciente-asistencia-pendiente">La asistencia se registrará al guardar los cambios.</small>
                                         }
@@ -673,6 +682,11 @@
                                               ConsultorioReferenciaId="@modelo.TipoConsultorioId" AlElegir="ElegirHueco" />
                         }
 
+                        @if (modelo.ModificarTodaLaSerie)
+                        {
+                            <p class="campo-ayuda">Los horarios se verifican para todas las sesiones alcanzadas por la edición. Las fechas originales se conservan.</p>
+                        }
+
                         @if (consultandoHorarios)
                         {
                             <div class="horarios-cargando">
@@ -692,15 +706,20 @@
                                 <i class="bi bi-clock"></i>
 
                                 <p>
-                                    Completá los datos del turno para consultar
-                                    la disponibilidad.
+                                    @(DatosParaConsultarHorarios
+                                        ? "No pudimos consultar los horarios disponibles."
+                                        : "Completá los datos del turno para consultar la disponibilidad.")
                                 </p>
+                                @if (DatosParaConsultarHorarios)
+                                {
+                                    <button type="button" class="btn btn-outline-secondary" disabled="@OperacionEnCurso" @onclick="CargarHorasDisponibles">Reintentar consulta</button>
+                                }
 
                             </div>
                         }
                         else
                     {
-                        <SelectorHorario Horarios="@horarios" HoraSeleccionada="@horaSeleccionada" Disabled="@OperacionEnCurso" Seleccionado="SeleccionarHora" ConsultarHora="ConsultarHoraPersonalizada" />
+                        <SelectorHorario Horarios="@horarios" HoraSeleccionada="@horaSeleccionada" Disabled="@OperacionEnCurso" Seleccionado="SeleccionarHora" ConsultarHora="ConsultarHoraPersonalizada" MostrarFechaConflicto="@modelo.ModificarTodaLaSerie" />
                     }
                 </section>
 
@@ -1177,6 +1196,9 @@
     private bool cargando = true;
     private bool confirmarDescarte;
     private string? estadoInicial;
+    private EnumEstadoTurno estadoPersistido;
+    private bool estadoAsistenciaPendienteDeActualizar;
+    private static DateTime HoyAgenda => TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, "America/Argentina/Cordoba").Date;
     private bool guardando;
     private bool eliminando;
     private bool consultandoHorarios;
@@ -1208,8 +1230,8 @@
         pacienteGuardandoAsistencia.HasValue;
 
     private DateTime mesCalendario = new(
-        DateTime.Today.Year,
-        DateTime.Today.Month,
+        HoyAgenda.Year,
+        HoyAgenda.Month,
         1
     );
 
@@ -1235,9 +1257,18 @@
         EnumAsistenciaPaciente.ausente
     };
 
+    private bool DatosParaConsultarHorarios =>
+        modelo.TipoTurnoId > 0 && modelo.TipoConsultorioId > 0 &&
+        modelo.ProfesionalIds.Count > 0 && SeleccionPacientesValida && modelo.Fecha != default;
+
+    private bool HoraSerieValida => modelo.Hora >= new TimeOnly(8, 0) &&
+        ObtenerDuracionSeleccionada() > 0 &&
+        modelo.Hora.ToTimeSpan() + TimeSpan.FromMinutes(ObtenerDuracionSeleccionada()) <= TimeSpan.FromHours(20);
+
     private bool PuedeGuardar =>
         !consultandoHorarios &&
         horariosConsultados &&
+        (!modelo.ModificarTodaLaSerie || (HoraSerieValida && horasDisponibles.Contains(horaSeleccionada))) &&
         !string.IsNullOrWhiteSpace(horaSeleccionada) &&
         modelo.Fecha != default &&
         modelo.Hora != TimeOnly.MinValue &&
@@ -1394,6 +1425,7 @@
             }
 
             modelo = respuestaTurno.Respuesta;
+            estadoPersistido = modelo.EstadoTurno;
             inicioOriginalTurno = modelo.Fecha.Date.Add(modelo.Hora.ToTimeSpan());
             prestacionesGuardadas = modelo.ProfesionalPrestaciones.ToDictionary(
                 seleccion => seleccion.ProfesionalId,
@@ -1547,11 +1579,17 @@
         };
     }
 
+    private bool InicioAlcanzadoParaAsistencia =>
+        DateOnly.FromDateTime(modelo.Fecha).ToDateTime(modelo.Hora) <=
+        TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, "America/Argentina/Cordoba");
+
     private async Task GuardarAsistenciaPaciente(
         int pacienteId,
         EnumAsistenciaPaciente? asistencia)
     {
         if (OperacionEnCurso ||
+            modelo.EstadoTurno == EnumEstadoTurno.cancelado || !InicioAlcanzadoParaAsistencia ||
+            modelo.PacientesDetalle.Any(p => p.PacienteId == pacienteId && p.AsistenciaProtegida) ||
             !modelo.PacienteIds.Contains(pacienteId) ||
             asistenciasGuardadas.GetValueOrDefault(pacienteId) == asistencia)
         {
@@ -1611,7 +1649,10 @@
                 pacienteDetalle.Asistencia = asistencia;
             }
 
-            mensajeAsistencia = "Asistencia guardada.";
+            estadoAsistenciaPendienteDeActualizar = true;
+            mensajeAsistencia = await RefrescarEstadoAsistencia()
+                ? "Asistencia guardada."
+                : "Asistencia guardada. No pudimos actualizar el estado; se volverá a consultar antes de guardar el turno.";
         }
         catch
         {
@@ -1623,6 +1664,37 @@
         finally
         {
             pacienteGuardandoAsistencia = null;
+        }
+    }
+
+    private async Task<bool> RefrescarEstadoAsistencia()
+    {
+        try
+        {
+            var respuesta = await Http.Get<TurnoDTO>($"api/turno/{id}");
+            if (respuesta.Error || respuesta.Respuesta is null) return false;
+            var actualizado = respuesta.Respuesta;
+            if (modelo.EstadoTurno == estadoPersistido)
+                modelo.EstadoTurno = actualizado.EstadoTurno;
+            estadoPersistido = actualizado.EstadoTurno;
+            foreach (var paciente in actualizado.PacientesDetalle)
+            {
+                if (pacientesGuardados.Contains(paciente.PacienteId))
+                    asistenciasGuardadas[paciente.PacienteId] = paciente.Asistencia;
+            }
+            modelo.PacientesDetalle = actualizado.PacientesDetalle;
+            if (estadoInicial is not null &&
+                System.Text.Json.Nodes.JsonNode.Parse(estadoInicial) is System.Text.Json.Nodes.JsonObject inicial)
+            {
+                inicial["EstadoTurno"] = (int)estadoPersistido;
+                estadoInicial = inicial.ToJsonString();
+            }
+            estadoAsistenciaPendienteDeActualizar = false;
+            return true;
+        }
+        catch
+        {
+            return false;
         }
     }
 
@@ -1788,7 +1860,7 @@
         Mensaje = string.Empty;
     }
 
-    private void SeleccionarEdicionIndividual(ChangeEventArgs argumento)
+    private async Task SeleccionarEdicionIndividual(ChangeEventArgs argumento)
     {
         if (OperacionEnCurso)
         {
@@ -1797,9 +1869,10 @@
 
         modelo.ModificarTodaLaSerie = false;
         Mensaje = string.Empty;
+        await CargarHorasDisponibles();
     }
 
-    private void SeleccionarEdicionSerie(ChangeEventArgs argumento)
+    private async Task SeleccionarEdicionSerie(ChangeEventArgs argumento)
     {
         if (OperacionEnCurso)
         {
@@ -1808,7 +1881,9 @@
 
         modelo.ModificarTodaLaSerie = true;
         calendarioAbierto = false;
-        Mensaje = string.Empty;
+        if (modelo.Hora == TimeOnly.MinValue)
+            SeleccionarHora(inicioOriginalTurno.ToString("HH:mm"));
+        await CargarHorasDisponibles();
     }
 
     private async Task ActualizarHorariosPorCambio()
@@ -1903,18 +1978,18 @@
             )
         );
 
-        var url =
-            "api/turno/Horarios" +
-            $"?fecha={modelo.Fecha:yyyy-MM-dd}&intervaloMinutos=30" +
+        var serie = modelo.ModificarTodaLaSerie;
+        var url = (serie
+                ? $"api/turno/{id}/horarios-serie?intervaloMinutos=30"
+                : $"api/turno/Horarios?fecha={modelo.Fecha:yyyy-MM-dd}&intervaloMinutos=30&turnoIdExcluir={id}") +
             $"&tipoTurnoId={modelo.TipoTurnoId}" +
             $"&consultorioId={modelo.TipoConsultorioId}" +
-            $"&turnoIdExcluir={id}" +
             parametrosProfesionales +
             parametrosPacientes;
 
         try
         {
-            var respuesta = await Http.Get<List<HorarioTurnoDTO>>($"{url}&soloFuturos=true");
+            var respuesta = await Http.Get<List<HorarioTurnoDTO>>(serie ? url : $"{url}&soloFuturos=true");
 
             if (versionActual != versionConsultaHorarios)
             {
@@ -1954,13 +2029,18 @@
                 consultandoHorarios = false;
                 if (consultado is { Ocupado: false })
                 {
-                    if (!conservaHorarioOriginal && !horarios.Any(h => h.Hora == consultado.Hora))
-                        horarios.Add(consultado);
+                    if ((serie || !conservaHorarioOriginal) && !horarios.Any(h => h.Hora == consultado.Hora))
+                        horarios = horarios.Append(consultado).OrderBy(h => h.Hora).ToList();
                 }
                 else
                 {
-                    horaSeleccionada = string.Empty;
-                    modelo.Hora = TimeOnly.MinValue;
+                    if (serie)
+                        Mensaje = "El horario seleccionado tiene conflictos en la serie. Elegí otro horario libre.";
+                    else
+                    {
+                        horaSeleccionada = string.Empty;
+                        modelo.Hora = TimeOnly.MinValue;
+                    }
                 }
             }
         }
@@ -2010,7 +2090,10 @@
         var version = versionConsultaHorarios;
         var url = urlConsultaHorarios;
         if (string.IsNullOrEmpty(url)) return null;
-        var respuesta = await Http.Get<List<HorarioTurnoDTO>>($"{url}&hora={Uri.EscapeDataString(hora)}&soloFuturos={!conservarHorarioOriginal}");
+        var urlHora = $"{url}&hora={Uri.EscapeDataString(hora)}";
+        if (!modelo.ModificarTodaLaSerie)
+            urlHora += $"&soloFuturos={!conservarHorarioOriginal}";
+        var respuesta = await Http.Get<List<HorarioTurnoDTO>>(urlHora);
         if (version != versionConsultaHorarios || url != urlConsultaHorarios) return null;
         if (respuesta.Error) throw new ApplicationException(respuesta.ObtenerError());
         var resultado = respuesta.Respuesta?.SingleOrDefault();
@@ -2066,7 +2149,7 @@
 
     private async Task SeleccionarHoy()
     {
-        await SeleccionarFecha(DateTime.Today);
+        await SeleccionarFecha(HoyAgenda);
     }
 
     private async Task SeleccionarFecha(DateTime fecha)
@@ -2093,7 +2176,7 @@
 
     private bool EsDiaPasado(DiaCalendario dia)
     {
-        return dia.Fecha.Date < DateTime.Today;
+        return dia.Fecha.Date < HoyAgenda;
     }
 
     private string ObtenerClaseDia(DiaCalendario dia)
@@ -2108,7 +2191,7 @@
             clases.Add("otro-mes");
         }
 
-        if (dia.Fecha.Date == DateTime.Today)
+        if (dia.Fecha.Date == HoyAgenda)
         {
             clases.Add("dia-hoy");
         }
@@ -2436,9 +2519,9 @@
 
         if (!horariosConsultados)
         {
-            Mensaje =
-                "Completá los datos del turno para consultar " +
-                "los horarios disponibles.";
+            Mensaje = DatosParaConsultarHorarios
+                ? "No pudimos consultar los horarios disponibles. Reintentá la consulta."
+                : "Completá los datos del turno para consultar los horarios disponibles.";
             return false;
         }
 
@@ -2451,7 +2534,8 @@
         }
 
         if (string.IsNullOrWhiteSpace(horaSeleccionada) ||
-            modelo.Hora == TimeOnly.MinValue)
+            modelo.Hora == TimeOnly.MinValue ||
+            (modelo.ModificarTodaLaSerie && (!HoraSerieValida || !horasDisponibles.Contains(horaSeleccionada))))
         {
             Mensaje = "Seleccioná un horario disponible.";
             return false;
@@ -2657,6 +2741,11 @@
 
         try
         {
+            if (estadoAsistenciaPendienteDeActualizar && !await RefrescarEstadoAsistencia())
+            {
+                Mensaje = "No pudimos verificar el estado actual del turno. Intentá nuevamente antes de guardar.";
+                return;
+            }
             var respuesta = await Http.Put<TurnoDTO, RespuestaDTO>(
                 $"api/turno/{id}",
                 modelo
@@ -2674,6 +2763,7 @@
                 return;
             }
 
+            estadoPersistido = modelo.EstadoTurno;
             estadoInicial = CapturarEstado();
             pacientesGuardados = modelo.PacienteIds.ToHashSet();
 

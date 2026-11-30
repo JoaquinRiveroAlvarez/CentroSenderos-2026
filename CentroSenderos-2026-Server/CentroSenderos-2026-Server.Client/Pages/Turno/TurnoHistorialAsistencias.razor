@@ -1,0 +1,119 @@
+@using CentroSenderos_2026_Shared.DTO
+@inject IHttpServicio Http
+@implements IDisposable
+
+<section class="historial-asistencias">
+    <button type="button" class="historial-asistencias-toggle"
+            aria-expanded="@(historialAbierto ? "true" : "false")"
+            @onclick="AlternarHistorialAsistencias">
+        <i class="bi bi-clock-history" aria-hidden="true"></i>
+        <span>Historial de asistencias</span>
+        <i class="bi @(historialAbierto ? "bi-chevron-up" : "bi-chevron-down")" aria-hidden="true"></i>
+    </button>
+    @if (historialAbierto)
+    {
+        <div class="historial-asistencias-contenido" aria-live="polite">
+            @if (historialCargando)
+            {
+                <p>Cargando historial...</p>
+            }
+            else if (historialError)
+            {
+                <p>No pudimos cargar el historial.</p>
+                <button type="button" class="detalle-btn-cerrar" @onclick="CargarHistorialAsistencias">Reintentar</button>
+            }
+            else if (historialAsistencias.Count == 0)
+            {
+                <p>Todavía no hay cambios de asistencia registrados.</p>
+            }
+            else
+            {
+                @foreach (var movimiento in historialAsistencias)
+                {
+                    <article class="historial-asistencias-item" @key="movimiento.Id">
+                        <div class="historial-asistencias-cabecera">
+                            <strong>@(movimiento.NombrePaciente ?? Turno.PacientesDetalle.FirstOrDefault(p => p.PacienteId == movimiento.PacienteId)?.NombrePaciente ?? "Paciente no disponible")</strong>
+                            <time>@TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.SpecifyKind(movimiento.FechaUtc, DateTimeKind.Utc), "America/Argentina/Cordoba").ToString("dd/MM/yyyy HH:mm")</time>
+                        </div>
+                        <span class="historial-asistencias-origen">@(movimiento.Origen == "Automatico" ? "Cierre automático · Sistema" : movimiento.Origen == "Estructural" ? "Cambio de participantes" : "Registro manual")</span>
+                        <div class="historial-asistencias-cambio">
+                            <span class="@ClaseHistorialAsistencia(movimiento.AsistenciaAnterior)">@ObtenerTextoAsistencia(movimiento.AsistenciaAnterior)</span>
+                            <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                            <span class="@ClaseHistorialAsistencia(movimiento.AsistenciaNueva)">@ObtenerTextoAsistencia(movimiento.AsistenciaNueva)</span>
+                        </div>
+                        @if (movimiento.Origen != "Automatico")
+                        {
+                            <small>Responsable: @(movimiento.NombreResponsable ?? "No identificado")</small>
+                        }
+                    </article>
+                }
+            }
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public TurnoListadoDTO Turno { get; set; } = default!;
+
+    private bool historialAbierto;
+    private bool historialCargando;
+    private bool historialError;
+    private int historialVersion;
+    private List<TurnoAsistenciaHistorialDTO> historialAsistencias = new();
+
+    private async Task AlternarHistorialAsistencias()
+    {
+        historialAbierto = !historialAbierto;
+        if (historialAbierto)
+            await CargarHistorialAsistencias();
+    }
+
+    public Task RefrescarAsync() => InvokeAsync(CargarHistorialAsistencias);
+
+    private async Task CargarHistorialAsistencias()
+    {
+        if (!historialAbierto) return;
+        var id = Turno.Id;
+        var version = ++historialVersion;
+        historialCargando = true;
+        historialError = false;
+        StateHasChanged();
+        try
+        {
+            var respuesta = await Http.Get<List<TurnoAsistenciaHistorialDTO>>($"api/turno/{id}/historial-asistencias");
+            if (version != historialVersion) return;
+            historialError = respuesta.Error;
+            historialAsistencias = respuesta.Respuesta ?? new();
+        }
+        catch
+        {
+            if (version == historialVersion) historialError = true;
+        }
+        finally
+        {
+            if (version == historialVersion)
+            {
+                historialCargando = false;
+                StateHasChanged();
+            }
+        }
+    }
+
+    private static string ClaseHistorialAsistencia(EnumAsistenciaPaciente? asistencia) =>
+        asistencia switch
+        {
+            EnumAsistenciaPaciente.asistio => "historial-asistencia-valor presente",
+            EnumAsistenciaPaciente.ausente => "historial-asistencia-valor ausente",
+            _ => "historial-asistencia-valor pendiente"
+        };
+
+    private static string ObtenerTextoAsistencia(EnumAsistenciaPaciente? asistencia) =>
+        asistencia switch
+        {
+            EnumAsistenciaPaciente.asistio => "Asistió",
+            EnumAsistenciaPaciente.ausente => "Ausente",
+            _ => "Sin registrar"
+        };
+
+    public void Dispose() => historialVersion++;
+}

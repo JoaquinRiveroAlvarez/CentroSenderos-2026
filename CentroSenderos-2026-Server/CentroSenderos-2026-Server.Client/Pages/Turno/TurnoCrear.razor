@@ -638,9 +638,13 @@
                         @if (EsRecurrente && RecurrenciaValida)
                         {
                             var fechasVistaPrevia =
-                                ObtenerFechasRecurrenciaVistaPrevia();
+                                ObtenerFechasRecurrenciaVistaPrevia(out var errorVistaPrevia);
 
-                            if (fechasVistaPrevia.Count > 0)
+                            if (!string.IsNullOrWhiteSpace(errorVistaPrevia))
+                            {
+                                <p class="campo-ayuda" role="alert">@errorVistaPrevia</p>
+                            }
+                            else if (fechasVistaPrevia.Count > 0)
                             {
                                 <div class="recurrencia-resumen campo-completo">
 
@@ -919,15 +923,13 @@
                                 else
                                 {
                                     <span>
-                                        @modelo.FrecuenciaRecurrencia
+                                        @TextoRecurrencia
                                         hasta el
                                         @modelo.FechaHastaRecurrencia?.ToString("dd/MM/yyyy")
                                     </span>
 
-                                    <span>
-                                        @ObtenerFechasRecurrenciaVistaPrevia().Count
-                                        fechas previstas en la recurrencia.
-                                    </span>
+                                    var fechasResumen = ObtenerFechasRecurrenciaVistaPrevia(out var errorResumen);
+                                    <span>@(errorResumen ?? $"{fechasResumen.Count} fechas previstas en la recurrencia.")</span>
                                 }
                             </div>
                         </div>
@@ -938,7 +940,7 @@
 
             @if (!string.IsNullOrWhiteSpace(Mensaje))
             {
-                <div class="mensaje-form">
+                <div class="mensaje-form" role="alert">
                     <i class="bi bi-exclamation-circle"></i>
                     <span>@Mensaje</span>
                 </div>
@@ -987,6 +989,8 @@
 }
 
 @code {
+    private static DateTime HoyAgenda => TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, "America/Argentina/Cordoba").Date;
+
     #region Opciones de los buscadores
 
     private IEnumerable<OpcionSelector> OpcionesRepeticiones =>
@@ -1033,7 +1037,7 @@
     private TurnoDTO modelo = new()
     {
         EstadoTurno = EnumEstadoTurno.reservado,
-        Fecha = DateTime.Today,
+        Fecha = HoyAgenda,
         Hora = TimeOnly.MinValue
     };
     [SupplyParameterFromQuery(Name = "duplicarId")]
@@ -1113,14 +1117,14 @@
     private bool calendarioRecurrenciaAbierto;
 
     private DateTime mesCalendario = new(
-        DateTime.Today.Year,
-        DateTime.Today.Month,
+        HoyAgenda.Year,
+        HoyAgenda.Month,
         1
     );
 
     private DateTime mesCalendarioRecurrencia = new(
-        DateTime.Today.Year,
-        DateTime.Today.Month,
+        HoyAgenda.Year,
+        HoyAgenda.Month,
         1
     );
 
@@ -1154,6 +1158,21 @@
             .OrderBy(prestacion => prestacion.Value)
             .ToList();
 
+    private string TextoRecurrencia => modelo.FrecuenciaRecurrencia switch
+    {
+        EnumFrecuenciaRecurrenciaTurno.semanal => "Una vez por semana",
+        EnumFrecuenciaRecurrenciaTurno.cadaQuinceDias => "Cada 15 días",
+        EnumFrecuenciaRecurrenciaTurno.mensual => "Una vez por mes",
+        EnumFrecuenciaRecurrenciaTurno.personalizado => $"Cada {modelo.IntervaloRecurrencia} {modelo.UnidadRecurrencia switch
+        {
+            EnumUnidadRecurrenciaTurno.dias => modelo.IntervaloRecurrencia == 1 ? "día" : "días",
+            EnumUnidadRecurrenciaTurno.semanas => modelo.IntervaloRecurrencia == 1 ? "semana" : "semanas",
+            EnumUnidadRecurrenciaTurno.meses => modelo.IntervaloRecurrencia == 1 ? "mes" : "meses",
+            _ => "períodos"
+        }}",
+        _ => "Sin repetición"
+    };
+
     private bool EsRecurrente =>
         modelo.FrecuenciaRecurrencia !=
         EnumFrecuenciaRecurrenciaTurno.noRepite;
@@ -1186,7 +1205,7 @@
                 return true;
             }
 
-            return modelo.IntervaloRecurrencia > 0 &&
+            return modelo.IntervaloRecurrencia > 0 && modelo.IntervaloRecurrencia <= 365 &&
                 modelo.UnidadRecurrencia.HasValue;
         }
     }
@@ -1356,7 +1375,7 @@
     private void PrecargarHuecoAgenda()
     {
         if (!DateTime.TryParseExact(FechaReserva, "yyyy-MM-dd", CultureInfo.InvariantCulture,
-                DateTimeStyles.None, out var fecha) || fecha.Date < DateTime.Today ||
+                DateTimeStyles.None, out var fecha) || fecha.Date < HoyAgenda ||
             !TimeOnly.TryParseExact(HoraReserva, "HH:mm", CultureInfo.InvariantCulture,
                 DateTimeStyles.None, out var hora) || hora < new TimeOnly(8, 0) || hora >= new TimeOnly(20, 0))
             return;
@@ -1407,7 +1426,7 @@
         modelo.Id = 0;
         modelo.EstadoTurno = EnumEstadoTurno.reservado;
 
-        modelo.Fecha = DateTime.Today;
+        modelo.Fecha = HoyAgenda;
         modelo.Hora = TimeOnly.MinValue;
 
         modelo.FrecuenciaRecurrencia =
@@ -1453,8 +1472,9 @@
 
 
 
-    private List<DateTime> ObtenerFechasRecurrenciaVistaPrevia()
+    private List<DateTime> ObtenerFechasRecurrenciaVistaPrevia(out string? error)
     {
+        error = null;
         if (!EsRecurrente || !RecurrenciaValida)
         {
             return new List<DateTime>();
@@ -1470,8 +1490,19 @@
                 modelo.UnidadRecurrencia
             );
         }
-        catch
+        catch (ApplicationException ex)
         {
+            error = ex.Message;
+            return new List<DateTime>();
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            error = "La fecha o el intervalo de repetición exceden el rango permitido.";
+            return new List<DateTime>();
+        }
+        catch (OverflowException)
+        {
+            error = "El intervalo de repetición excede el rango permitido.";
             return new List<DateTime>();
         }
     }
@@ -1574,10 +1605,10 @@
         }
 
         if (EsRecurrenciaPersonalizada &&
-            modelo.IntervaloRecurrencia <= 0)
+            (modelo.IntervaloRecurrencia <= 0 || modelo.IntervaloRecurrencia > 365))
         {
             Mensaje =
-                "Ingresá cada cuánto querés repetir el turno.";
+                "Ingresá un intervalo de repetición entre 1 y 365.";
             return false;
         }
 
@@ -1587,6 +1618,12 @@
             Mensaje =
                 "Seleccioná si la repetición será por días, " +
                 "semanas o meses.";
+            return false;
+        }
+
+        if (EsRecurrente && ObtenerFechasRecurrenciaVistaPrevia(out var errorRecurrencia).Count == 0)
+        {
+            Mensaje = errorRecurrencia ?? "Revisá la configuración de repetición.";
             return false;
         }
 
@@ -2010,13 +2047,13 @@
 
     private async Task SeleccionarHoy()
     {
-        if (modelo.Fecha.Date != DateTime.Today)
+        if (modelo.Fecha.Date != HoyAgenda)
             horaSugeridaAgenda = null;
-        modelo.Fecha = DateTime.Today;
+        modelo.Fecha = HoyAgenda;
 
         mesCalendario = new DateTime(
-            DateTime.Today.Year,
-            DateTime.Today.Month,
+            HoyAgenda.Year,
+            HoyAgenda.Month,
             1
         );
 
@@ -2037,7 +2074,7 @@
             clases.Add("otro-mes");
         }
 
-        if (dia.Date == DateTime.Today)
+        if (dia.Date == HoyAgenda)
         {
             clases.Add("hoy");
         }
@@ -2156,7 +2193,7 @@
             clases.Add("otro-mes");
         }
 
-        if (dia.Date == DateTime.Today)
+        if (dia.Date == HoyAgenda)
         {
             clases.Add("hoy");
         }
@@ -2448,7 +2485,7 @@
             : VistaOrigen;
 
         var fechaDestino = string.IsNullOrWhiteSpace(FechaOrigen)
-            ? DateTime.Today.ToString("yyyy-MM-dd")
+            ? HoyAgenda.ToString("yyyy-MM-dd")
             : FechaOrigen;
 
         Nav.NavigateTo(

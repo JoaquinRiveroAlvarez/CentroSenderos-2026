@@ -1,0 +1,146 @@
+@using CentroSenderos_2026_Shared.DTO
+
+<div class="modal-backdrop-custom reprogramacion-fondo" inert="@MostrarDescarte"
+     @onclick="() => OnSolicitarCierre.InvokeAsync(true)">
+    <section class="reprogramacion-turno" role="dialog" aria-modal="true"
+             aria-labelledby="titulo-reprogramacion" @onclick:stopPropagation="true"
+             @onkeydown="ManejarTeclaReprogramacion">
+        <header class="reprogramacion-encabezado">
+            <span class="reprogramacion-icono">
+                <i class="bi bi-calendar-event" aria-hidden="true"></i>
+            </span>
+            <div>
+                <h2 id="titulo-reprogramacion" tabindex="-1" @ref="tituloReprogramacion">Reprogramar turno</h2>
+                @if (Turno.SerieTurnoId.HasValue)
+                {
+                    <p>Solo se moverá este turno de la serie.</p>
+                }
+            </div>
+            <button type="button" class="reprogramacion-cerrar" aria-label="Cerrar reprogramación"
+                    disabled="@Guardando" @onclick="() => OnSolicitarCierre.InvokeAsync(false)">
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
+            </button>
+        </header>
+
+        <div class="reprogramacion-resumen">
+            <div>
+                <span>Horario actual</span>
+                <strong>@Turno.FechaInicio.ToString("dd/MM/yyyy · HH:mm")</strong>
+                <span>@Turno.NombreTipoConsultorio</span>
+            </div>
+            <i class="bi bi-arrow-right" aria-hidden="true"></i>
+            <div>
+                <span>Nuevo horario</span>
+                <strong>@(string.IsNullOrEmpty(Hora)
+                    ? "Por elegir"
+                    : $"{Fecha:dd/MM/yyyy} · {Hora}")</strong>
+                <span>@(ConsultorioDestinoNombre ?? Turno.NombreTipoConsultorio)</span>
+            </div>
+        </div>
+
+        <div class="reprogramacion-fecha">
+            <CalendarioGasto TFecha="DateTime" Id="fecha-reprogramacion" Etiqueta="Nueva fecha"
+                             EnLinea="true" FechaMinima="FechaMinima"
+                             FechaHoy="FechaMinima" Deshabilitado="Ocupado"
+                             Value="Fecha" ValueChanged="OnFecha" />
+        </div>
+
+        <ProximosHorarios Url="@UrlProximos"
+                          Ocupado="Ocupado"
+                          HoraReferencia="@(TimeOnly.TryParse(Hora, out var horaReferencia)
+                              ? horaReferencia : TimeOnly.FromDateTime(Turno.FechaInicio))"
+                          ConsultorioReferenciaId="@(ConsultorioDestinoId ?? Turno.TipoConsultorioId)"
+                          AlElegir="OnElegirHueco" />
+
+        @if (Cargando)
+        {
+            <p role="status">Buscando horarios disponibles…</p>
+        }
+        else if (HorariosCargados)
+        {
+            <SelectorHorario Horarios="@Horarios" HoraSeleccionada="@Hora"
+                             Disabled="@Ocupado" Seleccionado="OnSeleccionarHora"
+                             ConsultarHora="ConsultarHora"
+                             HoraEscritaCambiada="OnHoraEscrita" />
+        }
+
+        @if (Error)
+        {
+            <p class="detalle-estado-mensaje es-error" role="alert">@Mensaje</p>
+        }
+
+        <footer class="detalle-estado-pie reprogramacion-acciones">
+            @if (Error)
+            {
+                <button type="button" class="detalle-btn-cerrar"
+                        disabled="@Ocupado" @onclick="OnRecargar">
+                    Actualizar horarios
+                </button>
+            }
+            <button type="button" class="detalle-btn-cerrar"
+                    disabled="@Guardando" @onclick="() => OnSolicitarCierre.InvokeAsync(false)">
+                Volver
+            </button>
+            <button type="button" class="detalle-estado-guardar"
+                    disabled="@(Ocupado || string.IsNullOrEmpty(Hora))"
+                    @onclick="OnConfirmar">
+                @(Guardando ? "Guardando…" : "Confirmar cambio")
+            </button>
+        </footer>
+    </section>
+</div>
+
+@if (MostrarDescarte)
+{
+    <ConfirmacionDescarte Mensaje="El turno conservará su horario actual."
+                          OnContinuar="OnContinuar" OnDescartar="OnDescartar" />
+}
+
+@code {
+    [Parameter, EditorRequired] public TurnoListadoDTO Turno { get; set; } = default!;
+    [Parameter] public bool MostrarDescarte { get; set; }
+    [Parameter] public bool Guardando { get; set; }
+    [Parameter] public bool Ocupado { get; set; }
+    [Parameter] public DateTime Fecha { get; set; }
+    [Parameter] public DateTime FechaMinima { get; set; }
+    [Parameter] public string Hora { get; set; } = string.Empty;
+    [Parameter] public int? ConsultorioDestinoId { get; set; }
+    [Parameter] public string? ConsultorioDestinoNombre { get; set; }
+    [Parameter] public string? UrlProximos { get; set; }
+    [Parameter] public bool Cargando { get; set; }
+    [Parameter] public bool HorariosCargados { get; set; }
+    [Parameter] public IReadOnlyList<HorarioTurnoDTO> Horarios { get; set; } = Array.Empty<HorarioTurnoDTO>();
+    [Parameter] public bool Error { get; set; }
+    [Parameter] public string Mensaje { get; set; } = string.Empty;
+    [Parameter] public EventCallback<bool> OnSolicitarCierre { get; set; }
+    [Parameter] public EventCallback<DateTime> OnFecha { get; set; }
+    [Parameter] public EventCallback<HuecoTurnoDTO> OnElegirHueco { get; set; }
+    [Parameter] public EventCallback<string> OnSeleccionarHora { get; set; }
+    [Parameter] public Func<string, Task<HorarioTurnoDTO?>>? ConsultarHora { get; set; }
+    [Parameter] public EventCallback<string> OnHoraEscrita { get; set; }
+    [Parameter] public EventCallback OnRecargar { get; set; }
+    [Parameter] public EventCallback OnConfirmar { get; set; }
+    [Parameter] public EventCallback OnContinuar { get; set; }
+    [Parameter] public EventCallback OnDescartar { get; set; }
+
+    private ElementReference tituloReprogramacion;
+    private bool descarteAnterior;
+    private bool enfocarTitulo = true;
+
+    protected override void OnParametersSet()
+    {
+        if (descarteAnterior && !MostrarDescarte)
+            enfocarTitulo = true;
+        descarteAnterior = MostrarDescarte;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!enfocarTitulo || MostrarDescarte) return;
+        enfocarTitulo = false;
+        await tituloReprogramacion.FocusAsync();
+    }
+
+    private Task ManejarTeclaReprogramacion(KeyboardEventArgs evento) =>
+        evento.Key == "Escape" ? OnSolicitarCierre.InvokeAsync(false) : Task.CompletedTask;
+}
