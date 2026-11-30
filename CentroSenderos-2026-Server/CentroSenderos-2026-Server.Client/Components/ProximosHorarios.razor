@@ -116,8 +116,8 @@
                 mensajeHuecos = respuesta.ObtenerError();
             else if (proximosHuecos.Count == 0)
                 mensajeHuecos = franja is null
-                    ? "No encontramos un próximo horario disponible en este consultorio."
-                    : $"No encontramos un próximo horario de {Franjas.First(opcion => opcion.Valor == franja).Etiqueta.ToLowerInvariant()} en este consultorio.";
+                    ? "No encontramos horarios disponibles en este consultorio para la fecha seleccionada."
+                    : $"No encontramos horarios de {Franjas.First(opcion => opcion.Valor == franja).Etiqueta.ToLowerInvariant()} en este consultorio para la fecha seleccionada.";
         }
         catch
         {

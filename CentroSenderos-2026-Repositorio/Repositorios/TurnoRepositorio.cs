@@ -855,13 +855,12 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
             };
 
             const int limiteSugerencias = 3;
-            const int diasBusqueda = 14;
             var ahora = HoraActualAgenda();
-            var hoy = DateOnly.FromDateTime(ahora);
-            if (fecha < hoy)
-                fecha = hoy;
-            if (fecha > DateOnly.MaxValue.AddDays(-diasBusqueda))
-                throw new ApplicationException("Elegí una fecha más cercana.");
+            var apertura = fecha.ToDateTime(new TimeOnly(horaDesde, 0), DateTimeKind.Utc);
+            var ultimoInicioFranja = fecha.ToDateTime(new TimeOnly(horaHasta, 0), DateTimeKind.Utc);
+            var cierreAgenda = fecha.ToDateTime(new TimeOnly(20, 0), DateTimeKind.Utc);
+            if (ultimoInicioFranja <= ahora || cierreAgenda - apertura < duracion)
+                return [];
 
             var consultorio = await context.TipoConsultorios
                 .Where(c => c.Id == consultorioId && c.EstadoRegistro == EnumEstadoRegistro.activo)
@@ -869,31 +868,22 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
             if (consultorio is null)
                 throw new ApplicationException("Elegí un consultorio activo para buscar horarios.");
 
-            var inicioBusqueda = fecha.ToDateTime(new TimeOnly(horaDesde, 0), DateTimeKind.Utc);
-            var finBusqueda = fecha.AddDays(diasBusqueda).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
             var ocupacion = await ConsultarTurnosQueBloquean(consultorioId, profesionalIds, pacienteIds)
-                .Where(t => t.Id != turnoIdExcluir && t.FechaInicio < finBusqueda && t.FechaFin > inicioBusqueda)
+                .Where(t => t.Id != turnoIdExcluir && t.FechaInicio < cierreAgenda && t.FechaFin > apertura)
                 .Select(t => new { t.FechaInicio, t.FechaFin }).ToListAsync();
 
             var huecos = new List<HuecoTurnoDTO>();
-            for (var dia = fecha; dia < fecha.AddDays(diasBusqueda); dia = dia.AddDays(1))
+            for (var inicio = apertura;
+                inicio <= ultimoInicioFranja && cierreAgenda - inicio >= duracion;
+                inicio = inicio.AddMinutes(5))
             {
-                var apertura = dia.ToDateTime(new TimeOnly(horaDesde, 0), DateTimeKind.Utc);
-                var ultimoInicioFranja = dia.ToDateTime(new TimeOnly(horaHasta, 0), DateTimeKind.Utc);
-                var cierreAgenda = dia.ToDateTime(new TimeOnly(20, 0), DateTimeKind.Utc);
+                var fin = inicio + duracion;
+                if (inicio <= ahora || inicio == inicioOriginal || ocupacion.Any(t => t.FechaInicio < fin && t.FechaFin > inicio))
+                    continue;
 
-                for (var inicio = apertura;
-                    inicio <= ultimoInicioFranja && cierreAgenda - inicio >= duracion;
-                    inicio = inicio.AddMinutes(5))
-                {
-                    var fin = inicio + duracion;
-                    if (inicio <= ahora || inicio == inicioOriginal || ocupacion.Any(t => t.FechaInicio < fin && t.FechaFin > inicio))
-                        continue;
-
-                    huecos.Add(new(dia, TimeOnly.FromDateTime(inicio), consultorioId, consultorio));
-                    if (huecos.Count == limiteSugerencias)
-                        return huecos;
-                }
+                huecos.Add(new(fecha, TimeOnly.FromDateTime(inicio), consultorioId, consultorio));
+                if (huecos.Count == limiteSugerencias)
+                    break;
             }
 
             return huecos;
