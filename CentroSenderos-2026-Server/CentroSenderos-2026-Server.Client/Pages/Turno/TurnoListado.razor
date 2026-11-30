@@ -1059,6 +1059,56 @@
 
             </section>
 
+            <section class="historial-asistencias">
+                <button type="button" class="historial-asistencias-toggle"
+                        aria-expanded="@(historialAbierto ? "true" : "false")"
+                        @onclick="AlternarHistorialAsistencias">
+                    <i class="bi bi-clock-history" aria-hidden="true"></i>
+                    <span>Historial de asistencias</span>
+                    <i class="bi @(historialAbierto ? "bi-chevron-up" : "bi-chevron-down")" aria-hidden="true"></i>
+                </button>
+                @if (historialAbierto)
+                {
+                    <div class="historial-asistencias-contenido" aria-live="polite">
+                        @if (historialCargando)
+                        {
+                            <p>Cargando historial...</p>
+                        }
+                        else if (historialError)
+                        {
+                            <p>No pudimos cargar el historial.</p>
+                            <button type="button" class="detalle-btn-cerrar" @onclick="CargarHistorialAsistencias">Reintentar</button>
+                        }
+                        else if (historialAsistencias.Count == 0)
+                        {
+                            <p>Todavía no hay cambios de asistencia registrados.</p>
+                        }
+                        else
+                        {
+                            @foreach (var movimiento in historialAsistencias)
+                            {
+                                <article class="historial-asistencias-item" @key="movimiento.Id">
+                                    <div class="historial-asistencias-cabecera">
+                                        <strong>@(turnoSeleccionado.PacientesDetalle.FirstOrDefault(p => p.PacienteId == movimiento.PacienteId)?.NombrePaciente ?? $"Paciente #{movimiento.PacienteId}")</strong>
+                                        <time>@TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.SpecifyKind(movimiento.FechaUtc, DateTimeKind.Utc), "America/Argentina/Cordoba").ToString("dd/MM/yyyy HH:mm")</time>
+                                    </div>
+                                    <span class="historial-asistencias-origen">@(movimiento.Origen == "Automatico" ? "Cierre automático · Sistema" : movimiento.Origen == "Estructural" ? "Cambio de participantes" : "Registro manual")</span>
+                                    <div class="historial-asistencias-cambio">
+                                        <span class="@ClaseHistorialAsistencia(movimiento.AsistenciaAnterior)">@ObtenerTextoAsistencia(movimiento.AsistenciaAnterior)</span>
+                                        <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                                        <span class="@ClaseHistorialAsistencia(movimiento.AsistenciaNueva)">@ObtenerTextoAsistencia(movimiento.AsistenciaNueva)</span>
+                                    </div>
+                                    @if (movimiento.Origen != "Automatico")
+                                    {
+                                        <small>Responsable: @(movimiento.UsuarioId is null ? "No identificado" : $"Usuario {movimiento.UsuarioId}")</small>
+                                    }
+                                </article>
+                            }
+                        }
+                    </div>
+                }
+            </section>
+
             <footer class="detalle-turno-acciones detalle-nuevo-acciones">
 
                 <button type="button"
@@ -1595,6 +1645,59 @@
     private string mensajeEstado = string.Empty;
     private bool mostrarConfirmacionCancelacion;
     private bool mostrarConfirmacionAusencia;
+    private bool historialAbierto;
+    private bool historialCargando;
+    private bool historialError;
+    private int historialVersion;
+    private List<TurnoAsistenciaHistorialDTO> historialAsistencias = new();
+
+    private void ReiniciarHistorialAsistencias()
+    {
+        historialVersion++;
+        historialAbierto = false;
+        historialCargando = false;
+        historialError = false;
+        historialAsistencias.Clear();
+    }
+
+    private async Task AlternarHistorialAsistencias()
+    {
+        historialAbierto = !historialAbierto;
+        if (historialAbierto)
+            await CargarHistorialAsistencias();
+    }
+
+    private async Task CargarHistorialAsistencias()
+    {
+        if (!historialAbierto || turnoSeleccionado is null) return;
+        var id = turnoSeleccionado.Id;
+        var version = ++historialVersion;
+        historialCargando = true;
+        historialError = false;
+        try
+        {
+            var respuesta = await Http.Get<List<TurnoAsistenciaHistorialDTO>>($"api/turno/{id}/historial-asistencias");
+            if (version != historialVersion) return;
+            historialError = respuesta.Error;
+            historialAsistencias = respuesta.Respuesta ?? new();
+        }
+        catch
+        {
+            if (version == historialVersion) historialError = true;
+        }
+        finally
+        {
+            if (version == historialVersion) historialCargando = false;
+        }
+    }
+
+    private static string ClaseHistorialAsistencia(EnumAsistenciaPaciente? asistencia) =>
+        asistencia switch
+        {
+            EnumAsistenciaPaciente.asistio => "historial-asistencia-valor presente",
+            EnumAsistenciaPaciente.ausente => "historial-asistencia-valor ausente",
+            _ => "historial-asistencia-valor pendiente"
+        };
     private bool cancelarTurnosSiguientes;
 
     private int? pacienteGuardandoAsistencia;
@@ -2480,6 +2583,7 @@
         }
 
         LimpiarReprogramacion();
+        ReiniciarHistorialAsistencias();
         turnoSeleccionado = turno;
 
         estadoSeleccionado =
@@ -2523,6 +2627,7 @@
 
         LimpiarReprogramacion();
         mostrarDetalle = false;
+        ReiniciarHistorialAsistencias();
         turnoSeleccionado = null;
 
         mensajeEstado = string.Empty;
@@ -2609,6 +2714,7 @@
         TerminarArrastre();
         LimpiarReprogramacion();
         turnoActualizadoAgenda = null;
+        ReiniciarHistorialAsistencias();
         turnoSeleccionado = turno;
         await AbrirReprogramacion(inicio, consultorio);
     }
@@ -3399,6 +3505,7 @@
             }
 
             mensajeEstado = "Estado actualizado correctamente.";
+            await CargarHistorialAsistencias();
         }
         catch
         {
@@ -3477,6 +3584,7 @@
 
             paciente.Asistencia = asistencia;
             paciente.AsistenciaAutomatica = false;
+            await CargarHistorialAsistencias();
 
             var turno = turnoSeleccionado;
             if (turno is not null && turno.Id == turnoId)
