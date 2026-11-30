@@ -2123,7 +2123,10 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
             }
         }
 
-        public async Task<bool> CambiarEstadoTurno(int id,EnumEstadoTurno estado)
+        public Task<bool> CambiarEstadoTurno(int id, EnumEstadoTurno estado) =>
+            CambiarEstadoTurno(id, estado, false);
+
+        public async Task<bool> CambiarEstadoTurno(int id, EnumEstadoTurno estado, bool confirmarSobrescritura)
         {
             if (estado != EnumEstadoTurno.reservado &&
                 estado != EnumEstadoTurno.atendido &&
@@ -2200,11 +2203,11 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                     "No podés cancelar este turno mientras tenga asistencias registradas.");
             }
 
-            if (estado == EnumEstadoTurno.ausente &&
+            if (estado == EnumEstadoTurno.ausente && !confirmarSobrescritura &&
                 pacientesActivos.Any(p => p.Asistencia == EnumAsistenciaPaciente.asistio))
             {
                 throw new ApplicationException(
-                    "Este turno tiene pacientes que asistieron. Corregí sus asistencias antes de marcarlo como Ausente.");
+                    "Este turno tiene pacientes que asistieron. Confirmá la modificación de sus asistencias antes de marcarlo como Ausente.");
             }
 
             if ((estado == EnumEstadoTurno.atendido || estado == EnumEstadoTurno.ausente) &&
