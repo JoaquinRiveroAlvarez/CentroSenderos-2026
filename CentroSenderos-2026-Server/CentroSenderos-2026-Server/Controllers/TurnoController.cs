@@ -129,6 +129,37 @@ namespace CentroSenderos_2026_Server.Controllers
             return solicitados.Length == await actuales.Distinct().CountAsync(id => solicitados.Contains(id));
         }
 
+        [HttpGet("{id:int}/historial-asistencias")]
+        public async Task<ActionResult<List<TurnoAsistenciaHistorialDTO>>> ObtenerHistorialAsistencias(int id)
+        {
+            try
+            {
+                if (!await PuedeGestionarTurno(id))
+                    return NotFound();
+
+                if (!await context.Turnos.AnyAsync(t => t.Id == id &&
+                    t.EstadoRegistro == CentroSenderos_2026_Shared.Enum.EnumEstadoRegistro.activo))
+                    return NotFound();
+
+                var historial = await context.Database.SqlQuery<TurnoAsistenciaHistorialDTO>($"""
+                    SELECT "Id", "TurnoId", "PacienteId", "AsistenciaAnterior",
+                           "AsistenciaNueva", "Origen", "FechaUtc", "UsuarioId"
+                    FROM "TurnoAsistenciaHistorial"
+                    WHERE "TurnoId" = {id}
+                    """)
+                    .OrderByDescending(h => h.FechaUtc)
+                    .ThenByDescending(h => h.Id)
+                    .ToListAsync();
+
+                return Ok(historial);
+            }
+            catch (Exception ex)
+            {
+                return ErrorInterno(ex, "consultar el historial de asistencias",
+                    "No pudimos cargar el historial de asistencias. Intentá nuevamente.");
+            }
+        }
+
         [HttpGet("{id:int}")]
         public async Task<ActionResult<TurnoDTO>> GetById(int id)
         {
