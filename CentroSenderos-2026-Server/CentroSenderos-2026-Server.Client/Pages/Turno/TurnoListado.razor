@@ -3438,7 +3438,8 @@
                 if (!actualizado.Error && actualizado.Respuesta is not null)
                 {
                     turno.EstadoTurno = actualizado.Respuesta.EstadoTurno;
-                    turno.CierreAutomaticoUtc = actualizado.Respuesta.CierreAutomaticoUtc;
+                    if (estadoAnterior != turno.EstadoTurno)
+                        turno.CierreAutomaticoUtc = null;
                     turno.PacientesDetalle = actualizado.Respuesta.PacientesDetalle;
                     estadoSeleccionado = turno.EstadoTurno;
                     var enAgenda = listaTurnos.FirstOrDefault(t => t.Id == turnoId);
