@@ -268,6 +268,117 @@ namespace CentroSenderos_2026_Server.Controllers
             }
         }
 
+        private IQueryable<Turno> ConsultaAgenda() =>
+            (AlcanceProfesional.TieneAccesoCompleto(User)
+                ? context.Turnos.AsQueryable()
+                : TurnosPermitidos(incluirMixtos: true))
+            .AsNoTracking().Where(t => t.EstadoRegistro == CentroSenderos_2026_Shared.Enum.EnumEstadoRegistro.activo);
+
+        private async Task<List<TurnoListadoDTO>> ProyectarAgenda(IQueryable<Turno> consulta)
+        {
+            var ids = await consulta.Select(t => t.Id).Distinct().ToArrayAsync();
+            if (ids.Length == 0) return new List<TurnoListadoDTO>();
+            var turnos = await repositorio.SelectListaTurnos(ids);
+            await CargarOrigenDelCierre(turnos);
+            return turnos;
+        }
+
+        [HttpGet("agenda")]
+        public async Task<IActionResult> GetAgenda(DateOnly desde, DateOnly hasta, DateOnly semanaDesde, DateOnly semanaHasta)
+        {
+            if (desde == default || hasta <= desde || hasta.DayNumber - desde.DayNumber > 42 ||
+                semanaDesde == default || semanaHasta <= semanaDesde || semanaHasta.DayNumber - semanaDesde.DayNumber > 7)
+                return BadRequest("El período de la agenda no es válido.");
+            try
+            {
+                var inicio = desde.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+                var fin = hasta.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+                var inicioSemana = semanaDesde.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+                var finSemana = semanaHasta.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+                return Ok(await ProyectarAgenda(ConsultaAgenda().Where(t =>
+                    (t.FechaInicio >= inicio && t.FechaInicio < fin) ||
+                    (t.FechaInicio >= inicioSemana && t.FechaInicio < finSemana))));
+            }
+            catch (Exception ex)
+            {
+                return ErrorInterno(ex, "cargar el período de la agenda", "No pudimos cargar los turnos de este período. Intentá nuevamente.");
+            }
+        }
+
+        [HttpGet("listado/{id:int}")]
+        public async Task<IActionResult> GetTurnoListado(int id)
+        {
+            try
+            {
+                var turno = (await ProyectarAgenda(ConsultaAgenda().Where(t => t.Id == id))).FirstOrDefault();
+                return turno is null ? NotFound() : Ok(turno);
+            }
+            catch (Exception ex)
+            {
+                return ErrorInterno(ex, "cargar el turno", "No pudimos cargar el turno. Intentá nuevamente.");
+            }
+        }
+
+        [HttpGet("buscar-proximos")]
+        public async Task<IActionResult> BuscarProximos(string? texto)
+        {
+            try
+            {
+                var palabras = (texto ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+                if (palabras.Length == 0) return Ok(new List<TurnoListadoDTO>());
+                var ahora = DateTime.SpecifyKind(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow,
+                    "America/Argentina/Cordoba"), DateTimeKind.Utc);
+                var consulta = ConsultaAgenda().Where(t => t.FechaInicio >= ahora &&
+                    t.EstadoTurno == CentroSenderos_2026_Shared.Enum.EnumEstadoTurno.reservado);
+                var pacientes = await consulta.SelectMany(t => t.TurnoPacientes)
+                    .Select(p => new { p.PacienteId, Nombre = p.Pacientes!.Nombre }).Distinct().ToListAsync();
+                var comparador = System.Globalization.CultureInfo.GetCultureInfo("es-AR").CompareInfo;
+                var ids = pacientes.Where(p => palabras.All(palabra => comparador.IndexOf(p.Nombre ?? string.Empty, palabra,
+                    System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace) >= 0))
+                    .Select(p => p.PacienteId).Distinct().ToArray();
+                return Ok(await ProyectarAgenda(consulta.Where(t => t.TurnoPacientes.Any(p => ids.Contains(p.PacienteId)))));
+            }
+            catch (Exception ex)
+            {
+                return ErrorInterno(ex, "buscar próximos turnos", "No pudimos buscar próximos turnos. Intentá nuevamente.");
+            }
+        }
+
+        [HttpGet("filtros-agenda")]
+        public async Task<IActionResult> GetFiltrosAgenda()
+        {
+            try
+            {
+                var consulta = ConsultaAgenda();
+                var tipos = await consulta.Select(t => new { Id = t.TipoTurnoId, Nombre = t.TipoTurnos != null ? t.TipoTurnos.Tipo : "Turno" })
+                    .Distinct().ToListAsync();
+                var pacientes = await consulta.SelectMany(t => t.TurnoPacientes)
+                    .Select(p => new { Id = p.PacienteId, Nombre = p.Pacientes != null ? p.Pacientes.Nombre : "Paciente" }).Distinct().ToListAsync();
+                var prestaciones = consulta.SelectMany(t => t.TurnoTipoPrestaciones)
+                    .Where(p => p.EstadoRegistro == CentroSenderos_2026_Shared.Enum.EnumEstadoRegistro.activo);
+                var profesionales = await prestaciones.Select(p => new { Id = p.ProfesionalId, Nombre = p.Profesionales != null ? p.Profesionales.Nombre : "Profesional" })
+                    .Distinct().ToListAsync();
+                var areas = await prestaciones.Select(p => new { Id = p.TipoPrestaciones!.TipoAreaId,
+                    Nombre = p.TipoPrestaciones.TipoArea != null ? p.TipoPrestaciones.TipoArea.Tipo : "Sin área asignada" })
+                    .Distinct().ToListAsync();
+                var tiposPrestacion = await prestaciones.Select(p => new { Id = p.TipoPrestacionId,
+                    Nombre = p.TipoPrestaciones != null ? p.TipoPrestaciones.Tipo : "Sin prestación" }).Distinct().ToListAsync();
+
+                return Ok(new TurnoFiltrosDTO
+                {
+                    Tipos = tipos.Where(x => x.Id > 0).Select(x => new TurnoFiltroOpcionDTO { Valor = x.Id.ToString(), Nombre = x.Nombre ?? "Turno" }).ToList(),
+                    Profesionales = profesionales.Where(x => x.Id > 0).Select(x => new TurnoFiltroOpcionDTO { Valor = x.Id.ToString(), Nombre = x.Nombre ?? "Profesional" }).ToList(),
+                    Pacientes = pacientes.Where(x => x.Id > 0).Select(x => new TurnoFiltroOpcionDTO { Valor = x.Id.ToString(), Nombre = x.Nombre ?? "Paciente" }).ToList(),
+                    Areas = areas.Select(x => new TurnoFiltroOpcionDTO { Valor = x.Id?.ToString() ?? "sin-area", Nombre = x.Nombre ?? "Sin área asignada" }).ToList(),
+                    Prestaciones = tiposPrestacion.Select(x => new TurnoFiltroOpcionDTO { Valor = x.Id.ToString(), Nombre = x.Nombre ?? "Sin prestación" }).ToList()
+                });
+            }
+            catch (Exception ex)
+            {
+                return ErrorInterno(ex, "cargar filtros de la agenda", "No pudimos cargar las opciones de filtros. Intentá nuevamente.");
+            }
+        }
+
         private async Task CargarOrigenDelCierre(List<TurnoListadoDTO> turnos)
         {
             var ids = turnos.Where(t => t.EstadoTurno == CentroSenderos_2026_Shared.Enum.EnumEstadoTurno.atendido)

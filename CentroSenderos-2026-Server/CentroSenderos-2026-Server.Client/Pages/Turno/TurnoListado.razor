@@ -268,6 +268,10 @@
                                              Opciones="OpcionesEstadosTurno" @bind-Seleccionadas="estadosFiltro"
                                              VersionLimpieza="versionLimpiezaAdicional" />
                     </div>
+                    @if (errorFiltrosAgenda)
+                    {
+                        <p role="status">No pudimos cargar todas las opciones de filtros. <button type="button" @onclick="CargarFiltrosAgenda">Reintentar</button></p>
+                    }
                     <p class="filtros-estado">@(CantidadFiltrosActivos == 0 ? "Mostrando todos los turnos." : "Los filtros se combinan entre sí.")</p>
                 </div>
             </div>
@@ -294,6 +298,7 @@
                 <div class="mensaje-error">
                     <i class="bi bi-exclamation-circle"></i>
                     <span>@Mensaje</span>
+                    <button type="button" @onclick="CargarTurnos">Reintentar</button>
                 </div>
             }
             else if (vistaSemanal)
@@ -715,13 +720,22 @@
             <div class="busqueda-turno-campo">
                 <i class="bi bi-search" aria-hidden="true"></i>
                 <input id="buscar-paciente-turno" type="search" autocomplete="off" placeholder="Escribí el nombre o apellido"
-                       @bind="textoBusquedaTurno" @bind:event="oninput" @ref="campoBusquedaTurno" />
+                       @bind="textoBusquedaTurno" @bind:event="oninput" @bind:after="BuscarProximosTurnos" @ref="campoBusquedaTurno" />
             </div>
             <div class="busqueda-turno-resultados" aria-label="Resultados de búsqueda">
                 @if (!string.IsNullOrWhiteSpace(textoBusquedaTurno))
                 {
                     var grupos = TurnosEncontrados();
-                    @if (grupos.Count == 0)
+                    @if (buscandoProximos)
+                    {
+                        <p role="status">Buscando próximos turnos...</p>
+                    }
+                    else if (errorBusquedaProximos)
+                    {
+                        <p role="alert">No pudimos realizar la búsqueda.</p>
+                        <button type="button" @onclick="BuscarProximosTurnos">Reintentar</button>
+                    }
+                    else if (grupos.Count == 0)
                     {
                         <p role="status">No encontramos próximos turnos para esa búsqueda.</p>
                     }
@@ -1552,6 +1566,10 @@
 
 
     private List<TurnoListadoDTO> listaTurnos = new();
+    private TurnoFiltrosDTO filtrosAgenda = new();
+    private bool errorFiltrosAgenda;
+    private (DateTime Desde, DateTime Hasta, DateTime SemanaDesde, DateTime SemanaHasta)? periodoCargado;
+    private int versionCargaAgenda;
     private List<TipoConsultorioListadoDTO> consultorios = new();
 
     private DateTime fechaSeleccionada = HoraActualAgenda().Date;
@@ -1594,7 +1612,7 @@
     }
 
     private IEnumerable<OpcionSelector> OpcionesTiposFiltro => ConservarOpcionesSeleccionadas(
-        TiposTurnoDisponibles.Select(opcion => new OpcionSelector(opcion.Id.ToString(), opcion.Nombre)),
+        OpcionesGlobales(filtrosAgenda.Tipos, TiposTurnoDisponibles.Select(opcion => new OpcionSelector(opcion.Id.ToString(), opcion.Nombre))),
         TiposFiltro, "Tipo de turno");
 
     private HashSet<string> TiposFiltro
@@ -1604,7 +1622,7 @@
     }
 
     private IEnumerable<OpcionSelector> OpcionesProfesionalesFiltro => ConservarOpcionesSeleccionadas(
-        ProfesionalesDisponibles.Select(opcion => new OpcionSelector(opcion.Id.ToString(), opcion.Nombre)),
+        OpcionesGlobales(filtrosAgenda.Profesionales, ProfesionalesDisponibles.Select(opcion => new OpcionSelector(opcion.Id.ToString(), opcion.Nombre))),
         ProfesionalesFiltro, "Profesional");
 
     private HashSet<string> ProfesionalesFiltro
@@ -1614,7 +1632,7 @@
     }
 
     private IEnumerable<OpcionSelector> OpcionesPacientesFiltro => ConservarOpcionesSeleccionadas(
-        PacientesDisponibles.Select(opcion => new OpcionSelector(opcion.Id.ToString(), opcion.Nombre)),
+        OpcionesGlobales(filtrosAgenda.Pacientes, PacientesDisponibles.Select(opcion => new OpcionSelector(opcion.Id.ToString(), opcion.Nombre))),
         PacientesFiltro, "Paciente");
 
     private HashSet<string> PacientesFiltro
@@ -1639,19 +1657,23 @@
     private HashSet<string> estadosFiltro = new();
     private int versionLimpiezaAdicional;
 
-    private IEnumerable<OpcionSelector> OpcionesAreasTurno => listaTurnos
+    private IEnumerable<OpcionSelector> OpcionesAreasTurno => OpcionesGlobales(filtrosAgenda.Areas, listaTurnos
         .SelectMany(turno => turno.ProfesionalPrestaciones)
         .GroupBy(atencion => atencion.TipoAreaId)
         .Select(grupo => new OpcionSelector(
             grupo.Key?.ToString() ?? "sin-area",
             grupo.First().NombreTipoArea ?? "Sin área asignada"))
-        .OrderBy(opcion => opcion.Texto);
+        .OrderBy(opcion => opcion.Texto));
 
-    private IEnumerable<OpcionSelector> OpcionesPrestacionesTurno => listaTurnos
+    private IEnumerable<OpcionSelector> OpcionesPrestacionesTurno => OpcionesGlobales(filtrosAgenda.Prestaciones, listaTurnos
         .SelectMany(turno => turno.ProfesionalPrestaciones)
         .GroupBy(atencion => atencion.TipoPrestacionId)
         .Select(grupo => new OpcionSelector(grupo.Key.ToString(), grupo.First().NombreTipoPrestacion))
-        .OrderBy(opcion => opcion.Texto);
+        .OrderBy(opcion => opcion.Texto));
+
+    private static IEnumerable<OpcionSelector> OpcionesGlobales(IEnumerable<TurnoFiltroOpcionDTO> globales, IEnumerable<OpcionSelector> locales) =>
+        globales.Select(x => new OpcionSelector(x.Valor, x.Nombre)).Concat(locales)
+            .GroupBy(x => x.Valor).Select(g => g.First()).OrderBy(x => x.Valor == "0" ? 0 : 1).ThenBy(x => x.Texto);
 
     private static readonly OpcionSelector[] OpcionesEstadosTurno =
     {
@@ -1694,21 +1716,28 @@
 
     private bool mostrarBusquedaTurno;
     private string textoBusquedaTurno = string.Empty;
+    private List<TurnoListadoDTO> resultadosBusquedaTurno = new();
+    private int versionBusquedaTurno;
+    private bool buscandoProximos;
+    private bool errorBusquedaProximos;
     private ElementReference campoBusquedaTurno;
     private ElementReference botonBuscarTurno;
     private bool enfocarCampoBusqueda;
     private bool enfocarBotonBusqueda;
     private int? turnoPendienteAgenda;
 
-    private void AbrirBusquedaTurno()
+    private async Task AbrirBusquedaTurno()
     {
         mostrarBusquedaTurno = true;
         enfocarCampoBusqueda = true;
+        await BuscarProximosTurnos();
     }
 
     private void CerrarBusquedaTurno()
     {
         mostrarBusquedaTurno = false;
+        versionBusquedaTurno++;
+        buscandoProximos = false;
         enfocarBotonBusqueda = true;
     }
 
@@ -1718,31 +1747,49 @@
             CerrarBusquedaTurno();
     }
 
-    private List<IGrouping<DateTime, TurnoListadoDTO>> TurnosEncontrados()
+    private async Task BuscarProximosTurnos()
     {
-        var palabras = textoBusquedaTurno.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-        var comparador = CultureInfo.GetCultureInfo("es-AR").CompareInfo;
-        var ahora = HoraActualAgenda();
-
-        return listaTurnos.Where(turno => turno.FechaInicio >= ahora &&
-                turno.EstadoTurno == EnumEstadoTurno.reservado &&
-                turno.NombresPacientes.Any(nombre => palabras.All(palabra =>
-                    comparador.IndexOf(nombre, palabra, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0)))
-            .OrderBy(turno => turno.FechaInicio)
-            .ThenBy(turno => turno.Id)
-            .GroupBy(turno => turno.FechaInicio.Date)
-            .ToList();
+        var version = ++versionBusquedaTurno;
+        var texto = textoBusquedaTurno.Trim();
+        resultadosBusquedaTurno = new();
+        errorBusquedaProximos = false;
+        buscandoProximos = texto.Length > 0;
+        if (!buscandoProximos) return;
+        try
+        {
+            await Task.Delay(300);
+            if (version != versionBusquedaTurno || !mostrarBusquedaTurno) return;
+            var respuesta = await Http.Get<List<TurnoListadoDTO>>(
+                $"api/turno/buscar-proximos?texto={Uri.EscapeDataString(texto)}");
+            if (version != versionBusquedaTurno || !mostrarBusquedaTurno) return;
+            errorBusquedaProximos = respuesta.Error;
+            resultadosBusquedaTurno = respuesta.Respuesta ?? new();
+        }
+        catch
+        {
+            if (version == versionBusquedaTurno) errorBusquedaProximos = true;
+        }
+        finally
+        {
+            if (version == versionBusquedaTurno) buscandoProximos = false;
+        }
     }
+
+    private List<IGrouping<DateTime, TurnoListadoDTO>> TurnosEncontrados() =>
+        resultadosBusquedaTurno.Select(t => listaTurnos.FirstOrDefault(x => x.Id == t.Id) ?? t)
+            .Where(t => t.EstadoTurno == EnumEstadoTurno.reservado && t.FechaInicio >= HoraActualAgenda())
+            .OrderBy(t => t.FechaInicio).ThenBy(t => t.Id)
+            .GroupBy(t => t.FechaInicio.Date).ToList();
 
     private static string MensajeNuevoHorario(TurnoListadoDTO turno) =>
         $"{turno.FechaInicio:dd/MM/yyyy} a las {turno.FechaInicio:HH:mm} · {turno.NombreTipoConsultorio}";
 
-    private void VerCambioEnAgenda(TurnoListadoDTO turno)
+    private async Task VerCambioEnAgenda(TurnoListadoDTO turno)
     {
         if (CoincideFiltrosDeTurno(turno))
         {
-            SeleccionarFecha(turno.FechaInicio);
             MostrarVistaAmpliada();
+            await SeleccionarFecha(turno.FechaInicio);
             if (!EstaEnHorarioDeGrilla(turno) ||
                 !ConsultoriosVisibles.Any(consultorio => consultorio.Id == turno.TipoConsultorioId))
                 MostrarVistaLista();
@@ -1755,11 +1802,11 @@
         }
     }
 
-    private void IrATurnoEncontrado(TurnoListadoDTO turno)
+    private async Task IrATurnoEncontrado(TurnoListadoDTO turno)
     {
         CerrarBusquedaTurno();
         MostrarVistaAmpliada();
-        SeleccionarFecha(turno.FechaInicio);
+        await SeleccionarFecha(turno.FechaInicio);
         turnoPendienteAgenda = turno.Id;
     }
 
@@ -2202,18 +2249,18 @@
 
     protected override async Task OnInitializedAsync()
     {
-        await CargarConsultorios();
-        await CargarTurnos();
-
-        AplicarContextoDeAgenda();
+        await Task.WhenAll(CargarConsultorios(), CargarFiltrosAgenda());
     }
 
-    protected override void OnParametersSet()
+    protected override async Task OnParametersSetAsync()
     {
-        if (!cargando)
-        {
-            AplicarContextoDeAgenda();
-        }
+        if (ultimaUrlAgendaAplicada == Nav.Uri) return;
+        AplicarContextoDeAgenda();
+        var urlAplicada = ultimaUrlAgendaAplicada;
+        periodoCargado = null;
+        await CargarTurnos();
+        if (urlAplicada == ultimaUrlAgendaAplicada)
+            await AbrirDetalleDesdeUrl();
     }
 
     private void AplicarContextoDeAgenda()
@@ -2293,7 +2340,6 @@
         RestaurarFiltrosDesdeUrl();
         RestaurarVistaDesdeUrl();
         CerrarDetalle();
-        AbrirDetalleDesdeUrl();
 
         ultimaUrlAgendaAplicada = uri.AbsoluteUri;
     }
@@ -2316,16 +2362,42 @@
         }
     }
 
+    private async Task CargarFiltrosAgenda()
+    {
+        try
+        {
+            var resp = await Http.Get<TurnoFiltrosDTO>("api/turno/filtros-agenda");
+            errorFiltrosAgenda = resp.Error || resp.Respuesta is null;
+            if (!errorFiltrosAgenda) filtrosAgenda = resp.Respuesta!;
+        }
+        catch { errorFiltrosAgenda = true; }
+    }
+
     private async Task CargarTurnos()
     {
+        var dias = ObtenerDiasCalendario();
+        var desde = dias[0].Date;
+        var hasta = dias[^1].Date.AddDays(1);
+        var semanaDesde = InicioSemana;
+        var semanaHasta = semanaDesde.AddDays(7);
+        if (semanaDesde >= desde && semanaHasta <= hasta)
+        {
+            semanaDesde = desde;
+            semanaHasta = desde.AddDays(7);
+        }
+        var periodo = (desde, hasta, semanaDesde, semanaHasta);
+        if (periodoCargado == periodo && !cargando) return;
+        var version = ++versionCargaAgenda;
         cargando = true;
+        periodoCargado = null;
         Mensaje = string.Empty;
 
         try
         {
             var resp = await Http.Get<List<TurnoListadoDTO>>(
-                "api/turno/ListaTurnos"
+                $"api/turno/agenda?desde={desde:yyyy-MM-dd}&hasta={hasta:yyyy-MM-dd}&semanaDesde={semanaDesde:yyyy-MM-dd}&semanaHasta={semanaHasta:yyyy-MM-dd}"
             );
+            if (version != versionCargaAgenda) return;
 
             if (resp.Error)
             {
@@ -2347,11 +2419,12 @@
             {
                 listaTurnos =
                     resp.Respuesta ?? new List<TurnoListadoDTO>();
-
+                periodoCargado = periodo;
             }
         }
         catch (TaskCanceledException)
         {
+            if (version != versionCargaAgenda) return;
             listaTurnos = new List<TurnoListadoDTO>();
 
             Mensaje =
@@ -2360,6 +2433,7 @@
         }
         catch (HttpRequestException)
         {
+            if (version != versionCargaAgenda) return;
             listaTurnos = new List<TurnoListadoDTO>();
 
             Mensaje =
@@ -2368,6 +2442,7 @@
         }
         catch (Exception)
         {
+            if (version != versionCargaAgenda) return;
             listaTurnos = new List<TurnoListadoDTO>();
 
             Mensaje =
@@ -2376,7 +2451,7 @@
         }
         finally
         {
-            cargando = false;
+            if (version == versionCargaAgenda) cargando = false;
         }
     }
 
@@ -2503,18 +2578,18 @@
     }
 
 
-    private void LimpiarFiltrosYVolverAAhora()
+    private async Task LimpiarFiltrosYVolverAAhora()
     {
         LimpiarTodosLosFiltros();
 
         if (!cargando && vistaAmpliada && !vistaSemanal && string.IsNullOrWhiteSpace(Mensaje) &&
             ConsultoriosVisibles.Count > 0)
         {
-            IrAHoraActualAgenda();
+            await IrAHoraActualAgenda();
         }
         else
         {
-            SeleccionarFecha(HoraActualAgenda());
+            await SeleccionarFecha(HoraActualAgenda());
         }
     }
 
@@ -2531,28 +2606,21 @@
     }
 
 
-    private void IrAHoy()
-    {
-        fechaSeleccionada = HoraActualAgenda().Date;
+    private Task IrAHoy() => SeleccionarFecha(HoraActualAgenda());
 
-        mesVisible = new DateTime(
-            HoraActualAgenda().Date.Year,
-            HoraActualAgenda().Date.Month,
-            1
-        );
-    }
-
-    private void IrMesAnterior()
+    private async Task IrMesAnterior()
     {
         mesVisible = mesVisible.AddMonths(-1);
+        await CargarTurnos();
     }
 
-    private void IrMesSiguiente()
+    private async Task IrMesSiguiente()
     {
         mesVisible = mesVisible.AddMonths(1);
+        await CargarTurnos();
     }
 
-    private void SeleccionarFecha(DateTime dia)
+    private async Task SeleccionarFecha(DateTime dia)
     {
         fechaSeleccionada = dia.Date;
 
@@ -2561,6 +2629,7 @@
             dia.Month,
             1
         );
+        await CargarTurnos();
     }
 
     private List<DateTime> ObtenerDiasCalendario()
@@ -2871,6 +2940,7 @@
 
         LimpiarReprogramacion();
         ReiniciarHistorialAsistencias();
+        turno = listaTurnos.FirstOrDefault(t => t.Id == turno.Id) ?? turno;
         turnoSeleccionado = turno;
 
         estadoSeleccionado =
@@ -2888,21 +2958,42 @@
         mostrarDetalle = true;
     }
 
-    private void AbrirDetalleDesdeUrl()
+    private async Task AbrirDetalleDesdeUrl()
     {
         if (!DetalleTurnoId.HasValue)
         {
             return;
         }
 
-        var turno = listaTurnos.FirstOrDefault(item =>
-            item.Id == DetalleTurnoId.Value
-        );
+        var turno = await ObtenerTurnoListado(DetalleTurnoId.Value);
 
         if (turno is not null)
         {
             AbrirDetalle(turno);
         }
+    }
+
+    private void ActualizarTurnoEnPeriodo(TurnoListadoDTO turno)
+    {
+        if (periodoCargado is not { } periodo) return;
+        var fecha = turno.FechaInicio.Date;
+        var pertenece = (fecha >= periodo.Desde && fecha < periodo.Hasta) ||
+            (fecha >= periodo.SemanaDesde && fecha < periodo.SemanaHasta);
+        listaTurnos.RemoveAll(t => t.Id == turno.Id);
+        if (pertenece)
+            listaTurnos.Add(turno);
+    }
+
+    private async Task<TurnoListadoDTO?> ObtenerTurnoListado(int id)
+    {
+        var local = listaTurnos.FirstOrDefault(t => t.Id == id);
+        if (local is not null) return local;
+        try
+        {
+            var respuesta = await Http.Get<TurnoListadoDTO>($"api/turno/listado/{id}");
+            return respuesta.Error ? null : respuesta.Respuesta;
+        }
+        catch { return null; }
     }
 
     private void CerrarDetalle()
@@ -3187,6 +3278,7 @@
                 turno.TipoConsultorioId = destino.Id;
                 turno.NombreTipoConsultorio = destino.Nombre;
             }
+            ActualizarTurnoEnPeriodo(turno);
             CerrarReprogramacion();
             turnoActualizadoAgenda = turno;
             turnoReprogramadoAgenda = true;
@@ -3406,10 +3498,10 @@
         return $"turno-grilla {claseEstado}";
     }
 
-    private void IrAHoraActualAgenda()
+    private async Task IrAHoraActualAgenda()
     {
         var ahora = HoraActualAgenda();
-        SeleccionarFecha(ahora);
+        await SeleccionarFecha(ahora);
         horaPendienteAgenda = ahora.Hour;
         irAMarcaActualAgenda = true;
     }
@@ -3417,6 +3509,8 @@
     public async ValueTask DisposeAsync()
     {
         agendaLiberada = true;
+        versionCargaAgenda++;
+        versionBusquedaTurno++;
         relojAgenda?.Dispose();
 
         if (moduloAgenda is not null)
@@ -3471,14 +3565,14 @@
 
             if (idActualizado is int id)
             {
-                turnoActualizadoAgenda = listaTurnos.FirstOrDefault(turno => turno.Id == id);
+                turnoActualizadoAgenda = await ObtenerTurnoListado(id);
                 turnoPendienteResaltar = turnoActualizadoAgenda?.Id;
                 if (turnoActualizadoAgenda is not null)
                     StateHasChanged();
             }
         }
 
-        if (turnoPendienteAgenda is int turnoId)
+        if (!cargando && turnoPendienteAgenda is int turnoId)
         {
             turnoPendienteAgenda = null;
             moduloAgenda ??= await JS.InvokeAsync<IJSObjectReference>("import", "./Pages/Turno/TurnoListado.razor.js");
@@ -3499,7 +3593,7 @@
             await moduloAgenda.InvokeVoidAsync("resaltarTurno", contenidoAgenda, turnoResaltado);
         }
 
-        if (horaPendienteAgenda is int hora)
+        if (!cargando && horaPendienteAgenda is int hora)
         {
             var minutoActual = irAMarcaActualAgenda;
             horaPendienteAgenda = null;
@@ -3728,6 +3822,8 @@
 
             mostrarConfirmacionCancelacion = false;
             cancelarTurnosSiguientes = false;
+            if (mostrarBusquedaTurno)
+                await BuscarProximosTurnos();
         }
         catch
         {
