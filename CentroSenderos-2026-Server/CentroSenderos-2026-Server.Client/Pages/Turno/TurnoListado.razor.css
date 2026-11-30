@@ -406,13 +406,13 @@
 
 .agenda-atajos {
     display: flex;
-    flex-wrap: wrap;
-    gap: 5px;
-    padding: 4px 14px 12px;
+    gap: 4px;
+    padding: 4px 10px 12px;
 }
 
 .agenda-atajos button {
-    padding: 4px 6px;
+    padding: 4px;
+    white-space: nowrap;
     border: 1px solid #ebd7bf;
     border-radius: 6px;
     background: #fbefe1;
@@ -454,7 +454,7 @@
 }
 
 .filtros-agenda[open] .filtros-cabecera {
-    margin-bottom: 12px;
+    margin-bottom: 4px;
 }
 
 .filtros-titulo {
@@ -495,21 +495,17 @@
     }
 
 .filtros-acciones {
-    display: grid;
-    gap: 9px;
-    margin-top: 18px;
-    padding-top: 14px;
-    border-top: 1px solid #e6e5dc;
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 8px;
 }
 
 .btn-limpiar-filtros {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 7px;
-    width: 100%;
-    min-height: 38px;
-    padding: 9px 12px;
+    gap: 4px;
+    padding: 3px 7px;
     border: 1px solid #dfe5d6;
     border-radius: 9px;
     background: #f4f7f0;
@@ -529,8 +525,8 @@
         outline-offset: 2px;
     }
 
-.filtros-acciones p {
-    margin: 0;
+.filtros-estado {
+    margin: 12px 0 0;
     color: #87907c;
     font-size: 10px;
     line-height: 1.5;
