@@ -1127,6 +1127,12 @@
     [SupplyParameterFromQuery(Name = "vistaOrigen")]
     public string? VistaOrigen { get; set; }
 
+    [SupplyParameterFromQuery(Name = "posicion")]
+    public string? PosicionOrigen { get; set; }
+
+    private string PosicionParaRegreso => string.IsNullOrEmpty(PosicionOrigen)
+        ? string.Empty : $"&posicion={Uri.EscapeDataString(PosicionOrigen)}";
+
     [SupplyParameterFromQuery(Name = "fechaOrigen")]
     public string? FechaOrigen { get; set; }
 
@@ -2712,7 +2718,8 @@
                 $"?estado={estadoResultado}" +
                 $"&vista={vistaDestino}" +
                 $"&fecha={fechaDestino}" +
-                ObtenerFiltrosParaRegreso(),
+                (modelo.ModificarTodaLaSerie ? string.Empty : $"&turnoActualizado={id}") +
+                PosicionParaRegreso + ObtenerFiltrosParaRegreso(),
                 forceLoad: true
             );
         }
@@ -2782,7 +2789,7 @@
             ? modelo.Fecha.ToString("yyyy-MM-dd")
             : FechaOrigen;
 
-        var filtros = ObtenerFiltrosParaRegreso();
+        var filtros = PosicionParaRegreso + ObtenerFiltrosParaRegreso();
 
         if (VolverADetalle)
         {

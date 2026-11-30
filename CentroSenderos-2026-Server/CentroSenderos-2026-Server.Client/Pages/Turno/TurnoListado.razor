@@ -6,14 +6,24 @@
 @using System.Globalization
 @inject IHttpServicio Http
 @inject NavigationManager Nav
-@implements IDisposable
+@inject IJSRuntime JS
+@implements IAsyncDisposable
 @rendermode InteractiveAuto
 
-<div class="agenda-page" inert="@mostrarReprogramacion">
+<div class="agenda-page" inert="@(mostrarReprogramacion || mostrarBusquedaTurno)">
 
-    @if (!string.IsNullOrEmpty(mensajeReprogramacionAgenda))
+    @if (turnoActualizadoAgenda is { } turnoActualizado && !mostrarDetalle)
     {
-        <AvisoSenderos Exito="true" Titulo="Turno reprogramado" Mensaje="@mensajeReprogramacionAgenda" />
+        <div class="agenda-confirmacion-cambio">
+            <AvisoSenderos Exito="true" Titulo="@(turnoReprogramadoAgenda ? "Turno reprogramado" : "Turno actualizado")"
+                          Mensaje="@MensajeNuevoHorario(turnoActualizado)" />
+            <button type="button" class="btn-buscar-turno" @onclick="() => VerCambioEnAgenda(turnoActualizado)">
+                @(CoincideFiltrosDeTurno(turnoActualizado) ? "Ver en agenda" : "Abrir detalle")
+            </button>
+            <button type="button" class="busqueda-turno-cerrar" aria-label="Cerrar aviso" @onclick="() => turnoActualizadoAgenda = null">
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
+            </button>
+        </div>
     }
     else if (mostrarMensajeResultado && Estado == "creado")
     {
@@ -184,59 +194,87 @@
 
             </div>
 
-            <section class="filtros-agenda" aria-label="Filtros de turnos">
-                <header class="filtros-cabecera">
-                    <div>
-                        <span class="filtros-titulo">Filtrar turnos</span>
-                        <p>Combiná opciones para encontrar un turno.</p>
-                    </div>
+            @if (!vistaSemanal && !cargando && string.IsNullOrWhiteSpace(Mensaje))
+            {
+                <div class="agenda-atajos" role="group" aria-label="Atajos de horario de la agenda">
+                    <button type="button" class="agenda-atajo-ahora" @onclick="IrAHoraActualAgenda">
+                        <i class="bi bi-clock" aria-hidden="true"></i> Ahora
+                    </button>
+                    <button type="button" title="Ir a las 08:00" @onclick="() => horaPendienteAgenda = 8">Mañana</button>
+                    <button type="button" title="Ir a las 14:00" @onclick="() => horaPendienteAgenda = 14">Siesta</button>
+                    <button type="button" title="Ir a las 17:00" @onclick="() => horaPendienteAgenda = 17">Tarde</button>
+                </div>
+            }
+
+            <div class="busqueda-turno-lateral">
+                <button type="button" class="btn-buscar-turno" aria-haspopup="dialog"
+                        @ref="botonBuscarTurno" @onclick="AbrirBusquedaTurno">
+                    <i class="bi bi-search" aria-hidden="true"></i>
+                    <span>Buscar turno</span>
+                    <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                </button>
+            </div>
+
+            <div class="filtros-agenda">
+                <div class="filtros-cabecera">
+                    <button type="button" class="filtros-toggle" aria-expanded="@(filtrosAbiertos ? "true" : "false")"
+                            aria-controls="filtros-turnos" @onclick="() => filtrosAbiertos = !filtrosAbiertos">
+                        <i class="bi bi-funnel" aria-hidden="true"></i>
+                        <span class="filtros-titulo">Filtros</span>
+                        @if (CantidadFiltrosActivos > 0)
+                        {
+                            <span class="filtros-activos" aria-label="@($"{CantidadFiltrosActivos} filtros activos")">@CantidadFiltrosActivos</span>
+                        }
+                        <i class="bi bi-chevron-down filtros-flecha" aria-hidden="true"></i>
+                    </button>
                     @if (CantidadFiltrosActivos > 0)
                     {
-                        <span class="filtros-activos" aria-label="@($"{CantidadFiltrosActivos} filtros activos")">@CantidadFiltrosActivos</span>
+                        <button type="button" class="btn-limpiar-filtros"
+                                aria-label="Limpiar filtros y volver a ahora" title="Limpiar filtros y volver a ahora"
+                                @onclick="LimpiarFiltrosYVolverAAhora">
+                            <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+                            Limpiar
+                        </button>
                     }
-                </header>
-                <div class="filtros-campos">
-                    <SelectorConBusqueda Id="filtroConsultoriosTurno" Etiqueta="Consultorio"
-                                         Placeholder="Todos" MostrarOpcionTodos="true"
-                                         Opciones="OpcionesConsultoriosFiltro" @bind-Seleccionadas="ConsultoriosFiltro"
-                                         VersionLimpieza="versionLimpiezaAdicional" />
-                    <SelectorConBusqueda Id="filtroTiposTurno" Etiqueta="Tipo de turno"
-                                         Placeholder="Todos" MostrarOpcionTodos="true"
-                                         Opciones="OpcionesTiposFiltro" @bind-Seleccionadas="TiposFiltro"
-                                         VersionLimpieza="versionLimpiezaAdicional" />
-                    <SelectorConBusqueda Id="filtroProfesionalesTurno" Etiqueta="Profesional"
-                                         Placeholder="Todos" MostrarOpcionTodos="true"
-                                         Opciones="OpcionesProfesionalesFiltro" @bind-Seleccionadas="ProfesionalesFiltro"
-                                         VersionLimpieza="versionLimpiezaAdicional" />
-                    <SelectorConBusqueda Id="filtroPacientesTurno" Etiqueta="Paciente"
-                                         Placeholder="Todos" MostrarOpcionTodos="true"
-                                         Opciones="OpcionesPacientesFiltro" @bind-Seleccionadas="PacientesFiltro"
-                                         VersionLimpieza="versionLimpiezaAdicional" />
-                    <SelectorConBusqueda Id="filtroAreasTurno" Etiqueta="Área"
-                                         Placeholder="Todos" MostrarOpcionTodos="true"
-                                         Opciones="@(ConservarOpcionesSeleccionadas(OpcionesAreasTurno, areasFiltro, "Área"))" @bind-Seleccionadas="areasFiltro"
-                                         VersionLimpieza="versionLimpiezaAdicional" />
-                    <SelectorConBusqueda Id="filtroPrestacionesTurno" Etiqueta="Prestación"
-                                         Placeholder="Todos" MostrarOpcionTodos="true"
-                                         Opciones="@(ConservarOpcionesSeleccionadas(OpcionesPrestacionesTurno, prestacionesFiltro, "Prestación"))" @bind-Seleccionadas="prestacionesFiltro"
-                                         VersionLimpieza="versionLimpiezaAdicional" />
-                    <SelectorConBusqueda Id="filtroEstadosTurno" Etiqueta="Estado"
-                                         Placeholder="Todos" MostrarOpcionTodos="true"
-                                         Opciones="OpcionesEstadosTurno" @bind-Seleccionadas="estadosFiltro"
-                                         VersionLimpieza="versionLimpiezaAdicional" />
                 </div>
-                <footer class="filtros-acciones">
-                    <button type="button" class="btn-limpiar-filtros" @onclick="LimpiarTodosLosFiltros">
-                        <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
-                        Limpiar filtros
-                    </button>
-                    <p>@(CantidadFiltrosActivos == 0 ? "Mostrando todos los turnos." : "Los filtros se combinan entre sí.")</p>
-                </footer>
-            </section>
+                <div id="filtros-turnos" hidden="@(!filtrosAbiertos)">
+                    <div class="filtros-campos">
+                        <SelectorConBusqueda Id="filtroConsultoriosTurno" Etiqueta="Consultorio"
+                                             Placeholder="Todos" MostrarOpcionTodos="true"
+                                             Opciones="OpcionesConsultoriosFiltro" @bind-Seleccionadas="ConsultoriosFiltro"
+                                             VersionLimpieza="versionLimpiezaAdicional" />
+                        <SelectorConBusqueda Id="filtroTiposTurno" Etiqueta="Tipo de turno"
+                                             Placeholder="Todos" MostrarOpcionTodos="true"
+                                             Opciones="OpcionesTiposFiltro" @bind-Seleccionadas="TiposFiltro"
+                                             VersionLimpieza="versionLimpiezaAdicional" />
+                        <SelectorConBusqueda Id="filtroProfesionalesTurno" Etiqueta="Profesional"
+                                             Placeholder="Todos" MostrarOpcionTodos="true"
+                                             Opciones="OpcionesProfesionalesFiltro" @bind-Seleccionadas="ProfesionalesFiltro"
+                                             VersionLimpieza="versionLimpiezaAdicional" />
+                        <SelectorConBusqueda Id="filtroPacientesTurno" Etiqueta="Paciente"
+                                             Placeholder="Todos" MostrarOpcionTodos="true"
+                                             Opciones="OpcionesPacientesFiltro" @bind-Seleccionadas="PacientesFiltro"
+                                             VersionLimpieza="versionLimpiezaAdicional" />
+                        <SelectorConBusqueda Id="filtroAreasTurno" Etiqueta="Área"
+                                             Placeholder="Todos" MostrarOpcionTodos="true"
+                                             Opciones="@(ConservarOpcionesSeleccionadas(OpcionesAreasTurno, areasFiltro, "Área"))" @bind-Seleccionadas="areasFiltro"
+                                             VersionLimpieza="versionLimpiezaAdicional" />
+                        <SelectorConBusqueda Id="filtroPrestacionesTurno" Etiqueta="Prestación"
+                                             Placeholder="Todos" MostrarOpcionTodos="true"
+                                             Opciones="@(ConservarOpcionesSeleccionadas(OpcionesPrestacionesTurno, prestacionesFiltro, "Prestación"))" @bind-Seleccionadas="prestacionesFiltro"
+                                             VersionLimpieza="versionLimpiezaAdicional" />
+                        <SelectorConBusqueda Id="filtroEstadosTurno" Etiqueta="Estado"
+                                             Placeholder="Todos" MostrarOpcionTodos="true"
+                                             Opciones="OpcionesEstadosTurno" @bind-Seleccionadas="estadosFiltro"
+                                             VersionLimpieza="versionLimpiezaAdicional" />
+                    </div>
+                    <p class="filtros-estado">@(CantidadFiltrosActivos == 0 ? "Mostrando todos los turnos." : "Los filtros se combinan entre sí.")</p>
+                </div>
+            </div>
 
         </aside>
 
-        <main class="agenda-principal">
+        <main class="agenda-principal" @ref="contenidoAgenda">
 
             @if (cargando)
             {
@@ -265,8 +303,9 @@
                     @foreach (var dia in DiasDeLaSemana)
                     {
                         var turnosDia = ObtenerTurnosDelDia(dia);
+                        var aviso = MensajeTurnosOcultos(dia, turnosDia.Count);
 
-                        <section class="dia-semana">
+                        <section class="dia-semana" data-dia-agenda="@dia.ToString("yyyy-MM-dd")">
 
                             <header class="dia-semana-header">
 
@@ -291,13 +330,15 @@
 
                             </header>
 
-                            @if (turnosDia.Count == 0)
+                            @AvisoTurnosOcultos(aviso)
+
+                            @if (turnosDia.Count == 0 && aviso is null)
                             {
                                 <div class="dia-semana-vacio">
                                     Sin turnos programados
                                 </div>
                             }
-                            else
+                            else if (turnosDia.Count > 0)
                             {
                                 <div class="lista-turnos">
 
@@ -341,6 +382,9 @@
 
                     </div>
 
+                    @{ var turnosGrilla = TurnosGrilla; }
+                    @AvisoTurnosOcultos(MensajeTurnosOcultos(fechaSeleccionada, turnosGrilla.Count, soloGrilla: true))
+
                     @if (ConsultoriosVisibles.Count == 0)
                     {
                         <div class="estado-vacio">
@@ -358,7 +402,7 @@
                     }
                     else
                     {
-                        <div class="grilla-agenda-scroll">
+                        <div class="grilla-agenda-scroll" @ref="grillaAgenda">
 
                             <div class="grilla-agenda"
                                  style="--cantidad-consultorios: @ConsultoriosVisibles.Count;">
@@ -431,7 +475,7 @@
                             var estiloLinea =
                                 $"grid-column: 2 / -1; grid-row: {fila};";
 
-                            <div class="@claseHora" style="@estiloHora">
+                            <div class="@claseHora" style="@estiloHora" data-hora-agenda="@horaActual">
                                 @($"{horaActual:00}:00")
                             </div>
 
@@ -462,9 +506,9 @@
                             </div>
                         }
 
-                        @foreach (var turno in TurnosGrilla)
+                        @foreach (var turno in turnosGrilla)
                         {
-                            <button type="button"
+                            <button type="button" data-turno-agenda="@turno.Id"
                                     class="@ObtenerClaseTurnoGrilla(turno)"
                                     style="@ObtenerPosicionTurno(turno)"
                                     title="@(EsArrastrable(turno) ? "Ver detalle o arrastrar para reprogramar" : "Ver detalle del turno")"
@@ -552,10 +596,14 @@
 
             <h2>No encontramos turnos</h2>
 
-            <p>
-                No hay turnos para esta fecha con los filtros seleccionados.
-                Podés restaurar los filtros o crear un turno nuevo.
-            </p>
+            @if (MensajeTurnosOcultos(fechaSeleccionada, 0) is { } aviso)
+            {
+                @AvisoTurnosOcultos(aviso)
+            }
+            else
+            {
+                <p>No hay turnos programados para esta fecha.</p>
+            }
 
             <button type="button"
                     class="btn-nuevo-turno"
@@ -568,6 +616,8 @@
     else
     {
         <div class="agenda-contenido">
+
+            @AvisoTurnosOcultos(MensajeTurnosOcultos(fechaSeleccionada, TurnosDelDia.Count))
 
             <div class="resumen-dia">
                 <span>
@@ -595,6 +645,70 @@
 </div>
 
 </div>
+
+@if (mostrarBusquedaTurno)
+{
+    <div class="busqueda-turno-fondo" @onclick="CerrarBusquedaTurno" inert="@(mostrarDetalle || mostrarReprogramacion)">
+        <section class="busqueda-turno" role="dialog" aria-modal="true" aria-labelledby="titulo-busqueda-turno"
+                 @onclick:stopPropagation="true" @onkeydown="TeclaBusquedaTurno">
+            <header class="busqueda-turno-cabecera">
+                <h2 id="titulo-busqueda-turno">Buscar próximo turno</h2>
+                <button type="button" class="busqueda-turno-cerrar" aria-label="Cerrar búsqueda" @onclick="CerrarBusquedaTurno">
+                    <i class="bi bi-x-lg" aria-hidden="true"></i>
+                </button>
+            </header>
+            <label for="buscar-paciente-turno">Nombre o apellido del paciente</label>
+            <div class="busqueda-turno-campo">
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <input id="buscar-paciente-turno" type="search" autocomplete="off" placeholder="Escribí el nombre o apellido"
+                       @bind="textoBusquedaTurno" @bind:event="oninput" @ref="campoBusquedaTurno" />
+            </div>
+            <div class="busqueda-turno-resultados" aria-label="Resultados de búsqueda">
+                @if (!string.IsNullOrWhiteSpace(textoBusquedaTurno))
+                {
+                    var grupos = TurnosEncontrados();
+                    @if (grupos.Count == 0)
+                    {
+                        <p role="status">No encontramos próximos turnos para esa búsqueda.</p>
+                    }
+                    @foreach (var grupo in grupos)
+                    {
+                        <section class="busqueda-turno-dia" @key="grupo.Key">
+                            <h3>@grupo.Key.ToString("dddd d 'de' MMMM 'de' yyyy", CultureInfo.GetCultureInfo("es-AR"))</h3>
+                            @foreach (var turno in grupo)
+                            {
+                                var oculto = !CoincideFiltrosDeTurno(turno);
+                                var visibleEnAgenda = !oculto && EstaEnHorarioDeGrilla(turno) &&
+                                    ConsultoriosVisibles.Any(consultorio => consultorio.Id == turno.TipoConsultorioId);
+                                <article class="busqueda-turno-tarjeta" @key="turno.Id">
+                                    <div class="busqueda-turno-identidad">
+                                        <strong>@ObtenerTextoPacientes(turno)</strong>
+                                        <span><i class="bi bi-clock" aria-hidden="true"></i> @turno.FechaInicio.ToString("HH:mm")–@turno.FechaFin.ToString("HH:mm")</span>
+                                    </div>
+                                    <div class="busqueda-turno-datos">
+                                        <span><i class="bi bi-person-badge" aria-hidden="true"></i> @(turno.NombresProfesionales.Count == 0 ? "Sin profesional" : string.Join(", ", turno.NombresProfesionales))</span>
+                                        <span><i class="bi bi-door-open" aria-hidden="true"></i> @turno.NombreTipoConsultorio</span>
+                                    </div>
+                                    @if (oculto)
+                                    {
+                                        <p class="busqueda-turno-oculto">Oculto por los filtros actuales</p>
+                                    }
+                                    <div class="busqueda-turno-acciones">
+                                        @if (visibleEnAgenda)
+                                        {
+                                            <button type="button" @onclick="() => IrATurnoEncontrado(turno)">Ver en agenda</button>
+                                        }
+                                        <button type="button" @onclick="() => AbrirDetalle(turno)">Abrir detalle</button>
+                                    </div>
+                                </article>
+                            }
+                        </section>
+                    }
+                }
+            </div>
+        </section>
+    </div>
+}
 
 @if (mostrarDetalle && turnoSeleccionado is not null)
 {
@@ -1146,7 +1260,7 @@
 
 @code {
 
-    private RenderFragment<TurnoListadoDTO> TarjetaTurno => turno => @<article class="turno-card turno-card-clickeable" @onclick="() => AbrirDetalle(turno)">
+    private RenderFragment<TurnoListadoDTO> TarjetaTurno => turno => @<article class="turno-card turno-card-clickeable" data-turno-listado="@turno.Id" @onclick="() => AbrirDetalle(turno)">
         <div class="turno-tarjeta-horario">
             <h2 class="turno-hora-destacada" aria-label="@($"De {turno.FechaInicio:HH:mm} a {turno.FechaFin:HH:mm}")">
                 <span class="turno-hora-inicio"><i class="bi bi-clock" aria-hidden="true"></i>@turno.FechaInicio.ToString("HH:mm")</span>
@@ -1325,8 +1439,85 @@
     private bool cargando = true;
     private string Mensaje = string.Empty;
 
+    private bool filtrosAbiertos;
     private bool vistaSemanal;
-    private bool vistaAmpliada;
+    private bool vistaAmpliada = true;
+    private ElementReference grillaAgenda;
+    private IJSObjectReference? moduloAgenda;
+    private ElementReference contenidoAgenda;
+    private int? horaPendienteAgenda;
+    private bool irAMarcaActualAgenda;
+
+    private bool mostrarBusquedaTurno;
+    private string textoBusquedaTurno = string.Empty;
+    private ElementReference campoBusquedaTurno;
+    private ElementReference botonBuscarTurno;
+    private bool enfocarCampoBusqueda;
+    private bool enfocarBotonBusqueda;
+    private int? turnoPendienteAgenda;
+
+    private void AbrirBusquedaTurno()
+    {
+        mostrarBusquedaTurno = true;
+        enfocarCampoBusqueda = true;
+    }
+
+    private void CerrarBusquedaTurno()
+    {
+        mostrarBusquedaTurno = false;
+        enfocarBotonBusqueda = true;
+    }
+
+    private void TeclaBusquedaTurno(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape")
+            CerrarBusquedaTurno();
+    }
+
+    private List<IGrouping<DateTime, TurnoListadoDTO>> TurnosEncontrados()
+    {
+        var palabras = textoBusquedaTurno.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        var comparador = CultureInfo.GetCultureInfo("es-AR").CompareInfo;
+        var ahora = HoraActualAgenda();
+
+        return listaTurnos.Where(turno => turno.FechaInicio >= ahora &&
+                turno.EstadoTurno == EnumEstadoTurno.reservado &&
+                turno.NombresPacientes.Any(nombre => palabras.All(palabra =>
+                    comparador.IndexOf(nombre, palabra, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0)))
+            .OrderBy(turno => turno.FechaInicio)
+            .ThenBy(turno => turno.Id)
+            .GroupBy(turno => turno.FechaInicio.Date)
+            .ToList();
+    }
+
+    private static string MensajeNuevoHorario(TurnoListadoDTO turno) =>
+        $"{turno.FechaInicio:dd/MM/yyyy} a las {turno.FechaInicio:HH:mm} · {turno.NombreTipoConsultorio}";
+
+    private void VerCambioEnAgenda(TurnoListadoDTO turno)
+    {
+        if (CoincideFiltrosDeTurno(turno))
+        {
+            SeleccionarFecha(turno.FechaInicio);
+            MostrarVistaAmpliada();
+            if (!EstaEnHorarioDeGrilla(turno) ||
+                !ConsultoriosVisibles.Any(consultorio => consultorio.Id == turno.TipoConsultorioId))
+                MostrarVistaLista();
+
+            turnoPendienteAgenda = turno.Id;
+        }
+        else
+        {
+            AbrirDetalle(turno);
+        }
+    }
+
+    private void IrATurnoEncontrado(TurnoListadoDTO turno)
+    {
+        CerrarBusquedaTurno();
+        MostrarVistaAmpliada();
+        SeleccionarFecha(turno.FechaInicio);
+        turnoPendienteAgenda = turno.Id;
+    }
 
     private bool mostrarDetalle;
 
@@ -1337,7 +1528,11 @@
     private bool enfocarBotonReprogramacion;
     private bool enfocarAgendaReprogramacion;
     private ElementReference barraAgenda;
-    private string mensajeReprogramacionAgenda = string.Empty;
+    private TurnoListadoDTO? turnoActualizadoAgenda;
+    private bool turnoReprogramadoAgenda;
+    private int? turnoPendienteResaltar;
+    private int? turnoActualizadoDesdeUrl;
+    private string? posicionPendienteAgenda;
     private int versionReprogramacion;
     private ElementReference tituloReprogramacion;
     private ElementReference botonAbrirReprogramacion;
@@ -1417,18 +1612,7 @@
     [SupplyParameterFromQuery(Name = "pacientes")]
     public string? PacientesDesdeUrl { get; set; }
 
-    private List<TurnoListadoDTO> TurnosDelDia =>
-        listaTurnos
-            .Where(turno =>
-                turno.FechaInicio.Date == fechaSeleccionada.Date &&
-                EstaConsultorioSeleccionado(turno.TipoConsultorioId) &&
-                EstaTipoSeleccionado(turno.TipoTurnoId) &&
-                EstaProfesionalSeleccionado(turno) &&
-                EstaPacienteSeleccionado(turno) &&
-                CoincideFiltrosAdicionales(turno)
-            )
-            .OrderBy(turno => turno.FechaInicio)
-            .ToList();
+    private List<TurnoListadoDTO> TurnosDelDia => ObtenerTurnosDelDia(fechaSeleccionada);
 
     private List<OpcionFiltro> ConsultoriosVisibles =>
         ConsultoriosDisponibles
@@ -1437,13 +1621,39 @@
             )
             .ToList();
 
-    private List<TurnoListadoDTO> TurnosGrilla =>
-        TurnosDelDia
-            .Where(turno =>
-                turno.FechaInicio.TimeOfDay >= new TimeSpan(8, 0, 0) &&
-                turno.FechaInicio.TimeOfDay < new TimeSpan(20, 0, 0)
-            )
-            .ToList();
+    private List<TurnoListadoDTO> TurnosGrilla => TurnosDelDia.Where(EstaEnHorarioDeGrilla).ToList();
+
+    private static bool EstaEnHorarioDeGrilla(TurnoListadoDTO turno) =>
+        turno.FechaInicio.Hour is >= 8 and < 20;
+
+    private string? MensajeTurnosOcultos(DateTime dia, int visibles, bool soloGrilla = false)
+    {
+        if (CantidadFiltrosActivos == 0)
+            return null;
+
+        var total = listaTurnos.Count(turno => turno.FechaInicio.Date == dia.Date &&
+            (!soloGrilla || EstaEnHorarioDeGrilla(turno)));
+
+        if (visibles >= total)
+            return null;
+
+        if (visibles > 0)
+            return $"Mostrando {visibles} de {total} turnos.";
+
+        return total == 1
+            ? "Hay 1 turno para este día. No coincide con los filtros."
+            : $"Hay {total} turnos para este día. Ninguno coincide con los filtros.";
+    }
+
+    private RenderFragment AvisoTurnosOcultos(string? mensaje) => @<text>
+        @if (mensaje is not null)
+        {
+            <div class="aviso-filtros-turnos" role="status">
+                <i class="bi bi-funnel" aria-hidden="true"></i>
+                <span>@mensaje</span>
+            </div>
+        }
+    </text>;
 
     private DateTime InicioSemana
     {
@@ -1631,6 +1841,11 @@
         PrestacionesDesdeUrl = Leer("prestaciones");
         EstadosDesdeUrl = Leer("estados");
         Estado = Leer("estado");
+        posicionPendienteAgenda = Leer("posicion");
+        turnoActualizadoDesdeUrl = int.TryParse(Leer("turnoActualizado"), out var turnoActualizadoId)
+            ? turnoActualizadoId : null;
+        turnoActualizadoAgenda = null;
+        turnoReprogramadoAgenda = false;
 
         DetalleTurnoId = int.TryParse(
             Leer("detalle"),
@@ -1808,17 +2023,17 @@
     private List<TurnoListadoDTO> ObtenerTurnosDelDia(DateTime dia)
     {
         return listaTurnos
-            .Where(turno =>
-                turno.FechaInicio.Date == dia.Date &&
-                EstaConsultorioSeleccionado(turno.TipoConsultorioId) &&
-                EstaTipoSeleccionado(turno.TipoTurnoId) &&
-                EstaProfesionalSeleccionado(turno) &&
-                EstaPacienteSeleccionado(turno) &&
-                CoincideFiltrosAdicionales(turno)
-            )
+            .Where(turno => turno.FechaInicio.Date == dia.Date && CoincideFiltrosDeTurno(turno))
             .OrderBy(turno => turno.FechaInicio)
             .ToList();
     }
+
+    private bool CoincideFiltrosDeTurno(TurnoListadoDTO turno) =>
+        EstaConsultorioSeleccionado(turno.TipoConsultorioId) &&
+        EstaTipoSeleccionado(turno.TipoTurnoId) &&
+        EstaProfesionalSeleccionado(turno) &&
+        EstaPacienteSeleccionado(turno) &&
+        CoincideFiltrosAdicionales(turno);
 
     private bool EstaConsultorioSeleccionado(int id)
     {
@@ -1860,6 +2075,21 @@
         );
     }
 
+
+    private void LimpiarFiltrosYVolverAAhora()
+    {
+        LimpiarTodosLosFiltros();
+
+        if (!cargando && vistaAmpliada && !vistaSemanal && string.IsNullOrWhiteSpace(Mensaje) &&
+            ConsultoriosVisibles.Count > 0)
+        {
+            IrAHoraActualAgenda();
+        }
+        else
+        {
+            SeleccionarFecha(HoraActualAgenda());
+        }
+    }
 
     private void LimpiarTodosLosFiltros()
     {
@@ -2178,35 +2408,31 @@
                 vistaAmpliada = false;
                 break;
 
-            case "ampliada":
+            case "diaria":
                 vistaSemanal = false;
-                vistaAmpliada = true;
+                vistaAmpliada = false;
                 break;
 
             default:
                 vistaSemanal = false;
-                vistaAmpliada = false;
+                vistaAmpliada = true;
                 break;
         }
     }
 
-    private void IrAEditar(int id)
+    private async Task IrAEditar(int id) => await NavegarAEditar(id, "volverAVista");
+
+    private async Task NavegarAEditar(int id, string regreso)
     {
         if (GuardandoDetalle)
-        {
             return;
-        }
 
+        moduloAgenda ??= await JS.InvokeAsync<IJSObjectReference>("import", "./Pages/Turno/TurnoListado.razor.js");
+        var posicion = await moduloAgenda.InvokeAsync<string>("leerPosicion", grillaAgenda);
         var vistaOrigen = ObtenerVistaActual();
         var fechaOrigen = fechaSeleccionada.ToString("yyyy-MM-dd");
-
-        Nav.NavigateTo(
-            $"/turnos/editar/{id}" +
-            "?volverAVista=true" +
-            $"&vistaOrigen={vistaOrigen}" +
-            $"&fechaOrigen={fechaOrigen}" +
-            ObtenerFiltrosActualesParaUrl()
-        );
+        Nav.NavigateTo($"/turnos/editar/{id}?{regreso}=true&vistaOrigen={vistaOrigen}&fechaOrigen={fechaOrigen}" +
+            $"&posicion={Uri.EscapeDataString(posicion)}" + ObtenerFiltrosActualesParaUrl());
     }
 
     private void AbrirDetalle(TurnoListadoDTO turno)
@@ -2345,7 +2571,7 @@
 
         TerminarArrastre();
         LimpiarReprogramacion();
-        mensajeReprogramacionAgenda = string.Empty;
+        turnoActualizadoAgenda = null;
         turnoSeleccionado = turno;
         await AbrirReprogramacion(inicio, consultorio);
     }
@@ -2531,14 +2757,12 @@
                 turno.TipoConsultorioId = destino.Id;
                 turno.NombreTipoConsultorio = destino.Nombre;
             }
-            SeleccionarFecha(turno.FechaInicio);
-            var mensaje = $"Nuevo horario: {turno.FechaInicio:dd/MM/yyyy} a las {turno.FechaInicio:HH:mm}." +
-                (destino is not null ? $" Consultorio: {destino.Nombre}." : string.Empty);
             CerrarReprogramacion();
+            turnoActualizadoAgenda = turno;
+            turnoReprogramadoAgenda = true;
+            turnoPendienteResaltar = turno.Id;
             if (mostrarDetalle)
-                mensajeReprogramacion = mensaje;
-            else
-                mensajeReprogramacionAgenda = mensaje;
+                mensajeReprogramacion = MensajeNuevoHorario(turno);
         }
         catch
         {
@@ -2608,23 +2832,10 @@
         }
     }
 
-    private void EditarTurnoSeleccionado()
+    private async Task EditarTurnoSeleccionado()
     {
-        if (GuardandoDetalle || turnoSeleccionado is null)
-        {
-            return;
-        }
-
-        var vistaOrigen = ObtenerVistaActual();
-        var fechaOrigen = fechaSeleccionada.ToString("yyyy-MM-dd");
-
-        Nav.NavigateTo(
-            $"/turnos/editar/{turnoSeleccionado.Id}" +
-            "?volverADetalle=true" +
-            $"&vistaOrigen={vistaOrigen}" +
-            $"&fechaOrigen={fechaOrigen}" +
-            ObtenerFiltrosActualesParaUrl()
-        );
+        if (turnoSeleccionado is { } turno)
+            await NavegarAEditar(turno.Id, "volverADetalle");
     }
 
     private void DuplicarTurnoSeleccionado()
@@ -2765,10 +2976,29 @@
         return $"turno-grilla {claseEstado}";
     }
 
-    public void Dispose()
+    private void IrAHoraActualAgenda()
+    {
+        var ahora = HoraActualAgenda();
+        SeleccionarFecha(ahora);
+        horaPendienteAgenda = ahora.Hour;
+        irAMarcaActualAgenda = true;
+    }
+
+    public async ValueTask DisposeAsync()
     {
         agendaLiberada = true;
         relojAgenda?.Dispose();
+
+        if (moduloAgenda is not null)
+        {
+            try
+            {
+                await moduloAgenda.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+        }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -2782,6 +3012,80 @@
                     (fechaSeleccionada.Date == hoy || fechaSeleccionada.Date == hoy.AddDays(-1)))
                     StateHasChanged();
             }), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
+        }
+
+        if (enfocarCampoBusqueda)
+        {
+            enfocarCampoBusqueda = false;
+            await campoBusquedaTurno.FocusAsync(preventScroll: true);
+        }
+
+        if (enfocarBotonBusqueda)
+        {
+            enfocarBotonBusqueda = false;
+            await botonBuscarTurno.FocusAsync(preventScroll: true);
+        }
+
+        if (!cargando && (posicionPendienteAgenda is not null || turnoActualizadoDesdeUrl is not null))
+        {
+            var posicion = posicionPendienteAgenda;
+            var idActualizado = turnoActualizadoDesdeUrl;
+            posicionPendienteAgenda = null;
+            turnoActualizadoDesdeUrl = null;
+
+            if (posicion is not null)
+            {
+                moduloAgenda ??= await JS.InvokeAsync<IJSObjectReference>("import", "./Pages/Turno/TurnoListado.razor.js");
+                await moduloAgenda.InvokeVoidAsync("restaurarPosicion", grillaAgenda, posicion);
+            }
+
+            if (idActualizado is int id)
+            {
+                turnoActualizadoAgenda = listaTurnos.FirstOrDefault(turno => turno.Id == id);
+                turnoPendienteResaltar = turnoActualizadoAgenda?.Id;
+                if (turnoActualizadoAgenda is not null)
+                    StateHasChanged();
+            }
+        }
+
+        if (turnoPendienteAgenda is int turnoId)
+        {
+            turnoPendienteAgenda = null;
+            moduloAgenda ??= await JS.InvokeAsync<IJSObjectReference>("import", "./Pages/Turno/TurnoListado.razor.js");
+            if (vistaAmpliada && !vistaSemanal)
+                await moduloAgenda.InvokeVoidAsync("desplazarATurno", grillaAgenda, turnoId);
+            else
+                await moduloAgenda.InvokeVoidAsync("desplazarEnListado", contenidoAgenda, turnoId,
+                    fechaSeleccionada.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+
+            if (turnoActualizadoAgenda?.Id == turnoId)
+                turnoPendienteResaltar = turnoId;
+        }
+
+        if (turnoPendienteResaltar is int turnoResaltado && !mostrarDetalle)
+        {
+            turnoPendienteResaltar = null;
+            moduloAgenda ??= await JS.InvokeAsync<IJSObjectReference>("import", "./Pages/Turno/TurnoListado.razor.js");
+            await moduloAgenda.InvokeVoidAsync("resaltarTurno", contenidoAgenda, turnoResaltado);
+        }
+
+        if (horaPendienteAgenda is int hora)
+        {
+            var minutoActual = irAMarcaActualAgenda;
+            horaPendienteAgenda = null;
+            irAMarcaActualAgenda = false;
+            moduloAgenda ??= await JS.InvokeAsync<IJSObjectReference>("import", "./Pages/Turno/TurnoListado.razor.js");
+            if (vistaAmpliada && !vistaSemanal && ConsultoriosVisibles.Count > 0)
+            {
+                await moduloAgenda.InvokeVoidAsync("desplazarAHora", grillaAgenda, Math.Clamp(hora, 8, 20), minutoActual && hora is >= 8 and < 20);
+            }
+            else
+            {
+                var desde = minutoActual ? HoraActualAgenda().TimeOfDay : TimeSpan.FromHours(hora);
+                var turno = TurnosDelDia.FirstOrDefault(item => item.FechaInicio.TimeOfDay >= desde);
+                await moduloAgenda.InvokeVoidAsync("desplazarEnListado", contenidoAgenda, turno?.Id,
+                    fechaSeleccionada.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            }
         }
 
         if (enfocarReprogramacion)
