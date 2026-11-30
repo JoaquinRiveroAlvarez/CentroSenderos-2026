@@ -12,5 +12,7 @@ public class TurnoAsistenciaHistorialDTO
     public EnumAsistenciaPaciente? AsistenciaNueva { get; set; }
     public string Origen { get; set; } = string.Empty;
     public DateTime FechaUtc { get; set; }
+    public string? NombrePaciente { get; set; }
+    public string? NombreResponsable { get; set; }
     public string? UsuarioId { get; set; }
 }
