@@ -178,7 +178,7 @@
                     <button type="button"
                             class="@ObtenerClaseDia(dia)"
                             aria-label="@dia.ToString("D", CultureInfo.GetCultureInfo("es-AR"))"
-                            aria-current="@(dia.Date == DateTime.Today ? "date" : null)"
+                            aria-current="@(dia.Date == HoraActualAgenda().Date ? "date" : null)"
                             aria-pressed="@(dia.Date == fechaSeleccionada.Date ? "true" : "false")"
                             @onclick="() => SeleccionarFecha(dia)">
 
@@ -976,7 +976,7 @@
                                             <button type="button"
                                                     class="@($"{ObtenerClaseAsistencia(asistencia)} {(paciente.Asistencia == asistencia ? "activa" : "")}")"
                                                     aria-pressed="@(paciente.Asistencia == asistencia ? "true" : "false")"
-                                                    disabled="@(GuardandoDetalle || paciente.AsistenciaProtegida)"
+                                                    disabled="@(GuardandoDetalle || paciente.AsistenciaProtegida || !PuedeRegistrarAgenda(turnoSeleccionado))"
                                                     @onclick="() => GuardarAsistenciaPaciente(paciente, asistencia)">
 
                                                 @ObtenerTextoAsistencia(asistencia)
@@ -1554,11 +1554,11 @@
     private List<TurnoListadoDTO> listaTurnos = new();
     private List<TipoConsultorioListadoDTO> consultorios = new();
 
-    private DateTime fechaSeleccionada = DateTime.Today;
+    private DateTime fechaSeleccionada = HoraActualAgenda().Date;
 
     private DateTime mesVisible = new(
-        DateTime.Today.Year,
-        DateTime.Today.Month,
+        HoraActualAgenda().Date.Year,
+        HoraActualAgenda().Date.Month,
         1
     );
 
@@ -2282,7 +2282,7 @@
 
         LimpiarTodosLosFiltros();
 
-        fechaSeleccionada = DateTime.Today;
+        fechaSeleccionada = HoraActualAgenda().Date;
 
         mesVisible = new DateTime(
             fechaSeleccionada.Year,
@@ -2533,11 +2533,11 @@
 
     private void IrAHoy()
     {
-        fechaSeleccionada = DateTime.Today;
+        fechaSeleccionada = HoraActualAgenda().Date;
 
         mesVisible = new DateTime(
-            DateTime.Today.Year,
-            DateTime.Today.Month,
+            HoraActualAgenda().Date.Year,
+            HoraActualAgenda().Date.Month,
             1
         );
     }
@@ -2601,7 +2601,7 @@
             clases.Add("otro-mes");
         }
 
-        if (dia.Date == DateTime.Today)
+        if (dia.Date == HoraActualAgenda().Date)
         {
             clases.Add("dia-hoy");
         }
@@ -3762,6 +3762,7 @@
         mensajeEstado = string.Empty;
         errorEstado = false;
 
+        var estadoGuardado = false;
         try
         {
             var respuesta = await Http.Put<EnumEstadoTurno, RespuestaDTO>(
@@ -3776,6 +3777,7 @@
                 return;
             }
 
+            estadoGuardado = true;
             turno.EstadoTurno = nuevoEstado;
             turno.CierreAutomaticoUtc = null;
 
@@ -3791,15 +3793,17 @@
                     respuestaTurno.Respuesta.PacientesDetalle;
             }
 
-            mensajeEstado = "Estado actualizado correctamente.";
+            mensajeEstado = respuestaTurno.Error || respuestaTurno.Respuesta is null
+                ? "Estado actualizado. Volvé a abrir el detalle para consultar las asistencias."
+                : "Estado actualizado correctamente.";
             await CargarHistorialAsistencias();
         }
         catch
         {
-            errorEstado = true;
-
-            mensajeEstado =
-                "No pudimos actualizar el estado. Intentá nuevamente.";
+            errorEstado = !estadoGuardado;
+            mensajeEstado = estadoGuardado
+                ? "Estado actualizado. No pudimos recargar las asistencias."
+                : "No pudimos confirmar el cambio de estado. Actualizá el detalle antes de reintentar.";
         }
         finally
         {
@@ -3834,7 +3838,7 @@
     private async Task GuardarAsistenciaPaciente(TurnoPacienteDetalleDTO paciente, EnumAsistenciaPaciente? asistencia)
     {
         if (GuardandoDetalle ||
-            turnoSeleccionado is null ||
+            turnoSeleccionado is null || !PuedeRegistrarAgenda(turnoSeleccionado) ||
             paciente.AsistenciaProtegida || paciente.Asistencia == asistencia)
         {
             return;
@@ -3848,6 +3852,7 @@
         mensajeAsistencia = string.Empty;
         errorAsistencia = false;
 
+        var asistenciaGuardada = false;
         try
         {
             var dto = new TurnoPacienteAsistenciaDTO
@@ -3869,6 +3874,7 @@
                 return;
             }
 
+            asistenciaGuardada = true;
             paciente.Asistencia = asistencia;
             paciente.AsistenciaAutomatica = false;
             await CargarHistorialAsistencias();
@@ -3904,10 +3910,10 @@
         }
         catch
         {
-            errorAsistencia = true;
-
-            mensajeAsistencia =
-                "No pudimos guardar la asistencia. Intentá nuevamente.";
+            errorAsistencia = !asistenciaGuardada;
+            mensajeAsistencia = asistenciaGuardada
+                ? "Asistencia guardada. No pudimos actualizar el detalle; volvé a abrirlo."
+                : "No pudimos confirmar el guardado de la asistencia. Actualizá el detalle antes de reintentar.";
         }
         finally
         {

@@ -242,14 +242,10 @@ namespace CentroSenderos_2026_Server.Controllers
         {
             try
             {
-                var lista =
-                    await repositorio.SelectListaTurnos();
-
-                if (lista is not null && !AlcanceProfesional.TieneAccesoCompleto(User))
-                {
-                    var permitidos = (await TurnosPermitidos(incluirMixtos: true).Select(t => t.Id).ToListAsync()).ToHashSet();
-                    lista = lista.Where(t => permitidos.Contains(t.Id)).ToList();
-                }
+                var lista = AlcanceProfesional.TieneAccesoCompleto(User)
+                    ? await repositorio.SelectListaTurnos()
+                    : await repositorio.SelectListaTurnos(
+                        await TurnosPermitidos(incluirMixtos: true).Select(t => t.Id).ToArrayAsync());
 
                 if (lista is null || !lista.Any())
                 {
@@ -316,10 +312,7 @@ namespace CentroSenderos_2026_Server.Controllers
                 if (!await PuedeGestionarTurno(id, dto.ModificarTodaLaSerie)
                     || !await PuedeEditarParticipantes(id, dto)) return Forbid();
                 var resultado =
-                    await repositorio.ActualizarTurno(
-                        id,
-                        dto
-                    );
+                    await RegistrarCambioConUsuario(() => repositorio.ActualizarTurno(id, dto));
 
                 if (!resultado)
                 {
@@ -539,6 +532,32 @@ namespace CentroSenderos_2026_Server.Controllers
             {
                 return ErrorInterno(ex, "buscar los próximos huecos",
                     "No pudimos buscar horarios. Intentá nuevamente.");
+            }
+        }
+
+        [HttpGet("{id:int}/horarios-serie")]
+        public async Task<ActionResult<List<HorarioTurnoDTO>>> GetHorariosSerie(int id, int tipoTurnoId, int consultorioId,
+            [FromQuery] List<int>? profesionalIds = null, [FromQuery] List<int>? pacienteIds = null,
+            [FromQuery] int intervaloMinutos = 30, [FromQuery] TimeOnly? hora = null)
+        {
+            try
+            {
+                if (!await PuedeGestionarTurno(id, serie: true) ||
+                    !await PuedeGestionarProfesionales(profesionalIds ?? []))
+                    return Forbid();
+                var horarios = await repositorio.HorariosSerie(id, tipoTurnoId, consultorioId,
+                    profesionalIds ?? [], pacienteIds ?? [], intervaloMinutos, hora);
+                await OcultarParticipantesDeConflictos(horarios);
+                return Ok(horarios);
+            }
+            catch (ApplicationException ex)
+            {
+                return BadRequest(new RespuestaDTO { mensaje = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return ErrorInterno(ex, "consultar horarios de la serie",
+                    "No pudimos consultar los horarios de la serie. Intentá nuevamente.");
             }
         }
 

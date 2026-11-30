@@ -74,7 +74,7 @@
             @foreach (var conflicto in consulta.Conflictos)
             {
                 <article class="conflicto-turno">
-                    <div class="conflicto-rango"><i class="bi bi-clock" aria-hidden="true"></i>@conflicto.Inicio.ToString("HH:mm") — @conflicto.Fin.ToString("HH:mm")</div>
+                    <div class="conflicto-rango"><i class="bi bi-clock" aria-hidden="true"></i>@(MostrarFechaConflicto ? conflicto.Inicio.ToString("dd/MM/yyyy · HH:mm") : conflicto.Inicio.ToString("HH:mm")) — @conflicto.Fin.ToString("HH:mm")</div>
                     <dl>
                         <div><dt><i class="bi bi-door-open" aria-hidden="true"></i>Consultorio</dt><dd>@conflicto.Consultorio</dd></div>
                         <div><dt><i class="bi bi-person-badge" aria-hidden="true"></i>Profesional</dt><dd>@string.Join(", ", conflicto.Profesionales)</dd></div>
@@ -96,6 +96,7 @@
     [Parameter] public IReadOnlyList<HorarioTurnoDTO> Horarios { get; set; } = Array.Empty<HorarioTurnoDTO>();
     [Parameter] public string HoraSeleccionada { get; set; } = string.Empty;
     [Parameter] public bool Disabled { get; set; }
+    [Parameter] public bool MostrarFechaConflicto { get; set; }
     [Parameter] public EventCallback<string> Seleccionado { get; set; }
     [Parameter] public EventCallback<string> HoraEscritaCambiada { get; set; }
     private readonly string identificadorConflicto = $"conflicto-{Guid.NewGuid():N}";
