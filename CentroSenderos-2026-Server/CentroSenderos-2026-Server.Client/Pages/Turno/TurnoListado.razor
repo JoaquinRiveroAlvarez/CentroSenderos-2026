@@ -804,6 +804,42 @@
 
                         @if (turnoSeleccionado.PacientesDetalle.Count > 0)
                         {
+                            @if (turnoSeleccionado.PacientesDetalle.Count > 1)
+                            {
+                                var total = turnoSeleccionado.PacientesDetalle.Count;
+                                var presentes = turnoSeleccionado.PacientesDetalle.Count(p => p.Asistencia == EnumAsistenciaPaciente.asistio);
+                                var ausentes = turnoSeleccionado.PacientesDetalle.Count(p => p.Asistencia == EnumAsistenciaPaciente.ausente);
+                                var pendientes = total - presentes - ausentes;
+                                var registradas = presentes + ausentes;
+
+                                <section class="asistencia-resumen-grupal" aria-label="Resumen de asistencias grupales">
+                                    <div class="asistencia-resumen-cabecera">
+                                        <strong>Resumen de asistencias</strong>
+                                        <span aria-live="polite">@registradas de @total registradas</span>
+                                    </div>
+                                    <div class="asistencia-resumen-barra" role="img"
+                                         aria-label="@($"{presentes} asistieron, {ausentes} no asistieron, {pendientes} pendientes")">
+                                        <span class="asistencia-resumen-presente" style="@($"flex-grow: {presentes}")"></span>
+                                        <span class="asistencia-resumen-ausente" style="@($"flex-grow: {ausentes}")"></span>
+                                        <span class="asistencia-resumen-pendiente" style="@($"flex-grow: {pendientes}")"></span>
+                                    </div>
+                                    <div class="asistencia-resumen-contadores">
+                                        <div class="asistencia-resumen-contador presente">
+                                            <strong>@presentes</strong>
+                                            <span>Asistieron</span>
+                                        </div>
+                                        <div class="asistencia-resumen-contador ausente">
+                                            <strong>@ausentes</strong>
+                                            <span>No asistieron</span>
+                                        </div>
+                                        <div class="asistencia-resumen-contador pendiente">
+                                            <strong>@pendientes</strong>
+                                            <span>Pendientes</span>
+                                        </div>
+                                    </div>
+                                </section>
+                            }
+
                             <p class="asistencia-ayuda">
                                 Seleccioná una opción para guardar la asistencia.
                             </p>
