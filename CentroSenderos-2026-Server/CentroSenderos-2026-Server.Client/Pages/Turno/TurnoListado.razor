@@ -1094,6 +1094,32 @@
                 </button>
 
                 
+                @if (mostrarConfirmacionAusencia && turnoSeleccionado is not null)
+                {
+                    <div class="modal-backdrop-custom">
+                        <section class="modal-cancelacion" role="dialog" aria-modal="true" aria-label="Confirmar cambio de asistencias">
+                            <div class="modal-cancelacion-icono">
+                                <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+                            </div>
+                            <h3>Confirmar cambio de asistencias</h3>
+                            <p>Al marcar este turno como Ausente, todos los pacientes quedarán como No asistió.</p>
+                            <div class="modal-cancelacion-aviso">
+                                <strong>Asistencias que se van a modificar:</strong>
+                                <ul>
+                                    @foreach (var paciente in turnoSeleccionado.PacientesDetalle.Where(p => p.Asistencia != EnumAsistenciaPaciente.ausente))
+                                    {
+                                        <li>@paciente.NombrePaciente: @ObtenerTextoAsistencia(paciente.Asistencia) → No asistió</li>
+                                    }
+                                </ul>
+                            </div>
+                            <div class="modal-cancelacion-acciones">
+                                <button type="button" class="detalle-btn-cerrar" disabled="@guardandoEstado" @onclick="CerrarConfirmacionAusencia">Volver</button>
+                                <button type="button" class="btn-confirmar-cancelacion" disabled="@guardandoEstado" @onclick="ConfirmarAusencia">@(guardandoEstado ? "Guardando..." : "Confirmar ausencia")</button>
+                            </div>
+                        </section>
+                    </div>
+                }
+
                 @if (mostrarConfirmacionCancelacion && turnoSeleccionado is not null)
                 {
                     <div class="modal-backdrop-custom">
@@ -1568,6 +1594,7 @@
     private bool errorEstado;
     private string mensajeEstado = string.Empty;
     private bool mostrarConfirmacionCancelacion;
+    private bool mostrarConfirmacionAusencia;
     private bool cancelarTurnosSiguientes;
 
     private int? pacienteGuardandoAsistencia;
@@ -3217,7 +3244,28 @@
             return;
         }
 
+        if (estadoSeleccionado == EnumEstadoTurno.ausente &&
+            turnoSeleccionado.PacientesDetalle.Any(p => p.Asistencia == EnumAsistenciaPaciente.asistio))
+        {
+            mostrarConfirmacionAusencia = true;
+            return;
+        }
+
         await GuardarEstadoTurno();
+    }
+
+    private void CerrarConfirmacionAusencia()
+    {
+        if (guardandoEstado) return;
+        mostrarConfirmacionAusencia = false;
+        estadoSeleccionado = turnoSeleccionado?.EstadoTurno ?? EnumEstadoTurno.reservado;
+    }
+
+    private async Task ConfirmarAusencia()
+    {
+        if (!mostrarConfirmacionAusencia || estadoSeleccionado != EnumEstadoTurno.ausente) return;
+        await GuardarEstadoTurno(true);
+        mostrarConfirmacionAusencia = false;
     }
 
     
@@ -3302,7 +3350,7 @@
     }
 
 
-    private async Task GuardarEstadoTurno()
+    private async Task GuardarEstadoTurno(bool confirmarSobrescritura = false)
     {
         if (GuardandoDetalle || turnoSeleccionado is null)
         {
@@ -3324,7 +3372,7 @@
         try
         {
             var respuesta = await Http.Put<EnumEstadoTurno, RespuestaDTO>(
-                $"api/turno/{turno.Id}/estado",
+                $"api/turno/{turno.Id}/estado?confirmarSobrescritura={confirmarSobrescritura.ToString().ToLowerInvariant()}",
                 nuevoEstado
             );
 
