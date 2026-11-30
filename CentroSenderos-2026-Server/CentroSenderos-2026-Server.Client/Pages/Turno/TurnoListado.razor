@@ -1041,10 +1041,20 @@
 
                 @if (!string.IsNullOrWhiteSpace(mensajeEstado))
                 {
-                    <p class="detalle-estado-mensaje @(errorEstado ? "es-error" : "")"
-                       role="status">
-                        @mensajeEstado
-                    </p>
+                    <div class="detalle-estado-mensaje @(errorEstado ? "es-error" : "")"
+                         role="@(errorEstado ? "alert" : "status")">
+                        @if (errorEstado)
+                        {
+                            <i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i>
+                        }
+                        <div>
+                            @if (errorEstado)
+                            {
+                                <strong>No se pudo cambiar el estado</strong>
+                            }
+                            <span>@mensajeEstado</span>
+                        </div>
+                    </div>
                 }
 
             </section>
@@ -3420,7 +3430,33 @@
             paciente.Asistencia = asistencia;
             paciente.AsistenciaAutomatica = false;
 
-            mensajeAsistencia = "Asistencia guardada.";
+            var turno = turnoSeleccionado;
+            if (turno is not null && turno.Id == turnoId)
+            {
+                var estadoAnterior = turno.EstadoTurno;
+                var actualizado = await Http.Get<TurnoDTO>($"api/turno/{turnoId}");
+                if (!actualizado.Error && actualizado.Respuesta is not null)
+                {
+                    turno.EstadoTurno = actualizado.Respuesta.EstadoTurno;
+                    turno.CierreAutomaticoUtc = actualizado.Respuesta.CierreAutomaticoUtc;
+                    turno.PacientesDetalle = actualizado.Respuesta.PacientesDetalle;
+                    estadoSeleccionado = turno.EstadoTurno;
+                    var enAgenda = listaTurnos.FirstOrDefault(t => t.Id == turnoId);
+                    if (enAgenda is not null)
+                    {
+                        enAgenda.EstadoTurno = turno.EstadoTurno;
+                        enAgenda.CierreAutomaticoUtc = turno.CierreAutomaticoUtc;
+                        enAgenda.PacientesDetalle = turno.PacientesDetalle;
+                    }
+                    mensajeAsistencia = estadoAnterior != turno.EstadoTurno
+                        ? "Asistencia guardada. El estado del turno se actualizó automáticamente."
+                        : "Asistencia guardada.";
+                }
+                else
+                {
+                    mensajeAsistencia = "Asistencia guardada. Volvé a abrir el detalle para consultar el estado actualizado.";
+                }
+            }
         }
         catch
         {
