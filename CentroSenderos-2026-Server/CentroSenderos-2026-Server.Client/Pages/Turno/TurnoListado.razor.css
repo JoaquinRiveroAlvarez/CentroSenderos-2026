@@ -63,7 +63,7 @@
 
 .agenda-toolbar {
     display: grid;
-    grid-template-columns: auto auto 1fr auto;
+    grid-template-columns: auto auto auto 1fr auto;
     align-items: center;
     gap: 14px;
     min-height: 48px;
@@ -3530,4 +3530,160 @@
     background: #fce2de;
 }
 
+/* #endregion */
+
+/* #region Búsqueda de próximos turnos */
+.btn-buscar-turno,
+.busqueda-turno-acciones button,
+.busqueda-turno-cerrar {
+    border: 1px solid #d9e0d6;
+    border-radius: 8px;
+    background: #f4f7f0;
+    color: #405a37;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.btn-buscar-turno,
+.busqueda-turno-acciones button {
+    padding: 7px 11px;
+}
+
+.busqueda-turno-fondo {
+    position: fixed;
+    inset: 0;
+    z-index: 1090;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+    background: rgb(31 39 28 / 38%);
+}
+
+.busqueda-turno {
+    display: flex;
+    flex-direction: column;
+    width: min(100%, 560px);
+    max-height: min(80dvh, 660px);
+    padding: clamp(12px, 4vw, 22px);
+    border: 1px solid #d9e0d6;
+    border-radius: 16px;
+    background: #faf8f5;
+    color: #30332e;
+    box-shadow: 0 18px 56px rgb(27 38 23 / 23%);
+}
+
+.busqueda-turno-cabecera,
+.busqueda-turno-identidad {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.busqueda-turno-cabecera h2 {
+    margin: 0;
+    font-size: 20px;
+}
+
+.busqueda-turno-cerrar {
+    flex: none;
+    width: 32px;
+    height: 32px;
+}
+
+.busqueda-turno label {
+    margin-top: 12px;
+    font-size: 13px;
+}
+
+.busqueda-turno input {
+    width: 100%;
+    margin-top: 5px;
+    padding: 9px 12px;
+    border: 1px solid #d9e0d6;
+    border-radius: 8px;
+    background: #fffefa;
+    color: inherit;
+}
+
+.busqueda-turno-resultados {
+    min-height: 0;
+    margin-top: 12px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+}
+
+.busqueda-turno-dia h3 {
+    margin: 0 0 9px;
+    padding: 7px 10px;
+    border-bottom: 1px solid #d9e0d6;
+    border-radius: 6px 6px 0 0;
+    background: #e7efe2;
+    color: #405a37;
+    font-size: 14px;
+}
+
+.busqueda-turno-dia h3::first-letter {
+    text-transform: uppercase;
+}
+
+.busqueda-turno-dia + .busqueda-turno-dia {
+    margin-top: 16px;
+}
+
+.busqueda-turno-tarjeta {
+    display: grid;
+    gap: 8px;
+    margin: 0 4px 8px 0;
+    padding: 10px 12px;
+    border: 1px solid #e7e3dc;
+    border-radius: 10px;
+    background: #fffefa;
+    overflow-wrap: anywhere;
+}
+
+.busqueda-turno-identidad {
+    flex-wrap: wrap;
+}
+
+.busqueda-turno-identidad span {
+    padding: 3px 7px;
+    border-radius: 6px;
+    background: #e7efe2;
+    color: #405a37;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.busqueda-turno-datos,
+.busqueda-turno-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    font-size: 13px;
+}
+
+.busqueda-turno-oculto {
+    justify-self: start;
+    margin: 0;
+    padding: 4px 8px;
+    border-radius: 5px;
+    background: #fbefe1;
+    color: #704925;
+    font-size: 12px;
+}
+
+.busqueda-turno-acciones button:last-child {
+    background: #556f4f;
+    border-color: #556f4f;
+    color: white;
+}
+
+.btn-buscar-turno:hover,
+.busqueda-turno button:hover {
+    filter: brightness(.94);
+}
 /* #endregion */
