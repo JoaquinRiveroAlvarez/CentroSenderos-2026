@@ -407,7 +407,7 @@
 .agenda-atajos {
     display: flex;
     gap: 4px;
-    padding: 4px 10px 12px;
+    padding: 4px 0 12px;
 }
 
 .agenda-atajos button {
@@ -432,6 +432,10 @@
 
 .agenda-atajos button:hover {
     border-color: currentColor;
+}
+
+.filtros-panel {
+    position: relative;
 }
 
 .filtros-agenda {
@@ -464,6 +468,7 @@
 }
 
 .filtros-flecha {
+    margin-left: 32px;
     font-size: 11px;
 }
 
@@ -494,18 +499,16 @@
         background: #fffefa;
     }
 
-.filtros-acciones {
-    display: flex;
-    justify-content: flex-end;
-    margin-bottom: 8px;
-}
-
 .btn-limpiar-filtros {
+    position: absolute;
+    top: 7px;
+    right: 34px;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 4px;
-    padding: 3px 7px;
+    width: 25px;
+    height: 23px;
+    padding: 0;
     border: 1px solid #dfe5d6;
     border-radius: 9px;
     background: #f4f7f0;

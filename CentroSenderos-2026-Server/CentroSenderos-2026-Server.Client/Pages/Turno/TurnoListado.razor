@@ -185,66 +185,66 @@
 
             </div>
 
-            @if (!cargando && vistaAmpliada && !vistaSemanal && ConsultoriosVisibles.Count > 0)
-            {
-                <div class="agenda-atajos" role="group" aria-label="Atajos de horario de la agenda">
-                    <button type="button" class="agenda-atajo-ahora" @onclick="IrAHoraActualAgenda">
-                        <i class="bi bi-clock" aria-hidden="true"></i> Ahora
-                    </button>
-                    <button type="button" title="Ir a las 08:00" @onclick="() => horaPendienteAgenda = 8">Mañana</button>
-                    <button type="button" title="Ir a las 14:00" @onclick="() => horaPendienteAgenda = 14">Siesta</button>
-                    <button type="button" title="Ir a las 17:00" @onclick="() => horaPendienteAgenda = 17">Tarde</button>
-                </div>
-            }
-
-            <details class="filtros-agenda">
-                <summary class="filtros-cabecera">
-                    <i class="bi bi-funnel" aria-hidden="true"></i>
-                    <span class="filtros-titulo">Filtros</span>
-                    @if (CantidadFiltrosActivos > 0)
+            <div class="filtros-panel">
+                <details class="filtros-agenda">
+                    <summary class="filtros-cabecera">
+                        <i class="bi bi-funnel" aria-hidden="true"></i>
+                        <span class="filtros-titulo">Filtros</span>
+                        @if (CantidadFiltrosActivos > 0)
+                        {
+                            <span class="filtros-activos" aria-label="@($"{CantidadFiltrosActivos} filtros activos")">@CantidadFiltrosActivos</span>
+                        }
+                        <i class="bi bi-chevron-down filtros-flecha" aria-hidden="true"></i>
+                    </summary>
+                    @if (!cargando && vistaAmpliada && !vistaSemanal && ConsultoriosVisibles.Count > 0)
                     {
-                        <span class="filtros-activos" aria-label="@($"{CantidadFiltrosActivos} filtros activos")">@CantidadFiltrosActivos</span>
+                        <div class="agenda-atajos" role="group" aria-label="Atajos de horario de la agenda">
+                            <button type="button" class="agenda-atajo-ahora" @onclick="IrAHoraActualAgenda">
+                                <i class="bi bi-clock" aria-hidden="true"></i> Ahora
+                            </button>
+                            <button type="button" title="Ir a las 08:00" @onclick="() => horaPendienteAgenda = 8">Mañana</button>
+                            <button type="button" title="Ir a las 14:00" @onclick="() => horaPendienteAgenda = 14">Siesta</button>
+                            <button type="button" title="Ir a las 17:00" @onclick="() => horaPendienteAgenda = 17">Tarde</button>
+                        </div>
                     }
-                    <i class="bi bi-chevron-down filtros-flecha" aria-hidden="true"></i>
-                </summary>
-                <div class="filtros-acciones">
-                    <button type="button" class="btn-limpiar-filtros" @onclick="LimpiarTodosLosFiltros">
-                        <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
-                        Limpiar filtros
-                    </button>
-                </div>
-                <div class="filtros-campos">
-                    <SelectorConBusqueda Id="filtroConsultoriosTurno" Etiqueta="Consultorio"
-                                         Placeholder="Todos" MostrarOpcionTodos="true"
-                                         Opciones="OpcionesConsultoriosFiltro" @bind-Seleccionadas="ConsultoriosFiltro"
-                                         VersionLimpieza="versionLimpiezaAdicional" />
-                    <SelectorConBusqueda Id="filtroTiposTurno" Etiqueta="Tipo de turno"
-                                         Placeholder="Todos" MostrarOpcionTodos="true"
-                                         Opciones="OpcionesTiposFiltro" @bind-Seleccionadas="TiposFiltro"
-                                         VersionLimpieza="versionLimpiezaAdicional" />
-                    <SelectorConBusqueda Id="filtroProfesionalesTurno" Etiqueta="Profesional"
-                                         Placeholder="Todos" MostrarOpcionTodos="true"
-                                         Opciones="OpcionesProfesionalesFiltro" @bind-Seleccionadas="ProfesionalesFiltro"
-                                         VersionLimpieza="versionLimpiezaAdicional" />
-                    <SelectorConBusqueda Id="filtroPacientesTurno" Etiqueta="Paciente"
-                                         Placeholder="Todos" MostrarOpcionTodos="true"
-                                         Opciones="OpcionesPacientesFiltro" @bind-Seleccionadas="PacientesFiltro"
-                                         VersionLimpieza="versionLimpiezaAdicional" />
-                    <SelectorConBusqueda Id="filtroAreasTurno" Etiqueta="Área"
-                                         Placeholder="Todos" MostrarOpcionTodos="true"
-                                         Opciones="@(ConservarOpcionesSeleccionadas(OpcionesAreasTurno, areasFiltro, "Área"))" @bind-Seleccionadas="areasFiltro"
-                                         VersionLimpieza="versionLimpiezaAdicional" />
-                    <SelectorConBusqueda Id="filtroPrestacionesTurno" Etiqueta="Prestación"
-                                         Placeholder="Todos" MostrarOpcionTodos="true"
-                                         Opciones="@(ConservarOpcionesSeleccionadas(OpcionesPrestacionesTurno, prestacionesFiltro, "Prestación"))" @bind-Seleccionadas="prestacionesFiltro"
-                                         VersionLimpieza="versionLimpiezaAdicional" />
-                    <SelectorConBusqueda Id="filtroEstadosTurno" Etiqueta="Estado"
-                                         Placeholder="Todos" MostrarOpcionTodos="true"
-                                         Opciones="OpcionesEstadosTurno" @bind-Seleccionadas="estadosFiltro"
-                                         VersionLimpieza="versionLimpiezaAdicional" />
-                </div>
-                <p class="filtros-estado">@(CantidadFiltrosActivos == 0 ? "Mostrando todos los turnos." : "Los filtros se combinan entre sí.")</p>
-            </details>
+                    <div class="filtros-campos">
+                        <SelectorConBusqueda Id="filtroConsultoriosTurno" Etiqueta="Consultorio"
+                                             Placeholder="Todos" MostrarOpcionTodos="true"
+                                             Opciones="OpcionesConsultoriosFiltro" @bind-Seleccionadas="ConsultoriosFiltro"
+                                             VersionLimpieza="versionLimpiezaAdicional" />
+                        <SelectorConBusqueda Id="filtroTiposTurno" Etiqueta="Tipo de turno"
+                                             Placeholder="Todos" MostrarOpcionTodos="true"
+                                             Opciones="OpcionesTiposFiltro" @bind-Seleccionadas="TiposFiltro"
+                                             VersionLimpieza="versionLimpiezaAdicional" />
+                        <SelectorConBusqueda Id="filtroProfesionalesTurno" Etiqueta="Profesional"
+                                             Placeholder="Todos" MostrarOpcionTodos="true"
+                                             Opciones="OpcionesProfesionalesFiltro" @bind-Seleccionadas="ProfesionalesFiltro"
+                                             VersionLimpieza="versionLimpiezaAdicional" />
+                        <SelectorConBusqueda Id="filtroPacientesTurno" Etiqueta="Paciente"
+                                             Placeholder="Todos" MostrarOpcionTodos="true"
+                                             Opciones="OpcionesPacientesFiltro" @bind-Seleccionadas="PacientesFiltro"
+                                             VersionLimpieza="versionLimpiezaAdicional" />
+                        <SelectorConBusqueda Id="filtroAreasTurno" Etiqueta="Área"
+                                             Placeholder="Todos" MostrarOpcionTodos="true"
+                                             Opciones="@(ConservarOpcionesSeleccionadas(OpcionesAreasTurno, areasFiltro, "Área"))" @bind-Seleccionadas="areasFiltro"
+                                             VersionLimpieza="versionLimpiezaAdicional" />
+                        <SelectorConBusqueda Id="filtroPrestacionesTurno" Etiqueta="Prestación"
+                                             Placeholder="Todos" MostrarOpcionTodos="true"
+                                             Opciones="@(ConservarOpcionesSeleccionadas(OpcionesPrestacionesTurno, prestacionesFiltro, "Prestación"))" @bind-Seleccionadas="prestacionesFiltro"
+                                             VersionLimpieza="versionLimpiezaAdicional" />
+                        <SelectorConBusqueda Id="filtroEstadosTurno" Etiqueta="Estado"
+                                             Placeholder="Todos" MostrarOpcionTodos="true"
+                                             Opciones="OpcionesEstadosTurno" @bind-Seleccionadas="estadosFiltro"
+                                             VersionLimpieza="versionLimpiezaAdicional" />
+                    </div>
+                    <p class="filtros-estado">@(CantidadFiltrosActivos == 0 ? "Mostrando todos los turnos." : "Los filtros se combinan entre sí.")</p>
+                </details>
+                <button type="button" class="btn-limpiar-filtros"
+                        aria-label="Limpiar filtros y volver a ahora" title="Limpiar filtros y volver a ahora"
+                        @onclick="LimpiarFiltrosYVolverAAhora">
+                    <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+                </button>
+            </div>
 
         </aside>
 
@@ -1876,6 +1876,21 @@
         );
     }
 
+
+    private void LimpiarFiltrosYVolverAAhora()
+    {
+        LimpiarTodosLosFiltros();
+
+        if (!cargando && vistaAmpliada && !vistaSemanal && string.IsNullOrWhiteSpace(Mensaje) &&
+            ConsultoriosVisibles.Count > 0)
+        {
+            IrAHoraActualAgenda();
+        }
+        else
+        {
+            SeleccionarFecha(HoraActualAgenda());
+        }
+    }
 
     private void LimpiarTodosLosFiltros()
     {
