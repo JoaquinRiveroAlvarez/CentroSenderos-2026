@@ -845,6 +845,18 @@
                                             Marcar @pendientes pendientes como Asistió
                                         </button>
                                     }
+                                    <div class="asistencia-filtro-grupal" role="group" aria-label="Filtrar pacientes por asistencia">
+                                        <button type="button" class="@(!soloAsistenciasPendientes ? "activo" : "")"
+                                                aria-pressed="@(!soloAsistenciasPendientes ? "true" : "false")"
+                                                disabled="@GuardandoDetalle" @onclick="() => soloAsistenciasPendientes = false">
+                                            Todos <span>@total</span>
+                                        </button>
+                                        <button type="button" class="@(soloAsistenciasPendientes ? "activo" : "")"
+                                                aria-pressed="@(soloAsistenciasPendientes ? "true" : "false")"
+                                                disabled="@GuardandoDetalle" @onclick="() => soloAsistenciasPendientes = true">
+                                            Solo pendientes <span>@pendientes</span>
+                                        </button>
+                                    </div>
                                     @if (!string.IsNullOrEmpty(mensajeAsistenciaMasiva))
                                     {
                                         <p class="asistencia-mensaje @(errorAsistenciaMasiva ? "es-error" : "")" role="status">@mensajeAsistenciaMasiva</p>
@@ -852,13 +864,27 @@
                                 </section>
                             }
 
-                            <p class="asistencia-ayuda">
-                                Seleccioná una opción para guardar la asistencia.
-                            </p>
-
-                            @foreach (var paciente in turnoSeleccionado.PacientesDetalle)
+                            @if (soloAsistenciasPendientes && turnoSeleccionado.PacientesDetalle.All(p => p.Asistencia.HasValue))
                             {
-                                <div class="detalle-nuevo-paciente">
+                                <div class="asistencia-filtro-vacio" role="status">
+                                    <i class="bi bi-check-circle" aria-hidden="true"></i>
+                                    <div>
+                                        <strong>No quedan asistencias pendientes</strong>
+                                        <span>Todos los pacientes tienen una asistencia registrada.</span>
+                                    </div>
+                                    <button type="button" @onclick="() => soloAsistenciasPendientes = false">Ver todos</button>
+                                </div>
+                            }
+                            else
+                            {
+                                <p class="asistencia-ayuda">
+                                    Seleccioná una opción para guardar la asistencia.
+                                </p>
+                            }
+
+                            @foreach (var paciente in turnoSeleccionado.PacientesDetalle.Where(p => !soloAsistenciasPendientes || !p.Asistencia.HasValue || pacienteGuardandoAsistencia == p.PacienteId))
+                            {
+                                <div class="detalle-nuevo-paciente" @key="paciente.PacienteId">
 
                                     <strong>@paciente.NombrePaciente</strong>
 
@@ -1715,6 +1741,7 @@
     private bool mostrarConfirmacionCancelacion;
     private bool mostrarConfirmacionAusencia;
     private bool mostrarConfirmacionMasiva;
+    private bool soloAsistenciasPendientes;
     private bool guardandoMasiva;
     private bool errorAsistenciaMasiva;
     private string mensajeAsistenciaMasiva = string.Empty;
@@ -1788,6 +1815,7 @@
 
     private void ReiniciarHistorialAsistencias()
     {
+        soloAsistenciasPendientes = false;
         mostrarConfirmacionMasiva = false;
         mensajeAsistenciaMasiva = string.Empty;
         errorAsistenciaMasiva = false;
