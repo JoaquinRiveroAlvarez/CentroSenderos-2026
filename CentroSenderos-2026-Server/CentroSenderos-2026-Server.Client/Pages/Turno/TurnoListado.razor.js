@@ -27,3 +27,14 @@ export function desplazarATurno(contenedor, turnoId) {
         behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth"
     });
 }
+
+export function desplazarEnListado(contenido, turnoId, fecha) {
+    if (!contenido) return;
+
+    const tarjeta = turnoId == null ? null : contenido.querySelector(`[data-turno-listado="${turnoId}"]`);
+    const destino = tarjeta ?? contenido.querySelector(`[data-dia-agenda="${fecha}"]`) ?? contenido;
+    destino.scrollIntoView({
+        block: "start",
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth"
+    });
+}

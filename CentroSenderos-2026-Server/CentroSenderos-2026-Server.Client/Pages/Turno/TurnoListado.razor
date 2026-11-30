@@ -185,7 +185,7 @@
 
             </div>
 
-            @if (!cargando && vistaAmpliada && !vistaSemanal && ConsultoriosVisibles.Count > 0)
+            @if (!cargando && string.IsNullOrWhiteSpace(Mensaje))
             {
                 <div class="agenda-atajos" role="group" aria-label="Atajos de horario de la agenda">
                     <button type="button" class="agenda-atajo-ahora" @onclick="IrAHoraActualAgenda">
@@ -265,7 +265,7 @@
 
         </aside>
 
-        <main class="agenda-principal">
+        <main class="agenda-principal" @ref="contenidoAgenda">
 
             @if (cargando)
             {
@@ -296,7 +296,7 @@
                         var turnosDia = ObtenerTurnosDelDia(dia);
                         var aviso = MensajeTurnosOcultos(dia, turnosDia.Count);
 
-                        <section class="dia-semana">
+                        <section class="dia-semana" data-dia-agenda="@dia.ToString("yyyy-MM-dd")">
 
                             <header class="dia-semana-header">
 
@@ -1251,7 +1251,7 @@
 
 @code {
 
-    private RenderFragment<TurnoListadoDTO> TarjetaTurno => turno => @<article class="turno-card turno-card-clickeable" @onclick="() => AbrirDetalle(turno)">
+    private RenderFragment<TurnoListadoDTO> TarjetaTurno => turno => @<article class="turno-card turno-card-clickeable" data-turno-listado="@turno.Id" @onclick="() => AbrirDetalle(turno)">
         <div class="turno-tarjeta-horario">
             <h2 class="turno-hora-destacada" aria-label="@($"De {turno.FechaInicio:HH:mm} a {turno.FechaFin:HH:mm}")">
                 <span class="turno-hora-inicio"><i class="bi bi-clock" aria-hidden="true"></i>@turno.FechaInicio.ToString("HH:mm")</span>
@@ -1435,6 +1435,7 @@
     private bool vistaAmpliada = true;
     private ElementReference grillaAgenda;
     private IJSObjectReference? moduloAgenda;
+    private ElementReference contenidoAgenda;
     private int? horaPendienteAgenda;
     private bool irAMarcaActualAgenda;
 
@@ -2959,8 +2960,8 @@
     {
         var ahora = HoraActualAgenda();
         SeleccionarFecha(ahora);
-        horaPendienteAgenda = Math.Clamp(ahora.Hour, 8, 20);
-        irAMarcaActualAgenda = ahora.Hour is >= 8 and < 20;
+        horaPendienteAgenda = ahora.Hour;
+        irAMarcaActualAgenda = true;
     }
 
     public async ValueTask DisposeAsync()
@@ -3014,11 +3015,21 @@
 
         if (horaPendienteAgenda is int hora)
         {
-            var usarMarcaActual = irAMarcaActualAgenda;
+            var minutoActual = irAMarcaActualAgenda;
             horaPendienteAgenda = null;
             irAMarcaActualAgenda = false;
             moduloAgenda ??= await JS.InvokeAsync<IJSObjectReference>("import", "./Pages/Turno/TurnoListado.razor.js");
-            await moduloAgenda.InvokeVoidAsync("desplazarAHora", grillaAgenda, hora, usarMarcaActual);
+            if (vistaAmpliada && !vistaSemanal && ConsultoriosVisibles.Count > 0)
+            {
+                await moduloAgenda.InvokeVoidAsync("desplazarAHora", grillaAgenda, Math.Clamp(hora, 8, 20), minutoActual && hora is >= 8 and < 20);
+            }
+            else
+            {
+                var desde = minutoActual ? HoraActualAgenda().TimeOfDay : TimeSpan.FromHours(hora);
+                var turno = TurnosDelDia.FirstOrDefault(item => item.FechaInicio.TimeOfDay >= desde);
+                await moduloAgenda.InvokeVoidAsync("desplazarEnListado", contenidoAgenda, turno?.Id,
+                    fechaSeleccionada.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            }
         }
 
         if (enfocarReprogramacion)
