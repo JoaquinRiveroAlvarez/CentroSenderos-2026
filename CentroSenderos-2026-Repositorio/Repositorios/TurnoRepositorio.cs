@@ -2218,6 +2218,13 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                     "Podés registrar asistencias a partir del horario de inicio del turno.");
             }
 
+            var protegidos = await PacientesProtegidosPorLiquidacion(turno);
+            if (pacientesActivos.Any(p => protegidos.Contains(p.PacienteId) &&
+                ((estado == EnumEstadoTurno.ausente && p.Asistencia != EnumAsistenciaPaciente.ausente) ||
+                 (estado == EnumEstadoTurno.atendido && !p.Asistencia.HasValue) ||
+                 estado == EnumEstadoTurno.cancelado)))
+                throw new ApplicationException("El cambio de estado afecta pacientes liquidados. Primero corregí la liquidación.");
+
             turno.EstadoTurno = estado;
 
             foreach (var paciente in pacientesActivos)
@@ -2325,6 +2332,30 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
             }
         }
 
+        private async Task<HashSet<int>> PacientesProtegidosPorLiquidacion(Turno turno)
+        {
+            var vinculos = await context.DetalleLiquidacionTurnos.AsNoTracking()
+                .Where(dt => dt.TurnoId == turno.Id &&
+                    dt.EstadoRegistro == EnumEstadoRegistro.activo &&
+                    dt.DetalleLiquidacion != null &&
+                    dt.DetalleLiquidacion.EstadoRegistro == EnumEstadoRegistro.activo &&
+                    dt.DetalleLiquidacion.Liquidaciones != null &&
+                    dt.DetalleLiquidacion.Liquidaciones.EstadoRegistro == EnumEstadoRegistro.activo)
+                .Select(dt => dt.PacienteId).ToListAsync();
+
+            var legadoActivo = vinculos.Count == 0 && await context.Turnos
+                .AnyAsync(t => t.Id == turno.Id &&
+                    ((t.Liquidacion != null && t.Liquidacion.EstadoRegistro == EnumEstadoRegistro.activo) ||
+                     (t.DetalleLiquidacion != null &&
+                      t.DetalleLiquidacion.EstadoRegistro == EnumEstadoRegistro.activo &&
+                      t.DetalleLiquidacion.Liquidaciones != null &&
+                      t.DetalleLiquidacion.Liquidaciones.EstadoRegistro == EnumEstadoRegistro.activo)));
+
+            return legadoActivo || vinculos.Any(p => !p.HasValue)
+                ? turno.TurnoPacientes.Select(p => p.PacienteId).ToHashSet()
+                : vinculos.Where(p => p.HasValue).Select(p => p.Value).ToHashSet();
+        }
+
         public async Task<bool> RegistrarAsistenciasPendientes(int turnoId, int[] pacientesEsperados)
         {
             if (context.Database.ProviderName == "Npgsql.EntityFrameworkCore.PostgreSQL")
@@ -2348,6 +2379,10 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
             if (pacientes.Count < 2 || pendientes.Count == 0 ||
                 !pendientes.Select(p => p.PacienteId).OrderBy(id => id).SequenceEqual(pacientesEsperados.OrderBy(id => id)))
                 throw new ApplicationException("Las asistencias pendientes cambiaron. Volvé a abrir el detalle y revisalas antes de confirmar.");
+
+            var protegidos = await PacientesProtegidosPorLiquidacion(turno);
+            if (pendientes.Any(p => protegidos.Contains(p.PacienteId)))
+                throw new ApplicationException("Hay asistencias pendientes protegidas por una liquidación. No se modificó ninguna asistencia.");
 
             foreach (var paciente in pendientes)
                 paciente.Asistencia = EnumAsistenciaPaciente.asistio;
@@ -2390,6 +2425,9 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
 
             if (relacion.Asistencia == asistencia)
                 return true;
+
+            if ((await PacientesProtegidosPorLiquidacion(turno)).Contains(pacienteId))
+                throw new ApplicationException("No podés modificar esta asistencia porque el paciente está liquidado. Primero corregí la liquidación.");
 
             relacion.Asistencia = asistencia;
             turno.EstadoTurno = ReglasTurno.EstadoSegunAsistencias(
