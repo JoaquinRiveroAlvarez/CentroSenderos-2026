@@ -3587,11 +3587,11 @@
 .busqueda-turno {
     display: flex;
     flex-direction: column;
-    width: min(100%, 560px);
-    max-height: min(80dvh, 660px);
+    width: min(100%, 580px);
+    max-height: min(85dvh, 660px);
     padding: clamp(12px, 4vw, 22px);
     border: 1px solid #d9e0d6;
-    border-radius: 16px;
+    border-radius: 18px;
     background: #faf8f5;
     color: #30332e;
     box-shadow: 0 18px 56px rgb(27 38 23 / 23%);
@@ -3605,9 +3605,16 @@
     gap: 10px;
 }
 
+.busqueda-turno-cabecera {
+    padding-bottom: 12px;
+    border-bottom: 1px solid #e7e3dc;
+}
+
 .busqueda-turno-cabecera h2 {
     margin: 0;
+    color: #354a30;
     font-size: 20px;
+    font-weight: 650;
 }
 
 .busqueda-turno-cerrar {
@@ -3617,8 +3624,10 @@
 }
 
 .busqueda-turno label {
-    margin-top: 12px;
+    margin-top: 14px;
+    color: #405a37;
     font-size: 13px;
+    font-weight: 600;
 }
 
 .busqueda-turno-campo {
@@ -3650,7 +3659,8 @@
 
 .busqueda-turno-resultados {
     min-height: 0;
-    margin-top: 12px;
+    margin-top: 14px;
+    padding-inline-end: 4px;
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-gutter: stable;
@@ -3659,8 +3669,8 @@
 .busqueda-turno-dia h3 {
     margin: 0 0 9px;
     padding: 7px 10px;
-    border-bottom: 1px solid #d9e0d6;
-    border-radius: 6px 6px 0 0;
+    border-inline-start: 3px solid #73896a;
+    border-radius: 6px;
     background: #e7efe2;
     color: #405a37;
     font-size: 14px;
@@ -3671,14 +3681,16 @@
 }
 
 .busqueda-turno-dia + .busqueda-turno-dia {
-    margin-top: 16px;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid #e7e3dc;
 }
 
 .busqueda-turno-tarjeta {
     display: grid;
     gap: 8px;
-    margin: 0 4px 8px 0;
-    padding: 10px 12px;
+    margin: 0 0 8px;
+    padding: 12px 14px;
     border: 1px solid #e7e3dc;
     border-radius: 10px;
     background: #fffefa;
@@ -3705,6 +3717,20 @@
     flex-wrap: wrap;
     gap: 6px 12px;
     font-size: 13px;
+}
+
+.busqueda-turno-datos {
+    color: #566452;
+}
+
+.busqueda-turno-acciones {
+    padding-top: 8px;
+    border-top: 1px solid #eeeae3;
+}
+
+.busqueda-turno button:focus-visible {
+    outline: 2px solid #647b5b;
+    outline-offset: 2px;
 }
 
 .busqueda-turno-oculto {
