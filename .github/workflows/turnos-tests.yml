@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - codex/consolidacion-turnos
+      - testing
   pull_request:
     branches:
       - master
