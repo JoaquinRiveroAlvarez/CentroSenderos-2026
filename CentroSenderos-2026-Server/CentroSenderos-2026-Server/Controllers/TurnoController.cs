@@ -143,13 +143,46 @@ namespace CentroSenderos_2026_Server.Controllers
 
                 var historial = await context.Database.SqlQuery<TurnoAsistenciaHistorialDTO>($"""
                     SELECT "Id", "TurnoId", "PacienteId", "AsistenciaAnterior",
-                           "AsistenciaNueva", "Origen", "FechaUtc", "UsuarioId"
+                           "AsistenciaNueva", "Origen", "FechaUtc", "UsuarioId",
+                           NULL::text AS "NombrePaciente", NULL::text AS "NombreResponsable"
                     FROM "TurnoAsistenciaHistorial"
                     WHERE "TurnoId" = {id}
                     """)
                     .OrderByDescending(h => h.FechaUtc)
                     .ThenByDescending(h => h.Id)
                     .ToListAsync();
+
+                var pacienteIds = historial.Select(h => h.PacienteId).Distinct().ToArray();
+                var usuarioIds = historial.Where(h => h.UsuarioId != null)
+                    .Select(h => h.UsuarioId!).Distinct().ToArray();
+
+                var pacientes = await context.Pacientes.AsNoTracking()
+                    .Where(p => pacienteIds.Contains(p.Id))
+                    .ToDictionaryAsync(p => p.Id, p => p.Nombre);
+                var usuarios = await context.Users.AsNoTracking()
+                    .Where(u => usuarioIds.Contains(u.Id))
+                    .Select(u => new { u.Id, u.Email, u.UserName })
+                    .ToListAsync();
+                var emails = usuarios.Select(u => u.Email ?? string.Empty)
+                    .Where(e => e.Length > 0).Select(e => e.ToUpperInvariant()).Distinct().ToArray();
+                var profesionales = await context.Profesionales.AsNoTracking()
+                    .Where(p => emails.Contains(p.Email.ToUpper()))
+                    .Select(p => new { p.Email, p.Nombre }).ToListAsync();
+                var responsables = usuarios.ToDictionary(u => u.Id, u =>
+                {
+                    var coincidencias = profesionales.Where(p =>
+                        string.Equals(p.Email, u.Email, StringComparison.OrdinalIgnoreCase)).ToList();
+                    return coincidencias.Count == 1 ? coincidencias[0].Nombre :
+                        u.UserName ?? u.Email ?? "Usuario sin nombre";
+                });
+
+                foreach (var movimiento in historial)
+                {
+                    movimiento.NombrePaciente = pacientes.GetValueOrDefault(movimiento.PacienteId);
+                    movimiento.NombreResponsable = movimiento.Origen == "Automatico" ? "Sistema" :
+                        movimiento.UsuarioId is null ? "No identificado" :
+                        responsables.GetValueOrDefault(movimiento.UsuarioId) ?? "Usuario no disponible";
+                }
 
                 return Ok(historial);
             }
