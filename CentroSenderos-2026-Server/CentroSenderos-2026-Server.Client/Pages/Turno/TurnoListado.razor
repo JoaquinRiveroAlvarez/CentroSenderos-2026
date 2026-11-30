@@ -384,36 +384,6 @@
 
                     @{ var turnosGrilla = TurnosGrilla; }
                     @AvisoTurnosOcultos(MensajeTurnosOcultos(fechaSeleccionada, turnosGrilla.Count, soloGrilla: true))
-                    @if (turnosGrilla.FirstOrDefault(t => t.Id == turnoAsistenciaAgendaId) is { } turnoRapido)
-                    {
-                        <aside class="asistencia-agenda-panel" aria-label="Asistencias rápidas">
-                            <header>
-                                <div><strong>Asistencias · @turnoRapido.FechaInicio.ToString("HH:mm")</strong>
-                                    <span>@ObtenerTextoPacientes(turnoRapido) · @turnoRapido.NombreTipoConsultorio</span></div>
-                                <button type="button" class="detalle-btn-cerrar" disabled="@GuardandoDetalle" @onclick="() => turnoAsistenciaAgendaId = null" aria-label="Cerrar asistencias"><i class="bi bi-x-lg"></i></button>
-                            </header>
-                            @foreach (var paciente in turnoRapido.PacientesDetalle)
-                            {
-                                <div class="asistencia-agenda-paciente" @key="paciente.PacienteId">
-                                    <strong>@paciente.NombrePaciente</strong>
-                                    <div class="asistencia-selector" role="group" aria-label="@($"Asistencia de {paciente.NombrePaciente}")">
-                                        @foreach (var asistencia in opcionesAsistencia)
-                                        {
-                                            <button type="button" class="@($"{ObtenerClaseAsistencia(asistencia)} {(paciente.Asistencia == asistencia ? "activa" : "")}")"
-                                                    aria-pressed="@(paciente.Asistencia == asistencia ? "true" : "false")"
-                                                    disabled="@(GuardandoDetalle || !PuedeRegistrarAgenda(turnoRapido))"
-                                                    @onclick="() => GuardarAsistenciaAgenda(turnoRapido, paciente, asistencia)">@ObtenerTextoAsistencia(asistencia)</button>
-                                        }
-                                    </div>
-                                </div>
-                            }
-                            @if (!string.IsNullOrEmpty(mensajeAsistenciaAgenda))
-                            {
-                                <p class="asistencia-mensaje @(errorAsistenciaAgenda ? "es-error" : "")" role="status">@mensajeAsistenciaAgenda</p>
-                            }
-                        </aside>
-                    }
-
                     @if (ConsultoriosVisibles.Count == 0)
                     {
                         <div class="estado-vacio">
@@ -541,7 +511,8 @@
                                     class="@ObtenerClaseTurnoGrilla(turno)"
                                     style="@ObtenerPosicionTurno(turno)"
                                     title="@(EsArrastrable(turno) ? "Ver detalle o arrastrar para reprogramar" : "Ver detalle del turno")"
-                                    draggable="@(EsArrastrable(turno) ? "true" : "false")"
+                                    inert="@(turnoAsistenciaAgendaId == turno.Id)"
+                                    draggable="@(EsArrastrable(turno) && turnoAsistenciaAgendaId != turno.Id ? "true" : "false")"
                                     @ondragstart="() => IniciarArrastre(turno)"
                                     @ondragend="TerminarArrastre"
                                     @onclick="() => AbrirDetalle(turno)">
@@ -608,7 +579,38 @@
                                 </span>
 
                             </button>
-                            @if (PuedeRegistrarAgenda(turno))
+                    @if (turnoAsistenciaAgendaId == turno.Id)
+                    {
+                        <aside class="asistencia-agenda-panel" style="@ObtenerPosicionTurno(turno)" aria-label="Asistencias rápidas" @onclick:stopPropagation="true">
+                            <header>
+                                <div><strong>Asistencias · @turno.FechaInicio.ToString("HH:mm")</strong>
+                                    </div>
+                                <button type="button" class="asistencia-agenda-cerrar" disabled="@GuardandoDetalle" @onclick="() => turnoAsistenciaAgendaId = null" aria-label="Cerrar asistencias"><i class="bi bi-x-lg"></i></button>
+                            </header>
+                            <div class="asistencia-agenda-cuerpo">
+                            @foreach (var paciente in turno.PacientesDetalle)
+                            {
+                                <div class="asistencia-agenda-paciente" @key="paciente.PacienteId">
+                                    <strong>@paciente.NombrePaciente</strong>
+                                    <div class="asistencia-selector" role="group" aria-label="@($"Asistencia de {paciente.NombrePaciente}")">
+                                        @foreach (var asistencia in opcionesAsistencia)
+                                        {
+                                            <button type="button" class="@($"{ObtenerClaseAsistencia(asistencia)} {(paciente.Asistencia == asistencia ? "activa" : "")}")"
+                                                    aria-pressed="@(paciente.Asistencia == asistencia ? "true" : "false")"
+                                                    disabled="@(GuardandoDetalle || !PuedeRegistrarAgenda(turno))"
+                                                    @onclick="() => GuardarAsistenciaAgenda(turno, paciente, asistencia)">@ObtenerTextoAsistencia(asistencia)</button>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                            @if (!string.IsNullOrEmpty(mensajeAsistenciaAgenda))
+                            {
+                                <p class="asistencia-mensaje @(errorAsistenciaAgenda ? "es-error" : "")" role="status">@mensajeAsistenciaAgenda</p>
+                            }
+                            </div>
+                        </aside>
+                    }
+                            else if (PuedeRegistrarAgenda(turno))
                             {
                                 <div class="asistencia-agenda-acceso" style="@ObtenerPosicionTurno(turno)">
                                     <button type="button" title="Asistencias" aria-label="@($"Asistencias de {ObtenerTextoPacientes(turno)}")"
