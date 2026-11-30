@@ -878,9 +878,12 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
             for (var dia = fecha; dia < fecha.AddDays(diasBusqueda); dia = dia.AddDays(1))
             {
                 var apertura = dia.ToDateTime(new TimeOnly(horaDesde, 0), DateTimeKind.Utc);
-                var cierre = dia.ToDateTime(new TimeOnly(horaHasta, 0), DateTimeKind.Utc);
+                var ultimoInicioFranja = dia.ToDateTime(new TimeOnly(horaHasta, 0), DateTimeKind.Utc);
+                var cierreAgenda = dia.ToDateTime(new TimeOnly(20, 0), DateTimeKind.Utc);
 
-                for (var inicio = apertura; cierre - inicio >= duracion; inicio = inicio.AddMinutes(5))
+                for (var inicio = apertura;
+                    inicio <= ultimoInicioFranja && cierreAgenda - inicio >= duracion;
+                    inicio = inicio.AddMinutes(5))
                 {
                     var fin = inicio + duracion;
                     if (inicio <= ahora || inicio == inicioOriginal || ocupacion.Any(t => t.FechaInicio < fin && t.FechaFin > inicio))
