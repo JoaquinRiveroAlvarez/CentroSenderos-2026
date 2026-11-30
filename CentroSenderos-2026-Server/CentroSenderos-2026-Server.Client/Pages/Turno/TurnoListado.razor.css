@@ -4129,3 +4129,22 @@
     font-variant-numeric: tabular-nums;
 }
 /* #endregion */
+
+
+/* #region Asistencias protegidas */
+.asistencia-protegida {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    align-self: flex-start;
+    padding: 3px 6px;
+    border-radius: 5px;
+    background: #fff4dc;
+    color: #805b20;
+    font-size: .72rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+.asistencia-agenda-panel .asistencia-protegida { font-size: 9px; padding: 2px 3px; }
+.asistencia-selector .asistencia-opcion:disabled { cursor: not-allowed; }
+/* #endregion */
