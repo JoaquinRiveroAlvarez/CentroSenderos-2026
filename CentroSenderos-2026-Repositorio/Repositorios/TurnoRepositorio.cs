@@ -146,6 +146,26 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                             relacion.Pacientes.TipoDiagnosticos != null
                                 ? relacion.Pacientes.TipoDiagnosticos.Tipo
                                 : null, 
+                            AsistenciaProtegida = context.DetalleLiquidacionTurnos.Any(dt =>
+                                dt.TurnoId == t.Id &&
+                                dt.EstadoRegistro == EnumEstadoRegistro.activo &&
+                                dt.DetalleLiquidacion != null &&
+                                dt.DetalleLiquidacion.EstadoRegistro == EnumEstadoRegistro.activo &&
+                                dt.DetalleLiquidacion.Liquidaciones != null &&
+                                dt.DetalleLiquidacion.Liquidaciones.EstadoRegistro == EnumEstadoRegistro.activo &&
+                                (dt.PacienteId == null || dt.PacienteId == relacion.PacienteId))
+                                || (!context.DetalleLiquidacionTurnos.Any(dt =>
+                                    dt.TurnoId == t.Id &&
+                                    dt.EstadoRegistro == EnumEstadoRegistro.activo &&
+                                    dt.DetalleLiquidacion != null &&
+                                    dt.DetalleLiquidacion.EstadoRegistro == EnumEstadoRegistro.activo &&
+                                    dt.DetalleLiquidacion.Liquidaciones != null &&
+                                    dt.DetalleLiquidacion.Liquidaciones.EstadoRegistro == EnumEstadoRegistro.activo)
+                                    && ((t.Liquidacion != null && t.Liquidacion.EstadoRegistro == EnumEstadoRegistro.activo)
+                                        || (t.DetalleLiquidacion != null &&
+                                            t.DetalleLiquidacion.EstadoRegistro == EnumEstadoRegistro.activo &&
+                                            t.DetalleLiquidacion.Liquidaciones != null &&
+                                            t.DetalleLiquidacion.Liquidaciones.EstadoRegistro == EnumEstadoRegistro.activo))),
                             Asistencia = relacion.Asistencia
                         })
                         .ToList()
@@ -316,6 +336,26 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                             relacion.Pacientes.TipoDiagnosticos != null
                                 ? relacion.Pacientes.TipoDiagnosticos.Tipo
                                 : null,
+                            AsistenciaProtegida = context.DetalleLiquidacionTurnos.Any(dt =>
+                                dt.TurnoId == t.Id &&
+                                dt.EstadoRegistro == EnumEstadoRegistro.activo &&
+                                dt.DetalleLiquidacion != null &&
+                                dt.DetalleLiquidacion.EstadoRegistro == EnumEstadoRegistro.activo &&
+                                dt.DetalleLiquidacion.Liquidaciones != null &&
+                                dt.DetalleLiquidacion.Liquidaciones.EstadoRegistro == EnumEstadoRegistro.activo &&
+                                (dt.PacienteId == null || dt.PacienteId == relacion.PacienteId))
+                                || (!context.DetalleLiquidacionTurnos.Any(dt =>
+                                    dt.TurnoId == t.Id &&
+                                    dt.EstadoRegistro == EnumEstadoRegistro.activo &&
+                                    dt.DetalleLiquidacion != null &&
+                                    dt.DetalleLiquidacion.EstadoRegistro == EnumEstadoRegistro.activo &&
+                                    dt.DetalleLiquidacion.Liquidaciones != null &&
+                                    dt.DetalleLiquidacion.Liquidaciones.EstadoRegistro == EnumEstadoRegistro.activo)
+                                    && ((t.Liquidacion != null && t.Liquidacion.EstadoRegistro == EnumEstadoRegistro.activo)
+                                        || (t.DetalleLiquidacion != null &&
+                                            t.DetalleLiquidacion.EstadoRegistro == EnumEstadoRegistro.activo &&
+                                            t.DetalleLiquidacion.Liquidaciones != null &&
+                                            t.DetalleLiquidacion.Liquidaciones.EstadoRegistro == EnumEstadoRegistro.activo))),
                             Asistencia = relacion.Asistencia
                         })
                         .ToList()
@@ -954,6 +994,8 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
             if (turno is null)
                 return null;
 
+            await ValidarTurnosSinLiquidacion(new[] { turno.Id });
+
             if (turno.FechaInicio != cambio.InicioOriginal ||
                 (cambio.ConsultorioOriginalId.HasValue && cambio.ConsultorioOriginalId != turno.TipoConsultorioId))
                 throw new ApplicationException("El horario o consultorio del turno cambió. Volvé a abrir el detalle.");
@@ -1336,6 +1378,8 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                 );
             }
 
+            await ValidarTurnosSinLiquidacion(new[] { turno.Id });
+
             var fecha = DateOnly.FromDateTime(dto.Fecha);
 
             var fechaInicioUtc = DateTime.SpecifyKind(
@@ -1652,6 +1696,8 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                 return false;
             }
 
+            await ValidarTurnosSinLiquidacion(new[] { turno.Id });
+
             turno.EstadoRegistro = EnumEstadoRegistro.inactivo;
 
             await context.SaveChangesAsync();
@@ -1720,6 +1766,8 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                     "No hay turnos futuros de esta serie para actualizar."
                 );
             }
+
+            await ValidarTurnosSinLiquidacion(turnosSerie.Select(t => t.Id));
 
             foreach (var turno in turnosSerie)
                 ValidarPrestacionesHistoricas(turno, seleccionesHistoricas);
@@ -2123,7 +2171,10 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
             }
         }
 
-        public async Task<bool> CambiarEstadoTurno(int id,EnumEstadoTurno estado)
+        public Task<bool> CambiarEstadoTurno(int id, EnumEstadoTurno estado) =>
+            CambiarEstadoTurno(id, estado, false);
+
+        public async Task<bool> CambiarEstadoTurno(int id, EnumEstadoTurno estado, bool confirmarSobrescritura)
         {
             if (estado != EnumEstadoTurno.reservado &&
                 estado != EnumEstadoTurno.atendido &&
@@ -2189,33 +2240,52 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                 }
             }
 
-            turno.EstadoTurno = estado;
+            if (estado != turno.EstadoTurno &&
+                (estado == EnumEstadoTurno.cancelado || estado == EnumEstadoTurno.reservado))
+                await ValidarTurnosSinLiquidacion(new[] { turno.Id });
 
-            // Si hay un único paciente, sincronizar su asistencia.
             var pacientesActivos = turno.TurnoPacientes
                 .Where(p => p.EstadoRegistro == EnumEstadoRegistro.activo)
                 .ToList();
 
-            if (pacientesActivos.Count == 1)
+            if (estado == EnumEstadoTurno.cancelado &&
+                pacientesActivos.Any(p => p.Asistencia.HasValue))
             {
-                var paciente = pacientesActivos[0];
-
-                if (estado == EnumEstadoTurno.ausente)
-                {
-                    paciente.Asistencia = EnumAsistenciaPaciente.ausente;
-                }
-                else if (estado == EnumEstadoTurno.atendido)
-                {
-                    paciente.Asistencia = EnumAsistenciaPaciente.asistio;
-                }
-                else if (estado == EnumEstadoTurno.reservado)
-                {
-                    paciente.Asistencia = null;
-                }
+                throw new ApplicationException(
+                    "No podés cancelar este turno mientras tenga asistencias registradas.");
             }
 
-            // Con varios pacientes no se modifica la asistencia individual.
-            // Cancelar tampoco registra una ausencia.
+            if (estado == EnumEstadoTurno.ausente && !confirmarSobrescritura &&
+                pacientesActivos.Any(p => p.Asistencia == EnumAsistenciaPaciente.asistio))
+            {
+                throw new ApplicationException(
+                    "Este turno tiene pacientes que asistieron. Confirmá la modificación de sus asistencias antes de marcarlo como Ausente.");
+            }
+
+            if ((estado == EnumEstadoTurno.atendido || estado == EnumEstadoTurno.ausente) &&
+                pacientesActivos.Any(p => !p.Asistencia.HasValue) &&
+                turno.FechaInicio > HoraActualAgenda())
+            {
+                throw new ApplicationException(
+                    "Podés registrar asistencias a partir del horario de inicio del turno.");
+            }
+
+            var protegidos = await PacientesProtegidosPorLiquidacion(turno);
+            if (pacientesActivos.Any(p => protegidos.Contains(p.PacienteId) &&
+                ((estado == EnumEstadoTurno.ausente && p.Asistencia != EnumAsistenciaPaciente.ausente) ||
+                 (estado == EnumEstadoTurno.atendido && !p.Asistencia.HasValue) ||
+                 estado == EnumEstadoTurno.cancelado)))
+                throw new ApplicationException("El cambio de estado afecta pacientes liquidados. Primero corregí la liquidación.");
+
+            turno.EstadoTurno = estado;
+
+            foreach (var paciente in pacientesActivos)
+            {
+                if (estado == EnumEstadoTurno.ausente)
+                    paciente.Asistencia = EnumAsistenciaPaciente.ausente;
+                else if (estado == EnumEstadoTurno.atendido && !paciente.Asistencia.HasValue)
+                    paciente.Asistencia = EnumAsistenciaPaciente.asistio;
+            }
 
             await context.SaveChangesAsync();
 
@@ -2279,6 +2349,25 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                         "No hay turnos reservados para cancelar.");
                 }
 
+                var idsACancelar = turnosACancelar.Select(t => t.Id).ToList();
+                await ValidarTurnosSinLiquidacion(idsACancelar);
+                var turnoConAsistencia = await context.Turnos
+                    .Where(t => idsACancelar.Contains(t.Id) &&
+                        t.TurnoPacientes.Any(p =>
+                            p.EstadoRegistro == EnumEstadoRegistro.activo &&
+                            p.Asistencia.HasValue))
+                    .OrderBy(t => t.FechaInicio)
+                    .Select(t => new { t.FechaInicio })
+                    .FirstOrDefaultAsync();
+
+                if (turnoConAsistencia is not null)
+                {
+                    throw new ApplicationException(
+                        $"No podés cancelar el turno del {turnoConAsistencia.FechaInicio:dd/MM/yyyy HH:mm} " +
+                        "porque tiene asistencias registradas. Cambialas a Sin registrar antes de cancelar. " +
+                        "No se canceló ningún turno.");
+                }
+
                 foreach (var turno in turnosACancelar)
                 {
                     turno.EstadoTurno = EnumEstadoTurno.cancelado;
@@ -2296,6 +2385,92 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
             }
         }
 
+        private async Task ValidarTurnosSinLiquidacion(IEnumerable<int> ids)
+        {
+            var turnoIds = ids.Distinct().ToList();
+            var protegido = await context.Turnos
+                .Where(t => turnoIds.Contains(t.Id) &&
+                    ((t.Liquidacion != null && t.Liquidacion.EstadoRegistro == EnumEstadoRegistro.activo) ||
+                     (t.DetalleLiquidacion != null &&
+                      t.DetalleLiquidacion.EstadoRegistro == EnumEstadoRegistro.activo &&
+                      t.DetalleLiquidacion.Liquidaciones != null &&
+                      t.DetalleLiquidacion.Liquidaciones.EstadoRegistro == EnumEstadoRegistro.activo) ||
+                     context.DetalleLiquidacionTurnos.Any(dt => dt.TurnoId == t.Id &&
+                        dt.EstadoRegistro == EnumEstadoRegistro.activo &&
+                        dt.DetalleLiquidacion != null &&
+                        dt.DetalleLiquidacion.EstadoRegistro == EnumEstadoRegistro.activo &&
+                        dt.DetalleLiquidacion.Liquidaciones != null &&
+                        dt.DetalleLiquidacion.Liquidaciones.EstadoRegistro == EnumEstadoRegistro.activo)))
+                .OrderBy(t => t.FechaInicio)
+                .Select(t => new { t.FechaInicio })
+                .FirstOrDefaultAsync();
+
+            if (protegido is not null)
+                throw new ApplicationException(
+                    $"El turno del {protegido.FechaInicio:dd/MM/yyyy HH:mm} tiene una liquidación activa. " +
+                    "Primero corregí la liquidación. No se modificó ningún turno.");
+        }
+
+        private async Task<HashSet<int>> PacientesProtegidosPorLiquidacion(Turno turno)
+        {
+            var vinculos = await context.DetalleLiquidacionTurnos.AsNoTracking()
+                .Where(dt => dt.TurnoId == turno.Id &&
+                    dt.EstadoRegistro == EnumEstadoRegistro.activo &&
+                    dt.DetalleLiquidacion != null &&
+                    dt.DetalleLiquidacion.EstadoRegistro == EnumEstadoRegistro.activo &&
+                    dt.DetalleLiquidacion.Liquidaciones != null &&
+                    dt.DetalleLiquidacion.Liquidaciones.EstadoRegistro == EnumEstadoRegistro.activo)
+                .Select(dt => dt.PacienteId).ToListAsync();
+
+            var legadoActivo = vinculos.Count == 0 && await context.Turnos
+                .AnyAsync(t => t.Id == turno.Id &&
+                    ((t.Liquidacion != null && t.Liquidacion.EstadoRegistro == EnumEstadoRegistro.activo) ||
+                     (t.DetalleLiquidacion != null &&
+                      t.DetalleLiquidacion.EstadoRegistro == EnumEstadoRegistro.activo &&
+                      t.DetalleLiquidacion.Liquidaciones != null &&
+                      t.DetalleLiquidacion.Liquidaciones.EstadoRegistro == EnumEstadoRegistro.activo)));
+
+            return legadoActivo || vinculos.Any(p => !p.HasValue)
+                ? turno.TurnoPacientes.Select(p => p.PacienteId).ToHashSet()
+                : vinculos.Where(p => p.HasValue).Select(p => p.Value).ToHashSet();
+        }
+
+        public async Task<bool> RegistrarAsistenciasPendientes(int turnoId, int[] pacientesEsperados)
+        {
+            if (context.Database.ProviderName == "Npgsql.EntityFrameworkCore.PostgreSQL")
+            {
+                await context.Database.ExecuteSqlInterpolatedAsync(
+                    $"SELECT 1 FROM \"Turnos\" WHERE \"Id\" = {turnoId} FOR UPDATE");
+                await context.Database.ExecuteSqlInterpolatedAsync(
+                    $"SELECT 1 FROM \"TurnoPaciente\" WHERE \"TurnoId\" = {turnoId} FOR UPDATE");
+            }
+
+            var turno = await context.Turnos.Include(t => t.TurnoPacientes)
+                .FirstOrDefaultAsync(t => t.Id == turnoId && t.EstadoRegistro == EnumEstadoRegistro.activo);
+            if (turno is null) return false;
+            if (turno.EstadoTurno == EnumEstadoTurno.cancelado)
+                throw new ApplicationException("No podés registrar asistencias en un turno cancelado.");
+            if (turno.FechaInicio > HoraActualAgenda())
+                throw new ApplicationException("Podés registrar asistencias a partir del horario de inicio del turno.");
+
+            var pacientes = turno.TurnoPacientes.Where(p => p.EstadoRegistro == EnumEstadoRegistro.activo).ToList();
+            var pendientes = pacientes.Where(p => !p.Asistencia.HasValue).ToList();
+            if (pacientes.Count < 2 || pendientes.Count == 0 ||
+                !pendientes.Select(p => p.PacienteId).OrderBy(id => id).SequenceEqual(pacientesEsperados.OrderBy(id => id)))
+                throw new ApplicationException("Las asistencias pendientes cambiaron. Volvé a abrir el detalle y revisalas antes de confirmar.");
+
+            var protegidos = await PacientesProtegidosPorLiquidacion(turno);
+            if (pendientes.Any(p => protegidos.Contains(p.PacienteId)))
+                throw new ApplicationException("Hay asistencias pendientes protegidas por una liquidación. No se modificó ninguna asistencia.");
+
+            foreach (var paciente in pendientes)
+                paciente.Asistencia = EnumAsistenciaPaciente.asistio;
+            turno.EstadoTurno = ReglasTurno.EstadoSegunAsistencias(
+                turno.EstadoTurno, pacientes.Select(p => p.Asistencia).ToList());
+            await context.SaveChangesAsync();
+            return true;
+        }
+
         public async Task<bool> CambiarAsistenciaPaciente(int turnoId,int pacienteId,EnumAsistenciaPaciente? asistencia)
         {
             if (asistencia.HasValue &&
@@ -2307,21 +2482,35 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                 );
             }
 
-            var relacion = await context.Set<TurnoPaciente>()
-                .FirstOrDefaultAsync(item =>
-                    item.TurnoId == turnoId &&
-                    item.PacienteId == pacienteId &&
-                    item.EstadoRegistro == EnumEstadoRegistro.activo &&
-                    item.Turnos != null &&
-                    item.Turnos.EstadoRegistro == EnumEstadoRegistro.activo
-                );
+            var turno = await context.Turnos
+                .Include(t => t.TurnoPacientes)
+                .FirstOrDefaultAsync(t => t.Id == turnoId &&
+                    t.EstadoRegistro == EnumEstadoRegistro.activo);
 
-            if (relacion is null)
-            {
+            if (turno is null)
                 return false;
-            }
+
+            var pacientes = turno.TurnoPacientes
+                .Where(p => p.EstadoRegistro == EnumEstadoRegistro.activo).ToList();
+            var relacion = pacientes.FirstOrDefault(p => p.PacienteId == pacienteId);
+            if (relacion is null)
+                return false;
+
+            if (turno.EstadoTurno == EnumEstadoTurno.cancelado)
+                throw new ApplicationException("No podés registrar asistencias en un turno cancelado.");
+
+            if (turno.FechaInicio > HoraActualAgenda())
+                throw new ApplicationException("Podés registrar asistencias a partir del horario de inicio del turno.");
+
+            if (relacion.Asistencia == asistencia)
+                return true;
+
+            if ((await PacientesProtegidosPorLiquidacion(turno)).Contains(pacienteId))
+                throw new ApplicationException("No podés modificar esta asistencia porque el paciente está liquidado. Primero corregí la liquidación.");
 
             relacion.Asistencia = asistencia;
+            turno.EstadoTurno = ReglasTurno.EstadoSegunAsistencias(
+                turno.EstadoTurno, pacientes.Select(p => p.Asistencia).ToList());
 
             await context.SaveChangesAsync();
 

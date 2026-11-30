@@ -30,6 +30,21 @@ namespace CentroSenderos_2026_Server.Controllers
             this.context = context;
         }
 
+        private async Task<bool> RegistrarCambioConUsuario(Func<Task<bool>> cambio)
+        {
+            if (context.Database.ProviderName != "Npgsql.EntityFrameworkCore.PostgreSQL")
+                return await cambio();
+
+            var usuarioId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+                ?? User.FindFirst("sub")?.Value;
+            await using var transaccion = await context.Database.BeginTransactionAsync();
+            await context.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT set_config('senderos.usuario_id', {usuarioId ?? string.Empty}, true)");
+            var resultado = await cambio();
+            await transaccion.CommitAsync();
+            return resultado;
+        }
+
         private IQueryable<Turno> TurnosPermitidos(bool incluirMixtos = false) =>
             AlcanceProfesional.TurnosPermitidos(context, User, incluirMixtos);
 
@@ -112,6 +127,70 @@ namespace CentroSenderos_2026_Server.Controllers
             var actuales = TurnosMixtosPropios().Where(t => t.Id == turnoId)
                 .SelectMany(t => t.TurnoProfesionales).Select(p => p.ProfesionalId);
             return solicitados.Length == await actuales.Distinct().CountAsync(id => solicitados.Contains(id));
+        }
+
+        [HttpGet("{id:int}/historial-asistencias")]
+        public async Task<ActionResult<List<TurnoAsistenciaHistorialDTO>>> ObtenerHistorialAsistencias(int id)
+        {
+            try
+            {
+                if (!await PuedeGestionarTurno(id))
+                    return NotFound();
+
+                if (!await context.Turnos.AnyAsync(t => t.Id == id &&
+                    t.EstadoRegistro == CentroSenderos_2026_Shared.Enum.EnumEstadoRegistro.activo))
+                    return NotFound();
+
+                var historial = await context.Database.SqlQuery<TurnoAsistenciaHistorialDTO>($"""
+                    SELECT "Id", "TurnoId", "PacienteId", "AsistenciaAnterior",
+                           "AsistenciaNueva", "Origen", "FechaUtc", "UsuarioId",
+                           NULL::text AS "NombrePaciente", NULL::text AS "NombreResponsable"
+                    FROM "TurnoAsistenciaHistorial"
+                    WHERE "TurnoId" = {id}
+                    """)
+                    .OrderByDescending(h => h.FechaUtc)
+                    .ThenByDescending(h => h.Id)
+                    .ToListAsync();
+
+                var pacienteIds = historial.Select(h => h.PacienteId).Distinct().ToArray();
+                var usuarioIds = historial.Where(h => h.UsuarioId != null)
+                    .Select(h => h.UsuarioId!).Distinct().ToArray();
+
+                var pacientes = await context.Pacientes.AsNoTracking()
+                    .Where(p => pacienteIds.Contains(p.Id))
+                    .ToDictionaryAsync(p => p.Id, p => p.Nombre);
+                var usuarios = await context.Users.AsNoTracking()
+                    .Where(u => usuarioIds.Contains(u.Id))
+                    .Select(u => new { u.Id, u.Email, u.UserName })
+                    .ToListAsync();
+                var emails = usuarios.Select(u => u.Email ?? string.Empty)
+                    .Where(e => e.Length > 0).Select(e => e.ToUpperInvariant()).Distinct().ToArray();
+                var profesionales = await context.Profesionales.AsNoTracking()
+                    .Where(p => emails.Contains(p.Email.ToUpper()))
+                    .Select(p => new { p.Email, p.Nombre }).ToListAsync();
+                var responsables = usuarios.ToDictionary(u => u.Id, u =>
+                {
+                    var coincidencias = profesionales.Where(p =>
+                        string.Equals(p.Email, u.Email, StringComparison.OrdinalIgnoreCase)).ToList();
+                    return coincidencias.Count == 1 ? coincidencias[0].Nombre :
+                        u.UserName ?? u.Email ?? "Usuario sin nombre";
+                });
+
+                foreach (var movimiento in historial)
+                {
+                    movimiento.NombrePaciente = pacientes.GetValueOrDefault(movimiento.PacienteId);
+                    movimiento.NombreResponsable = movimiento.Origen == "Automatico" ? "Sistema" :
+                        movimiento.UsuarioId is null ? "No identificado" :
+                        responsables.GetValueOrDefault(movimiento.UsuarioId) ?? "Usuario no disponible";
+                }
+
+                return Ok(historial);
+            }
+            catch (Exception ex)
+            {
+                return ErrorInterno(ex, "consultar el historial de asistencias",
+                    "No pudimos cargar el historial de asistencias. Intentá nuevamente.");
+            }
         }
 
         [HttpGet("{id:int}")]
@@ -635,15 +714,14 @@ namespace CentroSenderos_2026_Server.Controllers
         }
 
         [HttpPut("{id:int}/estado")]
-        public async Task<IActionResult> CambiarEstado(int id, [FromBody] CentroSenderos_2026_Shared.Enum.EnumEstadoTurno estado)
+        public async Task<IActionResult> CambiarEstado(int id, [FromBody] CentroSenderos_2026_Shared.Enum.EnumEstadoTurno estado, [FromQuery] bool confirmarSobrescritura = false)
         {
             try
             {
                 if (!await PuedeGestionarTurno(id)) return Forbid();
-                var actualizado = await repositorio.CambiarEstadoTurno(
-                    id,
-                    estado
-                );
+                var actualizado = await RegistrarCambioConUsuario(() => confirmarSobrescritura
+                    ? repositorio.CambiarEstadoTurno(id, estado, true)
+                    : repositorio.CambiarEstadoTurno(id, estado));
 
                 if (!actualizado)
                 {
@@ -712,17 +790,41 @@ namespace CentroSenderos_2026_Server.Controllers
             }
         }
 
+        [HttpPut("{turnoId:int}/asistencias-pendientes")]
+        public async Task<IActionResult> RegistrarAsistenciasPendientes(int turnoId, [FromBody] int[] pacientesEsperados)
+        {
+            try
+            {
+                if (!await PuedeGestionarTurno(turnoId)) return Forbid();
+                if (pacientesEsperados is null || pacientesEsperados.Length == 0)
+                    return BadRequest(new RespuestaDTO { mensaje = "No hay asistencias pendientes para registrar." });
+                var actualizado = await RegistrarCambioConUsuario(() =>
+                    repositorio.RegistrarAsistenciasPendientes(turnoId, pacientesEsperados));
+                if (!actualizado) return NotFound();
+                return Ok(new RespuestaDTO { mensaje = "Asistencias pendientes registradas." });
+            }
+            catch (ApplicationException ex)
+            {
+                return BadRequest(new RespuestaDTO { mensaje = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return ErrorInterno(ex, "registrar asistencias pendientes",
+                    "No pudimos guardar las asistencias. Intentá nuevamente.");
+            }
+        }
+
         [HttpPut("{turnoId:int}/pacientes/{pacienteId:int}/asistencia")]
         public async Task<IActionResult> CambiarAsistenciaPaciente(int turnoId, int pacienteId, [FromBody] TurnoPacienteAsistenciaDTO dto)
         {
             try
             {
                 if (!await PuedeGestionarTurno(turnoId)) return Forbid();
-                var actualizado = await repositorio.CambiarAsistenciaPaciente(
+                var actualizado = await RegistrarCambioConUsuario(() => repositorio.CambiarAsistenciaPaciente(
                     turnoId,
                     pacienteId,
                     dto.Asistencia
-                );
+                ));
 
                 if (!actualizado)
                 {
