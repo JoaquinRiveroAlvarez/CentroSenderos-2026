@@ -911,7 +911,7 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                 if (libre is null)
                     continue;
 
-                huecos.Add(new(fecha, TimeOnly.FromDateTime(inicio), libre.Id, libre.Tipo));
+                huecos.Add(new(fecha, TimeOnly.FromDateTime(inicio), TimeOnly.FromDateTime(fin), libre.Id, libre.Tipo));
                 if (huecos.Count == limiteSugerencias)
                     break;
             }

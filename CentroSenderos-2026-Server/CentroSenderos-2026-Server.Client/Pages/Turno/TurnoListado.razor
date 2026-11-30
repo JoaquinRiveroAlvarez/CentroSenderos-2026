@@ -1093,7 +1093,11 @@
             </div>
 
             <ProximosHorarios Url="@UrlProximosHuecosReprogramacion(turnoSeleccionado.Id)"
-                              Ocupado="GuardandoDetalle" AlElegir="ElegirHuecoReprogramacion" />
+                              Ocupado="GuardandoDetalle"
+                              HoraReferencia="@(TimeOnly.TryParse(horaReprogramacion, out var horaReferencia)
+                                  ? horaReferencia : TimeOnly.FromDateTime(turnoSeleccionado.FechaInicio))"
+                              ConsultorioReferenciaId="@(consultorioDestinoReprogramacion?.Id ?? turnoSeleccionado.TipoConsultorioId)"
+                              AlElegir="ElegirHuecoReprogramacion" />
 
             @if (cargandoHorariosReprogramacion)
             {

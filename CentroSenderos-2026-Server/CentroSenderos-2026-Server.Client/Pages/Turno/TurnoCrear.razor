@@ -707,7 +707,8 @@
                     </div>
 
                     <ProximosHorarios Url="@UrlProximosHuecos" Ocupado="@(guardando || consultandoHorarios)"
-                                      AlElegir="ElegirHueco" />
+                                      HoraReferencia="@(modelo.Hora != TimeOnly.MinValue ? modelo.Hora : (TimeOnly?)null)"
+                                              ConsultorioReferenciaId="@modelo.TipoConsultorioId" AlElegir="ElegirHueco" />
 
                     @if (horaSugeridaAgenda is { } horaAgenda && !consultandoHorarios && string.IsNullOrEmpty(horaSeleccionada))
                     {

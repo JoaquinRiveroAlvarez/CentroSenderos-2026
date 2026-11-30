@@ -669,7 +669,8 @@
                         @if (!modelo.ModificarTodaLaSerie)
                         {
                             <ProximosHorarios Url="@UrlProximosHuecos" Ocupado="@(OperacionEnCurso || consultandoHorarios)"
-                                              AlElegir="ElegirHueco" />
+                                              HoraReferencia="@(modelo.Hora != TimeOnly.MinValue ? modelo.Hora : (TimeOnly?)null)"
+                                              ConsultorioReferenciaId="@modelo.TipoConsultorioId" AlElegir="ElegirHueco" />
                         }
 
                         @if (consultandoHorarios)

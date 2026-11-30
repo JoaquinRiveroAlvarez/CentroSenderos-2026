@@ -171,4 +171,28 @@
     cursor: default;
 }
 
+.proximos-huecos-resultados button .proximos-huecos-comparacion {
+    margin-top: 4px;
+    color: #435c3d;
+    font-weight: 650;
+}
+
+.proximos-huecos-ampliar {
+    justify-self: start;
+    padding: 4px 0;
+    border: 0;
+    background: transparent;
+    color: #435c3d;
+    font: inherit;
+    font-size: .8rem;
+    font-weight: 650;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.proximos-huecos-ampliar:disabled {
+    opacity: .65;
+    cursor: default;
+}
+
 /* #endregion */
