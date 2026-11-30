@@ -1089,7 +1089,7 @@
                             {
                                 <article class="historial-asistencias-item" @key="movimiento.Id">
                                     <div class="historial-asistencias-cabecera">
-                                        <strong>@(turnoSeleccionado.PacientesDetalle.FirstOrDefault(p => p.PacienteId == movimiento.PacienteId)?.NombrePaciente ?? $"Paciente #{movimiento.PacienteId}")</strong>
+                                        <strong>@(movimiento.NombrePaciente ?? turnoSeleccionado.PacientesDetalle.FirstOrDefault(p => p.PacienteId == movimiento.PacienteId)?.NombrePaciente ?? "Paciente no disponible")</strong>
                                         <time>@TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.SpecifyKind(movimiento.FechaUtc, DateTimeKind.Utc), "America/Argentina/Cordoba").ToString("dd/MM/yyyy HH:mm")</time>
                                     </div>
                                     <span class="historial-asistencias-origen">@(movimiento.Origen == "Automatico" ? "Cierre automático · Sistema" : movimiento.Origen == "Estructural" ? "Cambio de participantes" : "Registro manual")</span>
@@ -1100,7 +1100,7 @@
                                     </div>
                                     @if (movimiento.Origen != "Automatico")
                                     {
-                                        <small>Responsable: @(movimiento.UsuarioId is null ? "No identificado" : $"Usuario {movimiento.UsuarioId}")</small>
+                                        <small>Responsable: @(movimiento.NombreResponsable ?? "No identificado")</small>
                                     }
                                 </article>
                             }
