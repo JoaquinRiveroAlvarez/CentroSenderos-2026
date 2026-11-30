@@ -2707,7 +2707,27 @@
 }
 
     .detalle-estado-mensaje.es-error {
-        color: #a33131;
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 13px 15px;
+        border: 1px solid #e5b9b5;
+        border-left: 4px solid #a33131;
+        border-radius: 9px;
+        background: #fff2ef;
+        color: #8d2929;
+        font-size: 0.88rem;
+        line-height: 1.5;
+    }
+
+    .detalle-estado-mensaje.es-error > i {
+        font-size: 1.15rem;
+        flex-shrink: 0;
+    }
+
+    .detalle-estado-mensaje.es-error strong {
+        display: block;
+        margin-bottom: 3px;
     }
 
 .detalle-estado-opcion:hover:not(:disabled) {
