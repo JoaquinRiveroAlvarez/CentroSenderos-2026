@@ -790,6 +790,30 @@ namespace CentroSenderos_2026_Server.Controllers
             }
         }
 
+        [HttpPut("{turnoId:int}/asistencias-pendientes")]
+        public async Task<IActionResult> RegistrarAsistenciasPendientes(int turnoId, [FromBody] int[] pacientesEsperados)
+        {
+            try
+            {
+                if (!await PuedeGestionarTurno(turnoId)) return Forbid();
+                if (pacientesEsperados is null || pacientesEsperados.Length == 0)
+                    return BadRequest(new RespuestaDTO { mensaje = "No hay asistencias pendientes para registrar." });
+                var actualizado = await RegistrarCambioConUsuario(() =>
+                    repositorio.RegistrarAsistenciasPendientes(turnoId, pacientesEsperados));
+                if (!actualizado) return NotFound();
+                return Ok(new RespuestaDTO { mensaje = "Asistencias pendientes registradas." });
+            }
+            catch (ApplicationException ex)
+            {
+                return BadRequest(new RespuestaDTO { mensaje = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return ErrorInterno(ex, "registrar asistencias pendientes",
+                    "No pudimos guardar las asistencias. Intentá nuevamente.");
+            }
+        }
+
         [HttpPut("{turnoId:int}/pacientes/{pacienteId:int}/asistencia")]
         public async Task<IActionResult> CambiarAsistenciaPaciente(int turnoId, int pacienteId, [FromBody] TurnoPacienteAsistenciaDTO dto)
         {
