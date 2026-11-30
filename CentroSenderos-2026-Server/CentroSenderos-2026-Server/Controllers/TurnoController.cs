@@ -420,7 +420,7 @@ namespace CentroSenderos_2026_Server.Controllers
         [HttpGet("ProximosHuecos")]
         public async Task<ActionResult<List<HuecoTurnoDTO>>> GetProximosHuecos(
             DateOnly fecha, int tipoTurnoId, int consultorioId,
-            [FromQuery] List<int> profesionalIds, [FromQuery] List<int> pacienteIds, int? turnoIdExcluir = null, string? franja = null)
+            [FromQuery] List<int> profesionalIds, [FromQuery] List<int> pacienteIds, int? turnoIdExcluir = null, string? franja = null, TimeOnly? horaReferencia = null)
         {
             try
             {
@@ -428,7 +428,7 @@ namespace CentroSenderos_2026_Server.Controllers
                     return Forbid();
 
                 return Ok(await repositorio.BuscarProximosHuecos(fecha, tipoTurnoId,
-                    profesionalIds, pacienteIds, consultorioId, turnoIdExcluir, franja));
+                    profesionalIds, pacienteIds, consultorioId, turnoIdExcluir, franja, horaReferencia));
             }
             catch (ApplicationException ex)
             {
@@ -443,14 +443,14 @@ namespace CentroSenderos_2026_Server.Controllers
 
         [HttpGet("{id:int}/reprogramacion/proximos-huecos")]
         public async Task<ActionResult<List<HuecoTurnoDTO>>> GetHuecosReprogramacion(
-            int id, DateOnly fecha, int? consultorioDestinoId, string? franja = null)
+            int id, DateOnly fecha, int? consultorioDestinoId, string? franja = null, TimeOnly? horaReferencia = null)
         {
             try
             {
                 if (!await PuedeGestionarTurno(id))
                     return NotFound();
 
-                return Ok(await repositorio.BuscarHuecosReprogramacion(id, fecha, consultorioDestinoId, franja));
+                return Ok(await repositorio.BuscarHuecosReprogramacion(id, fecha, consultorioDestinoId, franja, horaReferencia));
             }
             catch (ApplicationException ex)
             {

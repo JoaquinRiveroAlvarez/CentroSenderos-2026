@@ -1096,11 +1096,12 @@
     private List<HorarioTurnoDTO> horarios = new();
     private string urlConsultaHorarios = string.Empty;
     private bool horariosConsultados;
-    private string? UrlProximosHuecos => TipoActual is not null && modelo.TipoConsultorioId > 0 &&
+    private string? UrlProximosHuecos => TipoActual is not null &&
         modelo.ProfesionalIds.Count > 0 && SeleccionPacientesValida
         ? $"api/turno/ProximosHuecos?fecha={modelo.Fecha:yyyy-MM-dd}&tipoTurnoId={modelo.TipoTurnoId}&consultorioId={modelo.TipoConsultorioId}" +
             string.Concat(modelo.ProfesionalIds.Select(id => $"&profesionalIds={id}")) +
-            string.Concat(modelo.PacienteIds.Select(id => $"&pacienteIds={id}"))
+            string.Concat(modelo.PacienteIds.Select(id => $"&pacienteIds={id}")) +
+            (modelo.Hora != TimeOnly.MinValue ? $"&horaReferencia={modelo.Hora:HH:mm}" : string.Empty)
         : null;
 
     private int versionConsultaHorarios;
@@ -1719,9 +1720,10 @@
 
     private async Task ElegirHueco(HuecoTurnoDTO hueco)
     {
-        if (guardando || consultandoHorarios || hueco.ConsultorioId != modelo.TipoConsultorioId)
+        if (guardando || consultandoHorarios || !consultorios.Any(c => c.Id == hueco.ConsultorioId))
             return;
 
+        modelo.TipoConsultorioId = hueco.ConsultorioId;
         modelo.Fecha = hueco.Fecha.ToDateTime(TimeOnly.MinValue);
         mesCalendario = new DateTime(hueco.Fecha.Year, hueco.Fecha.Month, 1);
         calendarioAbierto = false;

@@ -11,8 +11,8 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
         Task<List<TurnoListadoDTO>> SelectListaTurnos(); // Para listados
         Task<int> InsertarTurno(TurnoDTO dto);
         Task<List<HuecoTurnoDTO>> BuscarProximosHuecos(DateOnly fecha, int tipoTurnoId,
-            List<int> profesionalIds, List<int> pacienteIds, int consultorioId, int? turnoIdExcluir = null, string? franja = null);
-        Task<List<HuecoTurnoDTO>> BuscarHuecosReprogramacion(int id, DateOnly fecha, int? consultorioDestinoId, string? franja = null);
+            List<int> profesionalIds, List<int> pacienteIds, int consultorioId, int? turnoIdExcluir = null, string? franja = null, TimeOnly? horaReferencia = null);
+        Task<List<HuecoTurnoDTO>> BuscarHuecosReprogramacion(int id, DateOnly fecha, int? consultorioDestinoId, string? franja = null, TimeOnly? horaReferencia = null);
         Task<List<HorarioTurnoDTO>> HorariosReprogramacion(int id, DateOnly fecha, TimeOnly? hora = null, int? consultorioDestinoId = null);
         Task<DateTime?> ReprogramarTurno(int id, TurnoReprogramacionDTO cambio);
         Task<bool> ActualizarTurno(int id, TurnoDTO dto);

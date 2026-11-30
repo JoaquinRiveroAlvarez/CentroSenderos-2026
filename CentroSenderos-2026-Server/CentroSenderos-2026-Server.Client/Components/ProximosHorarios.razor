@@ -31,7 +31,7 @@
         }
         @if (Url is null)
         {
-            <p>Elegí el consultorio, el tipo de turno y los participantes requeridos.</p>
+            <p>Elegí el tipo de turno y los participantes requeridos.</p>
         }
         @if (!string.IsNullOrEmpty(mensajeHuecos))
         {
@@ -116,8 +116,8 @@
                 mensajeHuecos = respuesta.ObtenerError();
             else if (proximosHuecos.Count == 0)
                 mensajeHuecos = franja is null
-                    ? "No encontramos horarios disponibles en este consultorio para la fecha seleccionada."
-                    : $"No encontramos horarios de {Franjas.First(opcion => opcion.Valor == franja).Etiqueta.ToLowerInvariant()} en este consultorio para la fecha seleccionada.";
+                    ? "No encontramos horarios disponibles para la fecha seleccionada."
+                    : $"No encontramos horarios de {Franjas.First(opcion => opcion.Valor == franja).Etiqueta.ToLowerInvariant()} para la fecha seleccionada.";
         }
         catch
         {

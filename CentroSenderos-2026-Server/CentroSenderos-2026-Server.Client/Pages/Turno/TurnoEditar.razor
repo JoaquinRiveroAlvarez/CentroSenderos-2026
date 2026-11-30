@@ -1838,19 +1838,21 @@
         await CargarHorasDisponibles();
     }
 
-    private string? UrlProximosHuecos => TipoActual is not null && modelo.TipoConsultorioId > 0 &&
+    private string? UrlProximosHuecos => TipoActual is not null &&
         modelo.ProfesionalIds.Count > 0 && SeleccionPacientesValida
         ? $"api/turno/ProximosHuecos?fecha={modelo.Fecha:yyyy-MM-dd}&tipoTurnoId={modelo.TipoTurnoId}&consultorioId={modelo.TipoConsultorioId}&turnoIdExcluir={id}" +
             string.Concat(modelo.ProfesionalIds.Select(profesionalId => $"&profesionalIds={profesionalId}")) +
-            string.Concat(modelo.PacienteIds.Select(pacienteId => $"&pacienteIds={pacienteId}"))
+            string.Concat(modelo.PacienteIds.Select(pacienteId => $"&pacienteIds={pacienteId}")) +
+            (modelo.Hora != TimeOnly.MinValue ? $"&horaReferencia={modelo.Hora:HH:mm}" : string.Empty)
         : null;
 
     private async Task ElegirHueco(HuecoTurnoDTO hueco)
     {
         if (OperacionEnCurso || consultandoHorarios || modelo.ModificarTodaLaSerie ||
-            hueco.ConsultorioId != modelo.TipoConsultorioId)
+            !consultorios.Any(c => c.Id == hueco.ConsultorioId))
             return;
 
+        modelo.TipoConsultorioId = hueco.ConsultorioId;
         modelo.Fecha = hueco.Fecha.ToDateTime(TimeOnly.MinValue);
         mesCalendario = new DateTime(hueco.Fecha.Year, hueco.Fecha.Month, 1);
         calendarioAbierto = false;

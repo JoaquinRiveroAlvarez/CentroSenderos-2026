@@ -818,7 +818,7 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
         }
 
         public async Task<List<HuecoTurnoDTO>> BuscarProximosHuecos(DateOnly fecha, int tipoTurnoId,
-            List<int> profesionalIds, List<int> pacienteIds, int consultorioId, int? turnoIdExcluir = null, string? franja = null)
+            List<int> profesionalIds, List<int> pacienteIds, int consultorioId, int? turnoIdExcluir = null, string? franja = null, TimeOnly? horaReferencia = null)
         {
             var tipo = await context.TipoTurnos.FirstOrDefaultAsync(t =>
                 t.Id == tipoTurnoId && t.EstadoRegistro == EnumEstadoRegistro.activo);
@@ -828,22 +828,23 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                 throw new ApplicationException("Seleccioná los participantes requeridos para buscar horarios.");
 
             return await BuscarHuecos(fecha, TimeSpan.FromMinutes(tipo.DuracionMinutos),
-                consultorioId, profesionalIds, pacienteIds, turnoIdExcluir, franja);
+                consultorioId, profesionalIds, pacienteIds, turnoIdExcluir, franja, horaReferencia);
         }
 
-        public async Task<List<HuecoTurnoDTO>> BuscarHuecosReprogramacion(int id, DateOnly fecha, int? consultorioDestinoId, string? franja = null)
+        public async Task<List<HuecoTurnoDTO>> BuscarHuecosReprogramacion(int id, DateOnly fecha, int? consultorioDestinoId, string? franja = null, TimeOnly? horaReferencia = null)
         {
             var turno = await CargarTurnoParaReprogramar(id)
                 ?? throw new ApplicationException("El turno ya no está reservado.");
-            var consultorioId = await ResolverConsultorioReprogramacion(turno, consultorioDestinoId);
+            var consultorioId = consultorioDestinoId ?? turno.TipoConsultorioId;
 
             return await BuscarHuecos(fecha, turno.FechaFin - turno.FechaInicio, consultorioId,
                 turno.TurnoProfesionales.Select(p => p.ProfesionalId).ToList(), PacientesActivos(turno), id, franja,
-                consultorioId == turno.TipoConsultorioId ? turno.FechaInicio : null);
+                horaReferencia ?? TimeOnly.FromDateTime(turno.FechaInicio), turno.FechaInicio, turno.TipoConsultorioId);
         }
 
         private async Task<List<HuecoTurnoDTO>> BuscarHuecos(DateOnly fecha, TimeSpan duracion, int consultorioId,
-            List<int> profesionalIds, List<int> pacienteIds, int? turnoIdExcluir, string? franja, DateTime? inicioOriginal = null)
+            List<int> profesionalIds, List<int> pacienteIds, int? turnoIdExcluir, string? franja, TimeOnly? horaReferencia,
+            DateTime? inicioOriginal = null, int? consultorioOriginalId = null)
         {
             var (horaDesde, horaHasta) = franja switch
             {
@@ -862,26 +863,55 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
             if (ultimoInicioFranja <= ahora || cierreAgenda - apertura < duracion)
                 return [];
 
-            var consultorio = await context.TipoConsultorios
-                .Where(c => c.Id == consultorioId && c.EstadoRegistro == EnumEstadoRegistro.activo)
-                .Select(c => c.Tipo).SingleOrDefaultAsync();
-            if (consultorio is null)
-                throw new ApplicationException("Elegí un consultorio activo para buscar horarios.");
+            var consultorios = await context.TipoConsultorios
+                .Where(c => c.EstadoRegistro == EnumEstadoRegistro.activo)
+                .OrderByDescending(c => c.Id == consultorioId).ThenBy(c => c.Tipo).ThenBy(c => c.Id)
+                .Select(c => new { c.Id, c.Tipo }).ToListAsync();
+            var idsConsultorios = consultorios.Select(c => c.Id).ToList();
 
-            var ocupacion = await ConsultarTurnosQueBloquean(consultorioId, profesionalIds, pacienteIds)
-                .Where(t => t.Id != turnoIdExcluir && t.FechaInicio < cierreAgenda && t.FechaFin > apertura)
-                .Select(t => new { t.FechaInicio, t.FechaFin }).ToListAsync();
+            var ocupacion = await context.Turnos
+                .Where(t => t.EstadoRegistro == EnumEstadoRegistro.activo &&
+                    t.EstadoTurno != EnumEstadoTurno.cancelado && (!turnoIdExcluir.HasValue || t.Id != turnoIdExcluir.Value) &&
+                    t.FechaInicio < cierreAgenda && t.FechaFin > apertura)
+                .Select(t => new
+                {
+                    t.TipoConsultorioId, t.FechaInicio, t.FechaFin,
+                    BloqueaParticipantes = t.TurnoProfesionales.Any(p => profesionalIds.Contains(p.ProfesionalId)) ||
+                        t.TurnoPacientes.Any(p => pacienteIds.Contains(p.PacienteId))
+                })
+                .Where(t => idsConsultorios.Contains(t.TipoConsultorioId) || t.BloqueaParticipantes)
+                .ToListAsync();
+
+            var porConsultorio = ocupacion.ToLookup(t => t.TipoConsultorioId);
+            var porParticipantes = ocupacion.Where(t => t.BloqueaParticipantes).ToList();
+            var referencia = horaReferencia is { } hora
+                ? fecha.ToDateTime(hora, DateTimeKind.Utc)
+                : apertura;
+
+            var inicios = new List<DateTime>();
+            for (var inicio = apertura; inicio <= ultimoInicioFranja; inicio = inicio.AddMinutes(15))
+                inicios.Add(inicio);
+            if (referencia >= apertura && referencia <= ultimoInicioFranja &&
+                referencia.Ticks % TimeSpan.TicksPerMinute == 0 && !inicios.Contains(referencia))
+                inicios.Add(referencia);
 
             var huecos = new List<HuecoTurnoDTO>();
-            for (var inicio = apertura;
-                inicio <= ultimoInicioFranja && cierreAgenda - inicio >= duracion;
-                inicio = inicio.AddMinutes(5))
+            foreach (var inicio in inicios.OrderBy(i => (i - referencia).Duration()).ThenBy(i => i))
             {
-                var fin = inicio + duracion;
-                if (inicio <= ahora || inicio == inicioOriginal || ocupacion.Any(t => t.FechaInicio < fin && t.FechaFin > inicio))
+                if (inicio <= ahora || cierreAgenda - inicio < duracion)
                     continue;
 
-                huecos.Add(new(fecha, TimeOnly.FromDateTime(inicio), consultorioId, consultorio));
+                var fin = inicio + duracion;
+                if (porParticipantes.Any(t => t.FechaInicio < fin && t.FechaFin > inicio))
+                    continue;
+
+                var libre = consultorios.FirstOrDefault(c =>
+                    (inicio != inicioOriginal || c.Id != consultorioOriginalId) &&
+                    !porConsultorio[c.Id].Any(t => t.FechaInicio < fin && t.FechaFin > inicio));
+                if (libre is null)
+                    continue;
+
+                huecos.Add(new(fecha, TimeOnly.FromDateTime(inicio), libre.Id, libre.Tipo));
                 if (huecos.Count == limiteSugerencias)
                     break;
             }
