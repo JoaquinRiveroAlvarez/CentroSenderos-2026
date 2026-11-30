@@ -185,17 +185,28 @@
 
             </div>
 
-            <section class="filtros-agenda" aria-label="Filtros de turnos">
-                <header class="filtros-cabecera">
-                    <div>
-                        <span class="filtros-titulo">Filtrar turnos</span>
-                        <p>Combiná opciones para encontrar un turno.</p>
-                    </div>
+            @if (!cargando && vistaAmpliada && !vistaSemanal && ConsultoriosVisibles.Count > 0)
+            {
+                <div class="agenda-atajos" role="group" aria-label="Atajos de horario de la agenda">
+                    <button type="button" class="agenda-atajo-ahora" @onclick="IrAHoraActualAgenda">
+                        <i class="bi bi-clock" aria-hidden="true"></i> Ahora
+                    </button>
+                    <button type="button" title="Ir a las 08:00" @onclick="() => horaPendienteAgenda = 8">Mañana</button>
+                    <button type="button" title="Ir a las 14:00" @onclick="() => horaPendienteAgenda = 14">Siesta</button>
+                    <button type="button" title="Ir a las 17:00" @onclick="() => horaPendienteAgenda = 17">Tarde</button>
+                </div>
+            }
+
+            <details class="filtros-agenda">
+                <summary class="filtros-cabecera">
+                    <i class="bi bi-funnel" aria-hidden="true"></i>
+                    <span class="filtros-titulo">Filtros</span>
                     @if (CantidadFiltrosActivos > 0)
                     {
                         <span class="filtros-activos" aria-label="@($"{CantidadFiltrosActivos} filtros activos")">@CantidadFiltrosActivos</span>
                     }
-                </header>
+                    <i class="bi bi-chevron-down filtros-flecha" aria-hidden="true"></i>
+                </summary>
                 <div class="filtros-campos">
                     <SelectorConBusqueda Id="filtroConsultoriosTurno" Etiqueta="Consultorio"
                                          Placeholder="Todos" MostrarOpcionTodos="true"
@@ -233,7 +244,7 @@
                     </button>
                     <p>@(CantidadFiltrosActivos == 0 ? "Mostrando todos los turnos." : "Los filtros se combinan entre sí.")</p>
                 </footer>
-            </section>
+            </details>
 
         </aside>
 
@@ -359,14 +370,6 @@
                     }
                     else
                     {
-                        <div class="agenda-atajos" role="group" aria-label="Atajos de horario de la agenda">
-                            <button type="button" @onclick="IrAHoraActualAgenda">
-                                <i class="bi bi-clock" aria-hidden="true"></i> Ahora
-                            </button>
-                            <button type="button" title="Ir a las 08:00" @onclick="() => horaPendienteAgenda = 8">Mañana</button>
-                            <button type="button" title="Ir a las 17:00" @onclick="() => horaPendienteAgenda = 17">Tarde</button>
-                        </div>
-
                         <div class="grilla-agenda-scroll" @ref="grillaAgenda">
 
                             <div class="grilla-agenda"
