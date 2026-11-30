@@ -3865,3 +3865,70 @@
 .historial-asistencia-valor.ausente { background: #f8e5e2; color: #a33131; }
 .historial-asistencia-valor.pendiente { background: #eeebe5; color: #625d54; }
 /* #endregion */
+
+
+/* #region Resumen de asistencias grupales */
+.asistencia-resumen-grupal {
+    display: grid;
+    gap: 10px;
+    padding: 12px;
+    margin: 8px 0 12px;
+    border: 1px solid #e7e3dc;
+    border-radius: 10px;
+    background: #faf8f5;
+    min-width: 0;
+}
+.asistencia-resumen-cabecera {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 4px 10px;
+    color: #303b30;
+    font-size: .85rem;
+}
+.asistencia-resumen-cabecera > span {
+    color: #62685e;
+    font-size: .76rem;
+    font-variant-numeric: tabular-nums;
+}
+.asistencia-resumen-barra {
+    display: flex;
+    height: 8px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: #dcd7cd;
+}
+.asistencia-resumen-barra > span {
+    flex-basis: 0;
+    min-width: 0;
+}
+.asistencia-resumen-presente { background: #647b5b; }
+.asistencia-resumen-ausente { background: #bd6565; }
+.asistencia-resumen-pendiente { background: #dcd7cd; }
+.asistencia-resumen-contadores {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+}
+.asistencia-resumen-contador {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 9px 4px;
+    border-radius: 8px;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+.asistencia-resumen-contador > strong {
+    font-size: 1.25rem;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+}
+.asistencia-resumen-contador > span { font-size: .72rem; }
+.asistencia-resumen-contador.presente { background: #dfe5dc; color: #40583b; }
+.asistencia-resumen-contador.ausente { background: #f8e5e2; color: #a33131; }
+.asistencia-resumen-contador.pendiente { background: #eeebe5; color: #625d54; }
+/* #endregion */
