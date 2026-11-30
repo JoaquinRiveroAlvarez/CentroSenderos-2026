@@ -12,9 +12,18 @@
 
 <div class="agenda-page" inert="@(mostrarReprogramacion || mostrarBusquedaTurno)">
 
-    @if (!string.IsNullOrEmpty(mensajeReprogramacionAgenda))
+    @if (turnoActualizadoAgenda is { } turnoActualizado && !mostrarDetalle)
     {
-        <AvisoSenderos Exito="true" Titulo="Turno reprogramado" Mensaje="@mensajeReprogramacionAgenda" />
+        <div class="agenda-confirmacion-cambio">
+            <AvisoSenderos Exito="true" Titulo="@(turnoReprogramadoAgenda ? "Turno reprogramado" : "Turno actualizado")"
+                          Mensaje="@MensajeNuevoHorario(turnoActualizado)" />
+            <button type="button" class="btn-buscar-turno" @onclick="() => VerCambioEnAgenda(turnoActualizado)">
+                @(CoincideFiltrosDeTurno(turnoActualizado) ? "Ver en agenda" : "Abrir detalle")
+            </button>
+            <button type="button" class="busqueda-turno-cerrar" aria-label="Cerrar aviso" @onclick="() => turnoActualizadoAgenda = null">
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
+            </button>
+        </div>
     }
     else if (mostrarMensajeResultado && Estado == "creado")
     {
@@ -1481,6 +1490,27 @@
             .ToList();
     }
 
+    private static string MensajeNuevoHorario(TurnoListadoDTO turno) =>
+        $"{turno.FechaInicio:dd/MM/yyyy} a las {turno.FechaInicio:HH:mm} · {turno.NombreTipoConsultorio}";
+
+    private void VerCambioEnAgenda(TurnoListadoDTO turno)
+    {
+        if (CoincideFiltrosDeTurno(turno))
+        {
+            SeleccionarFecha(turno.FechaInicio);
+            MostrarVistaAmpliada();
+            if (!EstaEnHorarioDeGrilla(turno) ||
+                !ConsultoriosVisibles.Any(consultorio => consultorio.Id == turno.TipoConsultorioId))
+                MostrarVistaLista();
+
+            turnoPendienteAgenda = turno.Id;
+        }
+        else
+        {
+            AbrirDetalle(turno);
+        }
+    }
+
     private void IrATurnoEncontrado(TurnoListadoDTO turno)
     {
         CerrarBusquedaTurno();
@@ -1498,7 +1528,11 @@
     private bool enfocarBotonReprogramacion;
     private bool enfocarAgendaReprogramacion;
     private ElementReference barraAgenda;
-    private string mensajeReprogramacionAgenda = string.Empty;
+    private TurnoListadoDTO? turnoActualizadoAgenda;
+    private bool turnoReprogramadoAgenda;
+    private int? turnoPendienteResaltar;
+    private int? turnoActualizadoDesdeUrl;
+    private string? posicionPendienteAgenda;
     private int versionReprogramacion;
     private ElementReference tituloReprogramacion;
     private ElementReference botonAbrirReprogramacion;
@@ -1807,6 +1841,11 @@
         PrestacionesDesdeUrl = Leer("prestaciones");
         EstadosDesdeUrl = Leer("estados");
         Estado = Leer("estado");
+        posicionPendienteAgenda = Leer("posicion");
+        turnoActualizadoDesdeUrl = int.TryParse(Leer("turnoActualizado"), out var turnoActualizadoId)
+            ? turnoActualizadoId : null;
+        turnoActualizadoAgenda = null;
+        turnoReprogramadoAgenda = false;
 
         DetalleTurnoId = int.TryParse(
             Leer("detalle"),
@@ -2381,23 +2420,19 @@
         }
     }
 
-    private void IrAEditar(int id)
+    private async Task IrAEditar(int id) => await NavegarAEditar(id, "volverAVista");
+
+    private async Task NavegarAEditar(int id, string regreso)
     {
         if (GuardandoDetalle)
-        {
             return;
-        }
 
+        moduloAgenda ??= await JS.InvokeAsync<IJSObjectReference>("import", "./Pages/Turno/TurnoListado.razor.js");
+        var posicion = await moduloAgenda.InvokeAsync<string>("leerPosicion", grillaAgenda);
         var vistaOrigen = ObtenerVistaActual();
         var fechaOrigen = fechaSeleccionada.ToString("yyyy-MM-dd");
-
-        Nav.NavigateTo(
-            $"/turnos/editar/{id}" +
-            "?volverAVista=true" +
-            $"&vistaOrigen={vistaOrigen}" +
-            $"&fechaOrigen={fechaOrigen}" +
-            ObtenerFiltrosActualesParaUrl()
-        );
+        Nav.NavigateTo($"/turnos/editar/{id}?{regreso}=true&vistaOrigen={vistaOrigen}&fechaOrigen={fechaOrigen}" +
+            $"&posicion={Uri.EscapeDataString(posicion)}" + ObtenerFiltrosActualesParaUrl());
     }
 
     private void AbrirDetalle(TurnoListadoDTO turno)
@@ -2536,7 +2571,7 @@
 
         TerminarArrastre();
         LimpiarReprogramacion();
-        mensajeReprogramacionAgenda = string.Empty;
+        turnoActualizadoAgenda = null;
         turnoSeleccionado = turno;
         await AbrirReprogramacion(inicio, consultorio);
     }
@@ -2722,14 +2757,12 @@
                 turno.TipoConsultorioId = destino.Id;
                 turno.NombreTipoConsultorio = destino.Nombre;
             }
-            SeleccionarFecha(turno.FechaInicio);
-            var mensaje = $"Nuevo horario: {turno.FechaInicio:dd/MM/yyyy} a las {turno.FechaInicio:HH:mm}." +
-                (destino is not null ? $" Consultorio: {destino.Nombre}." : string.Empty);
             CerrarReprogramacion();
+            turnoActualizadoAgenda = turno;
+            turnoReprogramadoAgenda = true;
+            turnoPendienteResaltar = turno.Id;
             if (mostrarDetalle)
-                mensajeReprogramacion = mensaje;
-            else
-                mensajeReprogramacionAgenda = mensaje;
+                mensajeReprogramacion = MensajeNuevoHorario(turno);
         }
         catch
         {
@@ -2799,23 +2832,10 @@
         }
     }
 
-    private void EditarTurnoSeleccionado()
+    private async Task EditarTurnoSeleccionado()
     {
-        if (GuardandoDetalle || turnoSeleccionado is null)
-        {
-            return;
-        }
-
-        var vistaOrigen = ObtenerVistaActual();
-        var fechaOrigen = fechaSeleccionada.ToString("yyyy-MM-dd");
-
-        Nav.NavigateTo(
-            $"/turnos/editar/{turnoSeleccionado.Id}" +
-            "?volverADetalle=true" +
-            $"&vistaOrigen={vistaOrigen}" +
-            $"&fechaOrigen={fechaOrigen}" +
-            ObtenerFiltrosActualesParaUrl()
-        );
+        if (turnoSeleccionado is { } turno)
+            await NavegarAEditar(turno.Id, "volverADetalle");
     }
 
     private void DuplicarTurnoSeleccionado()
@@ -3006,11 +3026,47 @@
             await botonBuscarTurno.FocusAsync(preventScroll: true);
         }
 
+        if (!cargando && (posicionPendienteAgenda is not null || turnoActualizadoDesdeUrl is not null))
+        {
+            var posicion = posicionPendienteAgenda;
+            var idActualizado = turnoActualizadoDesdeUrl;
+            posicionPendienteAgenda = null;
+            turnoActualizadoDesdeUrl = null;
+
+            if (posicion is not null)
+            {
+                moduloAgenda ??= await JS.InvokeAsync<IJSObjectReference>("import", "./Pages/Turno/TurnoListado.razor.js");
+                await moduloAgenda.InvokeVoidAsync("restaurarPosicion", grillaAgenda, posicion);
+            }
+
+            if (idActualizado is int id)
+            {
+                turnoActualizadoAgenda = listaTurnos.FirstOrDefault(turno => turno.Id == id);
+                turnoPendienteResaltar = turnoActualizadoAgenda?.Id;
+                if (turnoActualizadoAgenda is not null)
+                    StateHasChanged();
+            }
+        }
+
         if (turnoPendienteAgenda is int turnoId)
         {
             turnoPendienteAgenda = null;
             moduloAgenda ??= await JS.InvokeAsync<IJSObjectReference>("import", "./Pages/Turno/TurnoListado.razor.js");
-            await moduloAgenda.InvokeVoidAsync("desplazarATurno", grillaAgenda, turnoId);
+            if (vistaAmpliada && !vistaSemanal)
+                await moduloAgenda.InvokeVoidAsync("desplazarATurno", grillaAgenda, turnoId);
+            else
+                await moduloAgenda.InvokeVoidAsync("desplazarEnListado", contenidoAgenda, turnoId,
+                    fechaSeleccionada.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+
+            if (turnoActualizadoAgenda?.Id == turnoId)
+                turnoPendienteResaltar = turnoId;
+        }
+
+        if (turnoPendienteResaltar is int turnoResaltado && !mostrarDetalle)
+        {
+            turnoPendienteResaltar = null;
+            moduloAgenda ??= await JS.InvokeAsync<IJSObjectReference>("import", "./Pages/Turno/TurnoListado.razor.js");
+            await moduloAgenda.InvokeVoidAsync("resaltarTurno", contenidoAgenda, turnoResaltado);
         }
 
         if (horaPendienteAgenda is int hora)

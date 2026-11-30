@@ -38,3 +38,25 @@ export function desplazarEnListado(contenido, turnoId, fecha) {
         behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth"
     });
 }
+
+export function leerPosicion(grilla) {
+    return [grilla?.scrollLeft ?? 0, grilla?.scrollTop ?? 0, window.scrollX, window.scrollY]
+        .map(Math.round).join(",");
+}
+
+export function restaurarPosicion(grilla, posicion) {
+    const valores = posicion.split(",").map(Number);
+    if (valores.length !== 4 || !valores.every(Number.isFinite)) return;
+
+    const [left, top, paginaX, paginaY] = valores;
+    grilla?.scrollTo({ left, top, behavior: "instant" });
+    window.scrollTo({ left: paginaX, top: paginaY, behavior: "instant" });
+}
+
+export function resaltarTurno(contenido, turnoId) {
+    const tarjeta = contenido?.querySelector(`[data-turno-agenda="${turnoId}"], [data-turno-listado="${turnoId}"]`);
+    if (!tarjeta) return;
+
+    tarjeta.classList.add("turno-resaltado");
+    setTimeout(() => tarjeta.classList.remove("turno-resaltado"), 2800);
+}

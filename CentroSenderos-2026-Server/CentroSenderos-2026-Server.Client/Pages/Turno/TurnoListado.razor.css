@@ -3754,3 +3754,32 @@
     filter: brightness(.94);
 }
 /* #endregion */
+
+/* #region Confirmación de cambios en Agenda */
+.agenda-confirmacion-cambio {
+    position: fixed;
+    z-index: 100;
+    inset-inline-end: 16px;
+    inset-block-end: 16px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 8px;
+    width: min(390px, calc(100% - 32px));
+    padding: 10px;
+    border: 1px solid #d9e0d6;
+    border-radius: 12px;
+    background: #faf8f5;
+    box-shadow: 0 6px 24px rgb(31 39 28 / 16%);
+}
+
+.agenda-confirmacion-cambio .busqueda-turno-cerrar {
+    grid-column: 2;
+    grid-row: 1;
+}
+
+.turno-resaltado {
+    outline: 3px solid #718969;
+    outline-offset: -3px;
+}
+/* #endregion */
