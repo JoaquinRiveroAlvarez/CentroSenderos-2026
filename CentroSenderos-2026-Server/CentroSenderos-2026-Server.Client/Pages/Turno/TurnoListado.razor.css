@@ -4001,3 +4001,60 @@
     cursor: pointer;
 }
 /* #endregion */
+
+
+/* #region Asistencias rápidas en agenda */
+.asistencia-agenda-acceso {
+    z-index: 5;
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-end;
+    pointer-events: none;
+    padding: 3px;
+    min-width: 0;
+}
+.asistencia-agenda-acceso > button {
+    pointer-events: auto;
+    border: 1px solid #dfe5dc;
+    border-radius: 6px;
+    background: #faf8f5;
+    color: #556f4f;
+    width: 26px;
+    height: 26px;
+    cursor: pointer;
+}
+.asistencia-agenda-acceso > button[aria-expanded="true"] {
+    background: #556f4f;
+    color: #fff;
+}
+.asistencia-agenda-panel {
+    display: grid;
+    gap: 10px;
+    padding: 12px;
+    border: 1px solid #dfe5dc;
+    border-radius: 10px;
+    background: #faf8f5;
+    color: #303b30;
+    max-height: 260px;
+    overflow-y: auto;
+}
+.asistencia-agenda-panel > header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+.asistencia-agenda-panel > header > div { display: grid; gap: 4px; }
+.asistencia-agenda-panel > header span { font-size: .78rem; color: #62685e; }
+.asistencia-agenda-paciente {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    border-top: 1px solid #e7e3dc;
+    padding-top: 8px;
+    font-size: .82rem;
+}
+.asistencia-agenda-acceso > button:focus-visible { outline: 2px solid #556f4f; outline-offset: 2px; }
+/* #endregion */
