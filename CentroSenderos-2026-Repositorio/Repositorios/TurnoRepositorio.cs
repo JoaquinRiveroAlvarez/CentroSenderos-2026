@@ -2189,33 +2189,41 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                 }
             }
 
-            turno.EstadoTurno = estado;
-
-            // Si hay un único paciente, sincronizar su asistencia.
             var pacientesActivos = turno.TurnoPacientes
                 .Where(p => p.EstadoRegistro == EnumEstadoRegistro.activo)
                 .ToList();
 
-            if (pacientesActivos.Count == 1)
+            if (estado == EnumEstadoTurno.cancelado &&
+                pacientesActivos.Any(p => p.Asistencia.HasValue))
             {
-                var paciente = pacientesActivos[0];
-
-                if (estado == EnumEstadoTurno.ausente)
-                {
-                    paciente.Asistencia = EnumAsistenciaPaciente.ausente;
-                }
-                else if (estado == EnumEstadoTurno.atendido)
-                {
-                    paciente.Asistencia = EnumAsistenciaPaciente.asistio;
-                }
-                else if (estado == EnumEstadoTurno.reservado)
-                {
-                    paciente.Asistencia = null;
-                }
+                throw new ApplicationException(
+                    "No podés cancelar este turno mientras tenga asistencias registradas.");
             }
 
-            // Con varios pacientes no se modifica la asistencia individual.
-            // Cancelar tampoco registra una ausencia.
+            if (estado == EnumEstadoTurno.ausente &&
+                pacientesActivos.Any(p => p.Asistencia == EnumAsistenciaPaciente.asistio))
+            {
+                throw new ApplicationException(
+                    "Este turno tiene pacientes que asistieron. Corregí sus asistencias antes de marcarlo como Ausente.");
+            }
+
+            if ((estado == EnumEstadoTurno.atendido || estado == EnumEstadoTurno.ausente) &&
+                pacientesActivos.Any(p => !p.Asistencia.HasValue) &&
+                turno.FechaInicio > HoraActualAgenda())
+            {
+                throw new ApplicationException(
+                    "Podés registrar asistencias a partir del horario de inicio del turno.");
+            }
+
+            turno.EstadoTurno = estado;
+
+            foreach (var paciente in pacientesActivos)
+            {
+                if (estado == EnumEstadoTurno.ausente)
+                    paciente.Asistencia = EnumAsistenciaPaciente.ausente;
+                else if (estado == EnumEstadoTurno.atendido && !paciente.Asistencia.HasValue)
+                    paciente.Asistencia = EnumAsistenciaPaciente.asistio;
+            }
 
             await context.SaveChangesAsync();
 
