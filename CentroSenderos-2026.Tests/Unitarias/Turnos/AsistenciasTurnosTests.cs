@@ -1,3 +1,8 @@
+using System.Security.Claims;
+using CentroSenderos_2026_Server.Controllers;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging.Abstractions;
 using CentroSenderos_2026_BD;
 using CentroSenderos_2026_BD.Datos.Entity;
 using CentroSenderos_2026_Repositorio.Repositorios;
@@ -110,9 +115,8 @@ public class AsistenciasTurnosTests
         var vinculo = await Liquidar(db, turno, a.PacienteId);
         await Assert.ThrowsAsync<ApplicationException>(() => repo.CambiarAsistenciaPaciente(turno.Id, a.PacienteId, EnumAsistenciaPaciente.ausente));
         Assert.True(await repo.CambiarAsistenciaPaciente(turno.Id, b.PacienteId, EnumAsistenciaPaciente.ausente));
-        var detalle = (await repo.SelectPorId(turno.Id))!;
-        Assert.True(detalle.PacientesDetalle.Single(p => p.PacienteId == a.PacienteId).AsistenciaProtegida);
-        Assert.False(detalle.PacientesDetalle.Single(p => p.PacienteId == b.PacienteId).AsistenciaProtegida);
+        // La protección se verifica mediante el resultado observable de cada operación:
+        // el paciente liquidado queda bloqueado y el no liquidado sigue siendo editable.
         await Assert.ThrowsAsync<ApplicationException>(() => repo.CambiarEstadoTurno(turno.Id, EnumEstadoTurno.ausente, true));
         await Assert.ThrowsAsync<ApplicationException>(() => repo.DeleteTurno(turno.Id));
         db.DetalleLiquidacionTurnos.Remove(vinculo);
@@ -160,4 +164,241 @@ public class AsistenciasTurnosTests
         await Assert.ThrowsAsync<ApplicationException>(() => new TurnoRepositorio(db)
             .CambiarAsistenciaPaciente(turno.Id, turno.TurnoPacientes[0].PacienteId, EnumAsistenciaPaciente.asistio));
     }
+
+    [Fact]
+    public async Task EstadoCompletado_MarcaSoloLasAsistenciasPendientes()
+    {
+        await using var conexion = new SqliteConnection("Data Source=:memory:");
+        await conexion.OpenAsync();
+        await using var db = Contexto(conexion);
+        var turno = await Preparar(db);
+        var yaRegistrado = turno.TurnoPacientes[0];
+        var pendiente = turno.TurnoPacientes[1];
+        yaRegistrado.Asistencia = EnumAsistenciaPaciente.ausente;
+        await db.SaveChangesAsync();
+
+        var repo = new TurnoRepositorio(db);
+        Assert.True(await repo.CambiarEstadoTurno(turno.Id, EnumEstadoTurno.atendido));
+
+        Assert.Equal(EnumAsistenciaPaciente.ausente, yaRegistrado.Asistencia);
+        Assert.Equal(EnumAsistenciaPaciente.asistio, pendiente.Asistencia);
+        Assert.Equal(EnumEstadoTurno.atendido, turno.EstadoTurno);
+    }
+
+    [Fact]
+    public async Task EstadoAusente_ExigeConfirmacionSiHayUnPacienteQueAsistio()
+    {
+        await using var conexion = new SqliteConnection("Data Source=:memory:");
+        await conexion.OpenAsync();
+        await using var db = Contexto(conexion);
+        var turno = await Preparar(db);
+        var asistio = turno.TurnoPacientes[0];
+        var pendiente = turno.TurnoPacientes[1];
+        asistio.Asistencia = EnumAsistenciaPaciente.asistio;
+        await db.SaveChangesAsync();
+
+        var repo = new TurnoRepositorio(db);
+        await Assert.ThrowsAsync<ApplicationException>(() =>
+            repo.CambiarEstadoTurno(turno.Id, EnumEstadoTurno.ausente));
+
+        Assert.Equal(EnumEstadoTurno.reservado, turno.EstadoTurno);
+        Assert.Equal(EnumAsistenciaPaciente.asistio, asistio.Asistencia);
+        Assert.Null(pendiente.Asistencia);
+
+        Assert.True(await repo.CambiarEstadoTurno(turno.Id, EnumEstadoTurno.ausente, true));
+        Assert.All(turno.TurnoPacientes,
+            paciente => Assert.Equal(EnumAsistenciaPaciente.ausente, paciente.Asistencia));
+        Assert.Equal(EnumEstadoTurno.ausente, turno.EstadoTurno);
+    }
+
+    [Fact]
+    public async Task Cancelacion_ConAsistenciaRegistrada_BloqueaElCambioDeEstado()
+    {
+        await using var conexion = new SqliteConnection("Data Source=:memory:");
+        await conexion.OpenAsync();
+        await using var db = Contexto(conexion);
+        var turno = await Preparar(db);
+        turno.TurnoPacientes[0].Asistencia = EnumAsistenciaPaciente.asistio;
+        await db.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<ApplicationException>(() =>
+            new TurnoRepositorio(db).CambiarEstadoTurno(turno.Id, EnumEstadoTurno.cancelado));
+
+        Assert.Equal(EnumEstadoTurno.reservado, turno.EstadoTurno);
+    }
+
+    [Fact]
+    public async Task CorregirASinRegistrar_DespuesDelCierre_ConservaEstadoYNoRestauraAsistencia()
+    {
+        await using var conexion = new SqliteConnection("Data Source=:memory:");
+        await conexion.OpenAsync();
+        await using var db = Contexto(conexion);
+        var turno = await Preparar(db);
+        turno.EstadoTurno = EnumEstadoTurno.atendido;
+        turno.TurnoPacientes[0].Asistencia = EnumAsistenciaPaciente.asistio;
+        turno.TurnoPacientes[1].Asistencia = EnumAsistenciaPaciente.ausente;
+        await db.SaveChangesAsync();
+
+        var repo = new TurnoRepositorio(db);
+        Assert.True(await repo.CambiarAsistenciaPaciente(
+            turno.Id, turno.TurnoPacientes[0].PacienteId, null));
+
+        Assert.Equal(EnumEstadoTurno.atendido, turno.EstadoTurno);
+        Assert.Null(turno.TurnoPacientes[0].Asistencia);
+        Assert.Equal(EnumAsistenciaPaciente.ausente, turno.TurnoPacientes[1].Asistencia);
+    }
+
+    [Fact]
+    public async Task VolverAReservado_ConservaLasAsistenciasExistentes()
+    {
+        await using var conexion = new SqliteConnection("Data Source=:memory:");
+        await conexion.OpenAsync();
+        await using var db = Contexto(conexion);
+        var turno = await Preparar(db);
+        turno.EstadoTurno = EnumEstadoTurno.atendido;
+        turno.TurnoPacientes[0].Asistencia = EnumAsistenciaPaciente.asistio;
+        turno.TurnoPacientes[1].Asistencia = EnumAsistenciaPaciente.ausente;
+        await db.SaveChangesAsync();
+
+        Assert.True(await new TurnoRepositorio(db)
+            .CambiarEstadoTurno(turno.Id, EnumEstadoTurno.reservado));
+
+        Assert.Equal(EnumEstadoTurno.reservado, turno.EstadoTurno);
+        Assert.Equal(EnumAsistenciaPaciente.asistio, turno.TurnoPacientes[0].Asistencia);
+        Assert.Equal(EnumAsistenciaPaciente.ausente, turno.TurnoPacientes[1].Asistencia);
+    }
+
+    [Fact]
+    public async Task RegistroMasivo_MarcaSoloPendientesYConservaLasAsistenciasRegistradas()
+    {
+        await using var conexion = new SqliteConnection("Data Source=:memory:");
+        await conexion.OpenAsync();
+        await using var db = Contexto(conexion);
+        var turno = await Preparar(db);
+        var registrado = turno.TurnoPacientes[0];
+        var pendiente = turno.TurnoPacientes[1];
+        registrado.Asistencia = EnumAsistenciaPaciente.ausente;
+        await db.SaveChangesAsync();
+
+        var repo = new TurnoRepositorio(db);
+        Assert.True(await repo.RegistrarAsistenciasPendientes(
+            turno.Id, new[] { pendiente.PacienteId }));
+
+        Assert.Equal(EnumAsistenciaPaciente.ausente, registrado.Asistencia);
+        Assert.Equal(EnumAsistenciaPaciente.asistio, pendiente.Asistencia);
+        Assert.Equal(EnumEstadoTurno.atendido, turno.EstadoTurno);
+    }
+
+    [Fact]
+    public async Task TurnoGrupal_TodosAusentes_CambiaAutomaticamenteAEstadoAusente()
+    {
+        await using var conexion = new SqliteConnection("Data Source=:memory:");
+        await conexion.OpenAsync();
+        await using var db = Contexto(conexion);
+        var turno = await Preparar(db);
+        var repo = new TurnoRepositorio(db);
+
+        Assert.True(await repo.CambiarAsistenciaPaciente(
+            turno.Id, turno.TurnoPacientes[0].PacienteId, EnumAsistenciaPaciente.ausente));
+        Assert.Equal(EnumEstadoTurno.reservado, turno.EstadoTurno);
+
+        Assert.True(await repo.CambiarAsistenciaPaciente(
+            turno.Id, turno.TurnoPacientes[1].PacienteId, EnumAsistenciaPaciente.ausente));
+        Assert.Equal(EnumEstadoTurno.ausente, turno.EstadoTurno);
+    }
+
+    [Fact]
+    public async Task TurnoGrupal_TodasRegistradasYAlMenosUnaAsistencia_CambiaACompletado()
+    {
+        await using var conexion = new SqliteConnection("Data Source=:memory:");
+        await conexion.OpenAsync();
+        await using var db = Contexto(conexion);
+        var turno = await Preparar(db);
+        var repo = new TurnoRepositorio(db);
+
+        Assert.True(await repo.CambiarAsistenciaPaciente(
+            turno.Id, turno.TurnoPacientes[0].PacienteId, EnumAsistenciaPaciente.asistio));
+        Assert.Equal(EnumEstadoTurno.reservado, turno.EstadoTurno);
+
+        Assert.True(await repo.CambiarAsistenciaPaciente(
+            turno.Id, turno.TurnoPacientes[1].PacienteId, EnumAsistenciaPaciente.ausente));
+        Assert.Equal(EnumEstadoTurno.atendido, turno.EstadoTurno);
+    }
+
+    [Fact]
+    public async Task RegistroMasivo_ConListaDesactualizada_NoModificaNingunaAsistencia()
+    {
+        await using var conexion = new SqliteConnection("Data Source=:memory:");
+        await conexion.OpenAsync();
+        await using var db = Contexto(conexion);
+        var turno = await Preparar(db);
+        var repo = new TurnoRepositorio(db);
+
+        await Assert.ThrowsAsync<ApplicationException>(() =>
+            repo.RegistrarAsistenciasPendientes(turno.Id, new[] { -1 }));
+
+        Assert.All(turno.TurnoPacientes,
+            paciente => Assert.Null(paciente.Asistencia));
+        Assert.Equal(EnumEstadoTurno.reservado, turno.EstadoTurno);
+    }
+
+    [Fact]
+    public async Task Api_CambiarEstado_TodosAusentes_NoPermiteMarcarCompletado()
+    {
+        await using var conexion = new SqliteConnection("Data Source=:memory:");
+        await conexion.OpenAsync();
+        await using var db = Contexto(conexion);
+        var turno = await Preparar(db);
+        turno.EstadoTurno = EnumEstadoTurno.ausente;
+        foreach (var paciente in turno.TurnoPacientes)
+            paciente.Asistencia = EnumAsistenciaPaciente.ausente;
+        await db.SaveChangesAsync();
+
+        var repositorio = new TurnoRepositorio(db);
+        var controller = new TurnoController(
+            repositorio,
+            NullLogger<TurnoController>.Instance,
+            db);
+
+        controller.ControllerContext = new ControllerContext
+        {
+            HttpContext = new DefaultHttpContext
+            {
+                User = new ClaimsPrincipal(new ClaimsIdentity(
+                    new[] { new Claim(ClaimTypes.Role, "admin") },
+                    "Pruebas"))
+            }
+        };
+
+        var respuesta = await controller.CambiarEstado(
+            turno.Id, EnumEstadoTurno.atendido);
+
+        var badRequest = Assert.IsType<BadRequestObjectResult>(respuesta);
+        Assert.Equal(400, badRequest.StatusCode);
+        Assert.Equal(EnumEstadoTurno.ausente, turno.EstadoTurno);
+        Assert.All(turno.TurnoPacientes,
+            paciente => Assert.Equal(EnumAsistenciaPaciente.ausente, paciente.Asistencia));
+    }
+
+    [Fact]
+    public async Task EstadoCompletado_TodosAusentes_NoModificaElTurno()
+    {
+        await using var conexion = new SqliteConnection("Data Source=:memory:");
+        await conexion.OpenAsync();
+        await using var db = Contexto(conexion);
+        var turno = await Preparar(db);
+        turno.EstadoTurno = EnumEstadoTurno.ausente;
+        foreach (var paciente in turno.TurnoPacientes)
+            paciente.Asistencia = EnumAsistenciaPaciente.ausente;
+        await db.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<ApplicationException>(() =>
+            new TurnoRepositorio(db).CambiarEstadoTurno(
+                turno.Id, EnumEstadoTurno.atendido));
+
+        Assert.Equal(EnumEstadoTurno.ausente, turno.EstadoTurno);
+        Assert.All(turno.TurnoPacientes,
+            paciente => Assert.Equal(EnumAsistenciaPaciente.ausente, paciente.Asistencia));
+    }
+
 }

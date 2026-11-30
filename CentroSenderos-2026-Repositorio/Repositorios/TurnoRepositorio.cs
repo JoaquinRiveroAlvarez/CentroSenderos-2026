@@ -1784,6 +1784,14 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                 throw new ApplicationException("No podés cancelar este turno mientras tenga asistencias registradas.");
             if (inicio != turno.FechaInicio && inicio > HoraActualAgenda() && pacientes.Any(p => p.Asistencia.HasValue))
                 throw new ApplicationException("No podés mover un turno con asistencias registradas a un horario futuro.");
+            var incorporaPacientesNuevos = pacienteIds.Any(id =>
+                pacientes.All(p => p.PacienteId != id));
+            if (estado == EnumEstadoTurno.atendido && pacientes.Count > 0 &&
+                !incorporaPacientesNuevos &&
+                pacientes.All(p => p.Asistencia == EnumAsistenciaPaciente.ausente))
+                throw new ApplicationException(
+                    "Todos los pacientes figuran como ausentes. Revisá las asistencias antes de marcar el turno como Completado.");
+
             if (estado == turno.EstadoTurno)
                 return;
             if (estado == EnumEstadoTurno.ausente && pacientes.Any(p => p.Asistencia == EnumAsistenciaPaciente.asistio))
@@ -2380,6 +2388,13 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
             {
                 throw new ApplicationException(
                     "No podés cancelar este turno mientras tenga asistencias registradas.");
+            }
+
+            if (estado == EnumEstadoTurno.atendido && pacientesActivos.Count > 0 &&
+                pacientesActivos.All(p => p.Asistencia == EnumAsistenciaPaciente.ausente))
+            {
+                throw new ApplicationException(
+                    "Todos los pacientes figuran como ausentes. Revisá las asistencias antes de marcar el turno como Completado.");
             }
 
             if (estado == EnumEstadoTurno.ausente && !confirmarSobrescritura &&

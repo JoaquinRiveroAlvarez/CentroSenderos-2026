@@ -27,6 +27,25 @@ BaseDePruebas y ConexionTests conservan el host autorizado en la ejecución orig
 
 No guardar contraseñas, cookies ni cadenas de conexión en archivos versionados.
 
+## Ejecución con .NET 10
+
+La raíz del repositorio configura Microsoft Testing Platform mediante `global.json`.
+Esto evita invocar el destino VSTest, que no es compatible con xUnit v3/MTP v2 en .NET 10.
+
+Para ejecutar las pruebas unitarias de Turnos:
+
+```powershell
+dotnet test .\\CentroSenderos-2026.Tests\\CentroSenderos-2026.Tests.csproj --filter-namespace CentroSenderos_2026.Tests.Unitarias.Turnos
+```
+
+Para ejecutar las pruebas de integración de Turnos contra la base exclusiva de testing:
+
+```powershell
+dotnet test .\\CentroSenderos-2026.Tests\\CentroSenderos-2026.Tests.csproj --filter-namespace CentroSenderos_2026.Tests.Integracion.Turnos
+```
+
+Las pruebas de integración requieren configurar `ConnectionStrings:TestingConnection` en los secretos locales y tener aplicadas las migraciones de testing. No deben ejecutarse contra producción.
+
 ## Ejecución
 
 1. Restaurar y compilar la solución.
