@@ -209,12 +209,15 @@
                         }
                         <i class="bi bi-chevron-down filtros-flecha" aria-hidden="true"></i>
                     </button>
-                    <button type="button" class="btn-limpiar-filtros"
-                            aria-label="Limpiar filtros y volver a ahora" title="Limpiar filtros y volver a ahora"
-                            @onclick="LimpiarFiltrosYVolverAAhora">
-                        <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
-                        Limpiar
-                    </button>
+                    @if (CantidadFiltrosActivos > 0)
+                    {
+                        <button type="button" class="btn-limpiar-filtros"
+                                aria-label="Limpiar filtros y volver a ahora" title="Limpiar filtros y volver a ahora"
+                                @onclick="LimpiarFiltrosYVolverAAhora">
+                            <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+                            Limpiar
+                        </button>
+                    }
                 </div>
                 <div id="filtros-turnos" hidden="@(!filtrosAbiertos)">
                     <div class="filtros-campos">
@@ -282,6 +285,7 @@
                     @foreach (var dia in DiasDeLaSemana)
                     {
                         var turnosDia = ObtenerTurnosDelDia(dia);
+                        var aviso = MensajeTurnosOcultos(dia, turnosDia.Count);
 
                         <section class="dia-semana">
 
@@ -308,13 +312,15 @@
 
                             </header>
 
-                            @if (turnosDia.Count == 0)
+                            @AvisoTurnosOcultos(aviso)
+
+                            @if (turnosDia.Count == 0 && aviso is null)
                             {
                                 <div class="dia-semana-vacio">
                                     Sin turnos programados
                                 </div>
                             }
-                            else
+                            else if (turnosDia.Count > 0)
                             {
                                 <div class="lista-turnos">
 
@@ -357,6 +363,9 @@
                         }
 
                     </div>
+
+                    @{ var turnosGrilla = TurnosGrilla; }
+                    @AvisoTurnosOcultos(MensajeTurnosOcultos(fechaSeleccionada, turnosGrilla.Count, soloGrilla: true))
 
                     @if (ConsultoriosVisibles.Count == 0)
                     {
@@ -479,7 +488,7 @@
                             </div>
                         }
 
-                        @foreach (var turno in TurnosGrilla)
+                        @foreach (var turno in turnosGrilla)
                         {
                             <button type="button"
                                     class="@ObtenerClaseTurnoGrilla(turno)"
@@ -569,10 +578,14 @@
 
             <h2>No encontramos turnos</h2>
 
-            <p>
-                No hay turnos para esta fecha con los filtros seleccionados.
-                Podés restaurar los filtros o crear un turno nuevo.
-            </p>
+            @if (MensajeTurnosOcultos(fechaSeleccionada, 0) is { } aviso)
+            {
+                @AvisoTurnosOcultos(aviso)
+            }
+            else
+            {
+                <p>No hay turnos programados para esta fecha.</p>
+            }
 
             <button type="button"
                     class="btn-nuevo-turno"
@@ -585,6 +598,8 @@
     else
     {
         <div class="agenda-contenido">
+
+            @AvisoTurnosOcultos(MensajeTurnosOcultos(fechaSeleccionada, TurnosDelDia.Count))
 
             <div class="resumen-dia">
                 <span>
@@ -1439,18 +1454,7 @@
     [SupplyParameterFromQuery(Name = "pacientes")]
     public string? PacientesDesdeUrl { get; set; }
 
-    private List<TurnoListadoDTO> TurnosDelDia =>
-        listaTurnos
-            .Where(turno =>
-                turno.FechaInicio.Date == fechaSeleccionada.Date &&
-                EstaConsultorioSeleccionado(turno.TipoConsultorioId) &&
-                EstaTipoSeleccionado(turno.TipoTurnoId) &&
-                EstaProfesionalSeleccionado(turno) &&
-                EstaPacienteSeleccionado(turno) &&
-                CoincideFiltrosAdicionales(turno)
-            )
-            .OrderBy(turno => turno.FechaInicio)
-            .ToList();
+    private List<TurnoListadoDTO> TurnosDelDia => ObtenerTurnosDelDia(fechaSeleccionada);
 
     private List<OpcionFiltro> ConsultoriosVisibles =>
         ConsultoriosDisponibles
@@ -1459,13 +1463,39 @@
             )
             .ToList();
 
-    private List<TurnoListadoDTO> TurnosGrilla =>
-        TurnosDelDia
-            .Where(turno =>
-                turno.FechaInicio.TimeOfDay >= new TimeSpan(8, 0, 0) &&
-                turno.FechaInicio.TimeOfDay < new TimeSpan(20, 0, 0)
-            )
-            .ToList();
+    private List<TurnoListadoDTO> TurnosGrilla => TurnosDelDia.Where(EstaEnHorarioDeGrilla).ToList();
+
+    private static bool EstaEnHorarioDeGrilla(TurnoListadoDTO turno) =>
+        turno.FechaInicio.Hour is >= 8 and < 20;
+
+    private string? MensajeTurnosOcultos(DateTime dia, int visibles, bool soloGrilla = false)
+    {
+        if (CantidadFiltrosActivos == 0)
+            return null;
+
+        var total = listaTurnos.Count(turno => turno.FechaInicio.Date == dia.Date &&
+            (!soloGrilla || EstaEnHorarioDeGrilla(turno)));
+
+        if (visibles >= total)
+            return null;
+
+        if (visibles > 0)
+            return $"Mostrando {visibles} de {total} turnos.";
+
+        return total == 1
+            ? "Hay 1 turno para este día. No coincide con los filtros."
+            : $"Hay {total} turnos para este día. Ninguno coincide con los filtros.";
+    }
+
+    private RenderFragment AvisoTurnosOcultos(string? mensaje) => @<text>
+        @if (mensaje is not null)
+        {
+            <div class="aviso-filtros-turnos" role="status">
+                <i class="bi bi-funnel" aria-hidden="true"></i>
+                <span>@mensaje</span>
+            </div>
+        }
+    </text>;
 
     private DateTime InicioSemana
     {

@@ -527,6 +527,19 @@
         outline-offset: 2px;
     }
 
+.aviso-filtros-turnos {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-block: 0 8px;
+    padding: 8px 12px;
+    border: 1px solid #ebd7bf;
+    border-radius: 8px;
+    background: #fbefe1;
+    color: #704925;
+    font-size: 12px;
+}
+
 .filtros-estado {
     margin: 12px 0 0;
     color: #87907c;
