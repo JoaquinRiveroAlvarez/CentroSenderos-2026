@@ -146,6 +146,26 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                             relacion.Pacientes.TipoDiagnosticos != null
                                 ? relacion.Pacientes.TipoDiagnosticos.Tipo
                                 : null, 
+                            AsistenciaProtegida = context.DetalleLiquidacionTurnos.Any(dt =>
+                                dt.TurnoId == t.Id &&
+                                dt.EstadoRegistro == EnumEstadoRegistro.activo &&
+                                dt.DetalleLiquidacion != null &&
+                                dt.DetalleLiquidacion.EstadoRegistro == EnumEstadoRegistro.activo &&
+                                dt.DetalleLiquidacion.Liquidaciones != null &&
+                                dt.DetalleLiquidacion.Liquidaciones.EstadoRegistro == EnumEstadoRegistro.activo &&
+                                (dt.PacienteId == null || dt.PacienteId == relacion.PacienteId))
+                                || (!context.DetalleLiquidacionTurnos.Any(dt =>
+                                    dt.TurnoId == t.Id &&
+                                    dt.EstadoRegistro == EnumEstadoRegistro.activo &&
+                                    dt.DetalleLiquidacion != null &&
+                                    dt.DetalleLiquidacion.EstadoRegistro == EnumEstadoRegistro.activo &&
+                                    dt.DetalleLiquidacion.Liquidaciones != null &&
+                                    dt.DetalleLiquidacion.Liquidaciones.EstadoRegistro == EnumEstadoRegistro.activo)
+                                    && ((t.Liquidacion != null && t.Liquidacion.EstadoRegistro == EnumEstadoRegistro.activo)
+                                        || (t.DetalleLiquidacion != null &&
+                                            t.DetalleLiquidacion.EstadoRegistro == EnumEstadoRegistro.activo &&
+                                            t.DetalleLiquidacion.Liquidaciones != null &&
+                                            t.DetalleLiquidacion.Liquidaciones.EstadoRegistro == EnumEstadoRegistro.activo))),
                             Asistencia = relacion.Asistencia
                         })
                         .ToList()
@@ -316,6 +336,26 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                             relacion.Pacientes.TipoDiagnosticos != null
                                 ? relacion.Pacientes.TipoDiagnosticos.Tipo
                                 : null,
+                            AsistenciaProtegida = context.DetalleLiquidacionTurnos.Any(dt =>
+                                dt.TurnoId == t.Id &&
+                                dt.EstadoRegistro == EnumEstadoRegistro.activo &&
+                                dt.DetalleLiquidacion != null &&
+                                dt.DetalleLiquidacion.EstadoRegistro == EnumEstadoRegistro.activo &&
+                                dt.DetalleLiquidacion.Liquidaciones != null &&
+                                dt.DetalleLiquidacion.Liquidaciones.EstadoRegistro == EnumEstadoRegistro.activo &&
+                                (dt.PacienteId == null || dt.PacienteId == relacion.PacienteId))
+                                || (!context.DetalleLiquidacionTurnos.Any(dt =>
+                                    dt.TurnoId == t.Id &&
+                                    dt.EstadoRegistro == EnumEstadoRegistro.activo &&
+                                    dt.DetalleLiquidacion != null &&
+                                    dt.DetalleLiquidacion.EstadoRegistro == EnumEstadoRegistro.activo &&
+                                    dt.DetalleLiquidacion.Liquidaciones != null &&
+                                    dt.DetalleLiquidacion.Liquidaciones.EstadoRegistro == EnumEstadoRegistro.activo)
+                                    && ((t.Liquidacion != null && t.Liquidacion.EstadoRegistro == EnumEstadoRegistro.activo)
+                                        || (t.DetalleLiquidacion != null &&
+                                            t.DetalleLiquidacion.EstadoRegistro == EnumEstadoRegistro.activo &&
+                                            t.DetalleLiquidacion.Liquidaciones != null &&
+                                            t.DetalleLiquidacion.Liquidaciones.EstadoRegistro == EnumEstadoRegistro.activo))),
                             Asistencia = relacion.Asistencia
                         })
                         .ToList()
