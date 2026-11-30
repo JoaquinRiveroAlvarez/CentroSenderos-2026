@@ -384,6 +384,35 @@
 
                     @{ var turnosGrilla = TurnosGrilla; }
                     @AvisoTurnosOcultos(MensajeTurnosOcultos(fechaSeleccionada, turnosGrilla.Count, soloGrilla: true))
+                    @if (turnosGrilla.FirstOrDefault(t => t.Id == turnoAsistenciaAgendaId) is { } turnoRapido)
+                    {
+                        <aside class="asistencia-agenda-panel" aria-label="Asistencias rápidas">
+                            <header>
+                                <div><strong>Asistencias · @turnoRapido.FechaInicio.ToString("HH:mm")</strong>
+                                    <span>@ObtenerTextoPacientes(turnoRapido) · @turnoRapido.NombreTipoConsultorio</span></div>
+                                <button type="button" class="detalle-btn-cerrar" disabled="@GuardandoDetalle" @onclick="() => turnoAsistenciaAgendaId = null" aria-label="Cerrar asistencias"><i class="bi bi-x-lg"></i></button>
+                            </header>
+                            @foreach (var paciente in turnoRapido.PacientesDetalle)
+                            {
+                                <div class="asistencia-agenda-paciente" @key="paciente.PacienteId">
+                                    <strong>@paciente.NombrePaciente</strong>
+                                    <div class="asistencia-selector" role="group" aria-label="@($"Asistencia de {paciente.NombrePaciente}")">
+                                        @foreach (var asistencia in opcionesAsistencia)
+                                        {
+                                            <button type="button" class="@($"{ObtenerClaseAsistencia(asistencia)} {(paciente.Asistencia == asistencia ? "activa" : "")}")"
+                                                    aria-pressed="@(paciente.Asistencia == asistencia ? "true" : "false")"
+                                                    disabled="@(GuardandoDetalle || !PuedeRegistrarAgenda(turnoRapido))"
+                                                    @onclick="() => GuardarAsistenciaAgenda(turnoRapido, paciente, asistencia)">@ObtenerTextoAsistencia(asistencia)</button>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                            @if (!string.IsNullOrEmpty(mensajeAsistenciaAgenda))
+                            {
+                                <p class="asistencia-mensaje @(errorAsistenciaAgenda ? "es-error" : "")" role="status">@mensajeAsistenciaAgenda</p>
+                            }
+                        </aside>
+                    }
 
                     @if (ConsultoriosVisibles.Count == 0)
                     {
@@ -579,6 +608,16 @@
                                 </span>
 
                             </button>
+                            @if (PuedeRegistrarAgenda(turno))
+                            {
+                                <div class="asistencia-agenda-acceso" style="@ObtenerPosicionTurno(turno)">
+                                    <button type="button" title="Asistencias" aria-label="@($"Asistencias de {ObtenerTextoPacientes(turno)}")"
+                                            aria-expanded="@(turnoAsistenciaAgendaId == turno.Id ? "true" : "false")"
+                                            disabled="@GuardandoDetalle" @onclick="() => AlternarAsistenciaAgenda(turno)">
+                                        <i class="bi bi-clipboard-check" aria-hidden="true"></i>
+                                    </button>
+                                </div>
+                            }
                         }
 
                     </div>
@@ -1739,6 +1778,64 @@
     private bool errorEstado;
     private string mensajeEstado = string.Empty;
     private bool mostrarConfirmacionCancelacion;
+    private int? turnoAsistenciaAgendaId;
+    private bool guardandoAsistenciaAgenda;
+    private bool errorAsistenciaAgenda;
+    private string mensajeAsistenciaAgenda = string.Empty;
+
+    private static bool PuedeRegistrarAgenda(TurnoListadoDTO turno) =>
+        turno.PacientesDetalle.Count > 0 && turno.EstadoTurno != EnumEstadoTurno.cancelado &&
+        turno.FechaInicio <= HoraActualAgenda();
+
+    private void AlternarAsistenciaAgenda(TurnoListadoDTO turno)
+    {
+        if (GuardandoDetalle || !PuedeRegistrarAgenda(turno)) return;
+        turnoAsistenciaAgendaId = turnoAsistenciaAgendaId == turno.Id ? null : turno.Id;
+        mensajeAsistenciaAgenda = string.Empty;
+        errorAsistenciaAgenda = false;
+    }
+
+    private async Task GuardarAsistenciaAgenda(TurnoListadoDTO turno, TurnoPacienteDetalleDTO paciente, EnumAsistenciaPaciente? asistencia)
+    {
+        if (GuardandoDetalle || !PuedeRegistrarAgenda(turno) || paciente.Asistencia == asistencia) return;
+        guardandoAsistenciaAgenda = true;
+        errorAsistenciaAgenda = false;
+        mensajeAsistenciaAgenda = "Guardando...";
+        var guardado = false;
+        try
+        {
+            var respuesta = await Http.Put<TurnoPacienteAsistenciaDTO, RespuestaDTO>(
+                $"api/turno/{turno.Id}/pacientes/{paciente.PacienteId}/asistencia",
+                new TurnoPacienteAsistenciaDTO { Asistencia = asistencia });
+            if (respuesta.Error)
+            {
+                errorAsistenciaAgenda = true;
+                mensajeAsistenciaAgenda = respuesta.ObtenerError();
+                return;
+            }
+            guardado = true;
+            paciente.Asistencia = asistencia;
+            paciente.AsistenciaAutomatica = false;
+            var actualizado = await Http.Get<TurnoDTO>($"api/turno/{turno.Id}");
+            if (actualizado.Error || actualizado.Respuesta is null)
+            {
+                mensajeAsistenciaAgenda = "Asistencia guardada. Actualizá la agenda para consultar el estado.";
+                return;
+            }
+            if (turno.EstadoTurno != actualizado.Respuesta.EstadoTurno) turno.CierreAutomaticoUtc = null;
+            turno.EstadoTurno = actualizado.Respuesta.EstadoTurno;
+            turno.PacientesDetalle = actualizado.Respuesta.PacientesDetalle;
+            mensajeAsistenciaAgenda = "Asistencia guardada.";
+        }
+        catch
+        {
+            errorAsistenciaAgenda = !guardado;
+            mensajeAsistenciaAgenda = guardado ? "Asistencia guardada. Actualizá la agenda para consultar el estado." :
+                "No pudimos guardar la asistencia. Intentá nuevamente.";
+        }
+        finally { guardandoAsistenciaAgenda = false; }
+    }
+
     private bool mostrarConfirmacionAusencia;
     private bool mostrarConfirmacionMasiva;
     private bool soloAsistenciasPendientes;
@@ -1876,7 +1973,7 @@
         pacienteGuardandoAsistencia.HasValue;
 
     private bool GuardandoDetalle =>
-        guardandoEstado || GuardandoAsistencia || guardandoMasiva ||
+        guardandoEstado || GuardandoAsistencia || guardandoMasiva || guardandoAsistenciaAgenda ||
         cargandoHorariosReprogramacion || guardandoReprogramacion;
 
     private readonly EnumEstadoTurno[] estadosDisponibles =
