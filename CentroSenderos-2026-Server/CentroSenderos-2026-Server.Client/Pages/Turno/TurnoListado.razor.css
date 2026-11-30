@@ -4097,3 +4097,35 @@
 .asistencia-agenda-panel .asistencia-mensaje { font-size: 10px; margin: 3px 0; }
 .asistencia-agenda-acceso > button:focus-visible { outline: 2px solid #556f4f; outline-offset: 2px; }
 /* #endregion */
+
+
+/* #region Indicador de asistencias pendientes */
+.asistencia-agenda-acceso > button.con-pendientes {
+    position: relative;
+    background: #fff4dc;
+    border-color: #d8bb7d;
+    color: #805b20;
+}
+.asistencia-agenda-acceso > button.sin-pendientes {
+    background: #edf3e9;
+    border-color: #c6d5bf;
+    color: #40583b;
+}
+.asistencia-agenda-pendientes {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    min-width: 12px;
+    height: 12px;
+    padding: 0 2px;
+    box-sizing: border-box;
+    border-radius: 5px;
+    background: #805b20;
+    color: #fff;
+    font-size: 8px;
+    font-weight: 700;
+    line-height: 12px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+/* #endregion */
