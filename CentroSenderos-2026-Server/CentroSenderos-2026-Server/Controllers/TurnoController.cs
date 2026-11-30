@@ -635,15 +635,14 @@ namespace CentroSenderos_2026_Server.Controllers
         }
 
         [HttpPut("{id:int}/estado")]
-        public async Task<IActionResult> CambiarEstado(int id, [FromBody] CentroSenderos_2026_Shared.Enum.EnumEstadoTurno estado)
+        public async Task<IActionResult> CambiarEstado(int id, [FromBody] CentroSenderos_2026_Shared.Enum.EnumEstadoTurno estado, [FromQuery] bool confirmarSobrescritura = false)
         {
             try
             {
                 if (!await PuedeGestionarTurno(id)) return Forbid();
-                var actualizado = await repositorio.CambiarEstadoTurno(
-                    id,
-                    estado
-                );
+                var actualizado = confirmarSobrescritura
+                    ? await repositorio.CambiarEstadoTurno(id, estado, true)
+                    : await repositorio.CambiarEstadoTurno(id, estado);
 
                 if (!actualizado)
                 {
