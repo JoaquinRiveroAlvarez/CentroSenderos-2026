@@ -1,0 +1,198 @@
+/* #region Próximos horarios */
+.proximos-huecos {
+    margin-bottom: 16px;
+    border: 1px solid #dce5d8;
+    border-radius: 14px;
+    background: #fbfcf9;
+    box-shadow: 0 2px 6px rgb(53 73 48 / 5%);
+}
+
+.proximos-huecos[open] {
+    border-color: #bfceba;
+    box-shadow: 0 4px 12px rgb(53 73 48 / 8%);
+}
+
+.proximos-huecos summary {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 48px;
+    padding: 8px 12px;
+    border-radius: 13px;
+    color: #3d5337;
+    font-size: .875rem;
+    font-weight: 650;
+    cursor: pointer;
+    list-style: none;
+}
+
+.proximos-huecos summary::-webkit-details-marker {
+    display: none;
+}
+
+.proximos-huecos-icono {
+    position: relative;
+    display: grid;
+    flex: 0 0 32px;
+    height: 32px;
+    place-items: center;
+    border-radius: 9px;
+    background: #e8f0e5;
+    color: #526d4c;
+    font-size: .95rem;
+}
+
+.proximos-huecos-reloj {
+    position: absolute;
+    right: 4px;
+    bottom: 4px;
+    border-radius: 50%;
+    background: #e8f0e5;
+    box-shadow: 0 0 0 1px #e8f0e5;
+    font-size: .625rem;
+    line-height: 1;
+}
+
+.proximos-huecos-chevron {
+    margin-inline-start: auto;
+    color: #647b5b;
+    font-size: .75rem;
+    transition: transform .18s ease;
+}
+
+.proximos-huecos[open] summary {
+    border-radius: 13px 13px 0 0;
+    background: #f1f5ee;
+}
+
+.proximos-huecos[open] .proximos-huecos-chevron {
+    transform: rotate(180deg);
+}
+
+.proximos-huecos-contenido {
+    display: grid;
+    gap: 8px;
+    padding: 12px;
+    border-top: 1px solid #e1e8dd;
+}
+
+.proximos-huecos p {
+    margin: 0;
+    color: #556150;
+    font-size: .8rem;
+    line-height: 1.45;
+}
+
+.proximos-huecos-resultados {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+    gap: 8px;
+}
+
+.proximos-huecos-resultados button {
+    display: grid;
+    align-content: center;
+    gap: 3px;
+    min-width: 0;
+    min-height: 56px;
+    padding: 9px 10px;
+    border: 1px solid #dce5d8;
+    border-radius: 10px;
+    background: #fff;
+    color: #3d5337;
+    text-align: left;
+    font: inherit;
+    font-size: .85rem;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+}
+
+.proximos-huecos-resultados button span {
+    color: #596653;
+    font-size: .75rem;
+}
+
+.proximos-huecos summary:hover,
+.proximos-huecos-resultados button:hover:not(:disabled) {
+    background: #eaf2e7;
+}
+
+.proximos-huecos-resultados button:hover:not(:disabled) {
+    border-color: #9eb69a;
+}
+
+.proximos-huecos summary:focus-visible,
+.proximos-huecos-resultados button:focus-visible {
+    outline: 2px solid #647b5b;
+    outline-offset: 2px;
+}
+
+.proximos-huecos-resultados button:disabled {
+    opacity: .65;
+    cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .proximos-huecos-chevron {
+        transition: none;
+    }
+}
+.proximos-huecos-franjas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.proximos-huecos-franjas button {
+    min-height: 34px;
+    padding: 5px 10px;
+    border: 1px solid #dce5d8;
+    border-radius: 8px;
+    background: #fff;
+    color: #3d5337;
+    font: inherit;
+    font-size: .8rem;
+    cursor: pointer;
+}
+
+.proximos-huecos-franjas button[aria-pressed="true"] {
+    border-color: #556f4f;
+    background: #556f4f;
+    color: #fff;
+}
+
+.proximos-huecos-franjas button:focus-visible {
+    outline: 2px solid #647b5b;
+    outline-offset: 2px;
+}
+
+.proximos-huecos-franjas button:disabled {
+    opacity: .65;
+    cursor: default;
+}
+
+.proximos-huecos-resultados button .proximos-huecos-comparacion {
+    margin-top: 4px;
+    color: #435c3d;
+    font-weight: 650;
+}
+
+.proximos-huecos-ampliar {
+    justify-self: start;
+    padding: 4px 0;
+    border: 0;
+    background: transparent;
+    color: #435c3d;
+    font: inherit;
+    font-size: .8rem;
+    font-weight: 650;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.proximos-huecos-ampliar:disabled {
+    opacity: .65;
+    cursor: default;
+}
+
+/* #endregion */

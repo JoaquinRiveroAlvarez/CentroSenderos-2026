@@ -1,0 +1,173 @@
+@using CentroSenderos_2026_Shared.DTO
+@using System.Globalization
+@inject IHttpServicio Http
+
+<details class="proximos-huecos" open="@mostrarProximosHuecos">
+    <summary @onclick="AlternarProximosHuecos" @onclick:preventDefault="true">
+        <span class="proximos-huecos-icono" aria-hidden="true">
+            <i class="bi bi-calendar3"></i>
+            <i class="bi bi-clock-fill proximos-huecos-reloj"></i>
+        </span>
+        <span>Buscar próximos horarios</span>
+        <i class="bi bi-chevron-down proximos-huecos-chevron" aria-hidden="true"></i>
+    </summary>
+
+    <div class="proximos-huecos-contenido" aria-busy="@buscandoHuecos.ToString().ToLowerInvariant()">
+        @if (Url is not null)
+        {
+            <div class="proximos-huecos-franjas" role="group" aria-label="Franja horaria">
+                @foreach (var franja in Franjas)
+                {
+                    <button type="button" aria-pressed="@(franja.Valor == franjaSeleccionada ? "true" : "false")"
+                            disabled="@Ocupado" @onclick="() => BuscarHuecos(franja.Valor)">
+                        @franja.Etiqueta
+                    </button>
+                }
+            </div>
+        }
+        @if (buscandoHuecos)
+        {
+            <p role="status">Buscando horarios…</p>
+        }
+        @if (Url is null)
+        {
+            <p>Elegí el tipo de turno y los participantes requeridos.</p>
+        }
+        @if (!string.IsNullOrEmpty(mensajeHuecos))
+        {
+            <p role="status">@mensajeHuecos</p>
+            @if (franjaSinResultados)
+            {
+                <button class="proximos-huecos-ampliar" type="button" disabled="@Ocupado"
+                        @onclick="() => BuscarHuecos(null)">Ver todo el día</button>
+            }
+        }
+        @if (proximosHuecos.Count > 0)
+        {
+            <div class="proximos-huecos-resultados" aria-label="Próximos horarios disponibles">
+                @foreach (var hueco in proximosHuecos)
+                {
+                    <button type="button" disabled="@(Ocupado)"
+                            @onclick="() => Elegir(hueco)">
+                        <span>@hueco.Fecha.ToString("ddd dd/MM", CultureInfo.GetCultureInfo("es-AR"))</span>
+                        <strong>@hueco.Hora.ToString("HH:mm") – @hueco.HoraFin.ToString("HH:mm")</strong>
+                        <span>@hueco.Consultorio</span>
+                        @if (HoraReferencia is { } hora)
+                        {
+                            <span class="proximos-huecos-comparacion">@CompararHora(hueco.Hora, hora)</span>
+                            @if (ConsultorioReferenciaId is > 0)
+                            {
+                                <span>@(hueco.ConsultorioId == ConsultorioReferenciaId ? "Mismo consultorio" : "Cambia el consultorio")</span>
+                            }
+                        }
+                    </button>
+                }
+            </div>
+        }
+    </div>
+</details>
+
+@code {
+    [Parameter] public string? Url { get; set; }
+    [Parameter] public bool Ocupado { get; set; }
+    [Parameter] public TimeOnly? HoraReferencia { get; set; }
+    [Parameter] public int? ConsultorioReferenciaId { get; set; }
+    [Parameter] public EventCallback<HuecoTurnoDTO> AlElegir { get; set; }
+
+    private static readonly (string? Valor, string Etiqueta)[] Franjas =
+    [
+        (null, "Todo el día"),
+        ("manana", "Mañana"),
+        ("siesta", "Siesta"),
+        ("tarde", "Tarde")
+    ];
+
+    private string? franjaSeleccionada;
+    private List<HuecoTurnoDTO> proximosHuecos = new();
+    private string mensajeHuecos = string.Empty;
+    private bool buscandoHuecos;
+    private bool franjaSinResultados;
+    private bool mostrarProximosHuecos;
+    private string? urlAnterior;
+    private int versionBusqueda;
+
+    protected override void OnParametersSet()
+    {
+        if (Url == urlAnterior)
+            return;
+
+        urlAnterior = Url;
+        versionBusqueda++;
+        mostrarProximosHuecos = false;
+        buscandoHuecos = false;
+        proximosHuecos.Clear();
+        mensajeHuecos = string.Empty;
+        franjaSinResultados = false;
+    }
+
+    private async Task AlternarProximosHuecos()
+    {
+        mostrarProximosHuecos = !mostrarProximosHuecos;
+        if (mostrarProximosHuecos && !buscandoHuecos)
+            await BuscarHuecos(franjaSeleccionada);
+    }
+
+    private async Task BuscarHuecos(string? franja)
+    {
+        if (Url is null)
+            return;
+
+        franjaSeleccionada = franja;
+        var url = franja is null ? Url : $"{Url}&franja={Uri.EscapeDataString(franja)}";
+        var version = ++versionBusqueda;
+        buscandoHuecos = true;
+        proximosHuecos.Clear();
+        mensajeHuecos = string.Empty;
+        franjaSinResultados = false;
+        try
+        {
+            var respuesta = await Http.Get<List<HuecoTurnoDTO>>(url);
+            if (version != versionBusqueda)
+                return;
+
+            proximosHuecos = respuesta.Respuesta ?? new();
+            if (respuesta.Error)
+                mensajeHuecos = respuesta.ObtenerError();
+            else if (proximosHuecos.Count == 0)
+            {
+                franjaSinResultados = franja is not null;
+                mensajeHuecos = franja is null
+                    ? "No encontramos horarios disponibles para la fecha seleccionada."
+                    : $"No encontramos horarios de {Franjas.First(opcion => opcion.Valor == franja).Etiqueta.ToLowerInvariant()} para la fecha seleccionada.";
+            }
+        }
+        catch
+        {
+            if (version == versionBusqueda)
+                mensajeHuecos = "No pudimos buscar horarios. Intentá nuevamente.";
+        }
+        finally
+        {
+            if (version == versionBusqueda)
+                buscandoHuecos = false;
+        }
+    }
+
+    private static string CompararHora(TimeOnly sugerida, TimeOnly referencia)
+    {
+        var diferencia = (int)(sugerida.ToTimeSpan() - referencia.ToTimeSpan()).TotalMinutes;
+        if (diferencia == 0)
+            return "Misma hora";
+
+        return $"{Math.Abs(diferencia)} min {(diferencia < 0 ? "antes" : "más tarde")}";
+    }
+
+    private async Task Elegir(HuecoTurnoDTO hueco)
+    {
+        if (Ocupado || !proximosHuecos.Contains(hueco))
+            return;
+
+        mostrarProximosHuecos = false;
+        await AlElegir.InvokeAsync(hueco);
+    }
+}

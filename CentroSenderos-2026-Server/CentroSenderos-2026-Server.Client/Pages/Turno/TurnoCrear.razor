@@ -706,6 +706,10 @@
 
                     </div>
 
+                    <ProximosHorarios Url="@UrlProximosHuecos" Ocupado="@(guardando || consultandoHorarios)"
+                                      HoraReferencia="@(modelo.Hora != TimeOnly.MinValue ? modelo.Hora : (TimeOnly?)null)"
+                                              ConsultorioReferenciaId="@modelo.TipoConsultorioId" AlElegir="ElegirHueco" />
+
                     @if (horaSugeridaAgenda is { } horaAgenda && !consultandoHorarios && string.IsNullOrEmpty(horaSeleccionada))
                     {
                         <p class="horarios-vacio" role="status">
@@ -1053,6 +1057,15 @@
     [SupplyParameterFromQuery(Name = "pacientes")]
     public string? PacientesDesdeUrl { get; set; }
 
+    [SupplyParameterFromQuery(Name = "areas")]
+    public string? AreasDesdeUrl { get; set; }
+
+    [SupplyParameterFromQuery(Name = "prestaciones")]
+    public string? PrestacionesDesdeUrl { get; set; }
+
+    [SupplyParameterFromQuery(Name = "estados")]
+    public string? EstadosDesdeUrl { get; set; }
+
     [SupplyParameterFromQuery(Name = "fechaReserva")]
     public string? FechaReserva { get; set; }
 
@@ -1084,6 +1097,14 @@
     private List<HorarioTurnoDTO> horarios = new();
     private string urlConsultaHorarios = string.Empty;
     private bool horariosConsultados;
+    private string? UrlProximosHuecos => TipoActual is not null &&
+        modelo.ProfesionalIds.Count > 0 && SeleccionPacientesValida
+        ? $"api/turno/ProximosHuecos?fecha={modelo.Fecha:yyyy-MM-dd}&tipoTurnoId={modelo.TipoTurnoId}&consultorioId={modelo.TipoConsultorioId}" +
+            string.Concat(modelo.ProfesionalIds.Select(id => $"&profesionalIds={id}")) +
+            string.Concat(modelo.PacienteIds.Select(id => $"&pacienteIds={id}")) +
+            (modelo.Hora != TimeOnly.MinValue ? $"&horaReferencia={modelo.Hora:HH:mm}" : string.Empty)
+        : null;
+
     private int versionConsultaHorarios;
     private bool guardando;
     private bool mostrarSelectorProfesionales;
@@ -1698,6 +1719,19 @@
         await CargarHorasDisponibles();
     }
 
+    private async Task ElegirHueco(HuecoTurnoDTO hueco)
+    {
+        if (guardando || consultandoHorarios || !consultorios.Any(c => c.Id == hueco.ConsultorioId))
+            return;
+
+        modelo.TipoConsultorioId = hueco.ConsultorioId;
+        modelo.Fecha = hueco.Fecha.ToDateTime(TimeOnly.MinValue);
+        mesCalendario = new DateTime(hueco.Fecha.Year, hueco.Fecha.Month, 1);
+        calendarioAbierto = false;
+        horaSugeridaAgenda = hueco.Hora;
+        await CargarHorasDisponibles();
+    }
+
     private async Task CargarHorasDisponibles()
     {
         var versionActual = ++versionConsultaHorarios;
@@ -1740,7 +1774,7 @@
 
         var url =
             "api/turno/Horarios" +
-            $"?fecha={modelo.Fecha:yyyy-MM-dd}&intervaloMinutos=30" +
+            $"?fecha={modelo.Fecha:yyyy-MM-dd}&intervaloMinutos=30&soloFuturos=true" +
             $"&tipoTurnoId={modelo.TipoTurnoId}" +
             $"&consultorioId={modelo.TipoConsultorioId}" +
             parametrosProfesionales +
@@ -2144,70 +2178,13 @@
     private string ObtenerFiltrosParaRegreso()
     {
         return
-            $"&consultorios={ConsultoriosDesdeUrl ?? string.Empty}" +
-            $"&tipos={TiposDesdeUrl ?? string.Empty}" +
-            $"&profesionales={ProfesionalesDesdeUrl ?? string.Empty}" +
-            $"&pacientes={PacientesDesdeUrl ?? string.Empty}";
-    }
-
-    private string ObtenerFiltrosParaRegresoConTurnoCreado()
-    {
-        var consultoriosFiltro = CombinarFiltroConIds(
-            ConsultoriosDesdeUrl,
-            new[] { modelo.TipoConsultorioId }
-        );
-
-        var tiposFiltro = CombinarFiltroConIds(
-            TiposDesdeUrl,
-            new[] { modelo.TipoTurnoId }
-        );
-
-        var profesionalesFiltro = CombinarFiltroConIds(
-            ProfesionalesDesdeUrl,
-            modelo.ProfesionalIds
-        );
-
-        // El valor 0 corresponde a la opción "Sin paciente".
-        var pacientesFiltro = CombinarFiltroConIds(
-            PacientesDesdeUrl,
-            modelo.PacienteIds.DefaultIfEmpty(0),
-            permitirSinPaciente: true
-        );
-
-        return
-            $"&consultorios={consultoriosFiltro}" +
-            $"&tipos={tiposFiltro}" +
-            $"&profesionales={profesionalesFiltro}" +
-            $"&pacientes={pacientesFiltro}";
-    }
-
-    private static string CombinarFiltroConIds(
-        string? filtroActual,
-        IEnumerable<int> idsNuevos,
-        bool permitirSinPaciente = false)
-    {
-        var idsActuales = (filtroActual ?? string.Empty)
-            .Split(
-                ',',
-                StringSplitOptions.RemoveEmptyEntries |
-                StringSplitOptions.TrimEntries
-            )
-            .Select(valor =>
-                int.TryParse(valor, out var id)
-                    ? id
-                    : -1
-            );
-
-        return string.Join(
-            ",",
-            idsActuales
-                .Concat(idsNuevos)
-                .Where(id =>
-                    id > 0 || (permitirSinPaciente && id == 0)
-                )
-                .Distinct()
-                .OrderBy(id => id)
-        );
+            $"&consultorios={Uri.EscapeDataString(ConsultoriosDesdeUrl ?? string.Empty)}" +
+            $"&tipos={Uri.EscapeDataString(TiposDesdeUrl ?? string.Empty)}" +
+            $"&profesionales={Uri.EscapeDataString(ProfesionalesDesdeUrl ?? string.Empty)}" +
+            $"&pacientes={Uri.EscapeDataString(PacientesDesdeUrl ?? string.Empty)}" +
+            $"&areas={Uri.EscapeDataString(AreasDesdeUrl ?? string.Empty)}" +
+            $"&prestaciones={Uri.EscapeDataString(PrestacionesDesdeUrl ?? string.Empty)}" +
+            $"&estados={Uri.EscapeDataString(EstadosDesdeUrl ?? string.Empty)}";
     }
 
     private int ObtenerPrestacionSeleccionada(int profesionalId)
@@ -2309,7 +2286,7 @@
                 "?estado=creado" +
                 $"&vista={vistaDestino}" +
                 $"&fecha={fechaDestino}" +
-                ObtenerFiltrosParaRegresoConTurnoCreado(),
+                ObtenerFiltrosParaRegreso(),
                 forceLoad: true
             );
         }

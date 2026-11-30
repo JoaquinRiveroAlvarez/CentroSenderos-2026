@@ -417,6 +417,52 @@ namespace CentroSenderos_2026_Server.Controllers
             }
         }
 
+        [HttpGet("ProximosHuecos")]
+        public async Task<ActionResult<List<HuecoTurnoDTO>>> GetProximosHuecos(
+            DateOnly fecha, int tipoTurnoId, int consultorioId,
+            [FromQuery] List<int> profesionalIds, [FromQuery] List<int> pacienteIds, int? turnoIdExcluir = null, string? franja = null, TimeOnly? horaReferencia = null)
+        {
+            try
+            {
+                if (!await PuedeConsultarDisponibilidad(profesionalIds, turnoIdExcluir))
+                    return Forbid();
+
+                return Ok(await repositorio.BuscarProximosHuecos(fecha, tipoTurnoId,
+                    profesionalIds, pacienteIds, consultorioId, turnoIdExcluir, franja, horaReferencia));
+            }
+            catch (ApplicationException ex)
+            {
+                return BadRequest(new RespuestaDTO { mensaje = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return ErrorInterno(ex, "buscar los próximos huecos",
+                    "No pudimos buscar horarios. Intentá nuevamente.");
+            }
+        }
+
+        [HttpGet("{id:int}/reprogramacion/proximos-huecos")]
+        public async Task<ActionResult<List<HuecoTurnoDTO>>> GetHuecosReprogramacion(
+            int id, DateOnly fecha, int? consultorioDestinoId, string? franja = null, TimeOnly? horaReferencia = null)
+        {
+            try
+            {
+                if (!await PuedeGestionarTurno(id))
+                    return NotFound();
+
+                return Ok(await repositorio.BuscarHuecosReprogramacion(id, fecha, consultorioDestinoId, franja, horaReferencia));
+            }
+            catch (ApplicationException ex)
+            {
+                return BadRequest(new RespuestaDTO { mensaje = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return ErrorInterno(ex, "buscar los próximos huecos",
+                    "No pudimos buscar horarios. Intentá nuevamente.");
+            }
+        }
+
         [HttpGet("Horarios")]
         public async Task<ActionResult<List<HorarioTurnoDTO>>> GetHorarios(
             DateOnly fecha,
@@ -426,7 +472,8 @@ namespace CentroSenderos_2026_Server.Controllers
             [FromQuery] List<int>? pacienteIds = null,
             int? turnoIdExcluir = null,
             [FromQuery] int intervaloMinutos = 5,
-            [FromQuery] TimeOnly? hora = null
+            [FromQuery] TimeOnly? hora = null,
+            [FromQuery] bool soloFuturos = false
         )
         {
             try
@@ -442,7 +489,8 @@ namespace CentroSenderos_2026_Server.Controllers
                         pacienteIds,
                         turnoIdExcluir,
                         intervaloMinutos,
-                        hora
+                        hora,
+                        soloFuturos
                     );
 
                 await OcultarParticipantesDeConflictos(horarios);

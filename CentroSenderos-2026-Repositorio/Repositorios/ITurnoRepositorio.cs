@@ -10,6 +10,9 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
         Task<TurnoDTO?> SelectPorId(int id); // Para edición
         Task<List<TurnoListadoDTO>> SelectListaTurnos(); // Para listados
         Task<int> InsertarTurno(TurnoDTO dto);
+        Task<List<HuecoTurnoDTO>> BuscarProximosHuecos(DateOnly fecha, int tipoTurnoId,
+            List<int> profesionalIds, List<int> pacienteIds, int consultorioId, int? turnoIdExcluir = null, string? franja = null, TimeOnly? horaReferencia = null);
+        Task<List<HuecoTurnoDTO>> BuscarHuecosReprogramacion(int id, DateOnly fecha, int? consultorioDestinoId, string? franja = null, TimeOnly? horaReferencia = null);
         Task<List<HorarioTurnoDTO>> HorariosReprogramacion(int id, DateOnly fecha, TimeOnly? hora = null, int? consultorioDestinoId = null);
         Task<DateTime?> ReprogramarTurno(int id, TurnoReprogramacionDTO cambio);
         Task<bool> ActualizarTurno(int id, TurnoDTO dto);
@@ -22,7 +25,7 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
         //     int? turnoIdExcluir = null
         // );
         Task<List<TimeOnly>> HorariosDisponibles(DateOnly fecha, int tipoTurnoId, int consultorioId, List<int>? profesionalIds = null, List<int>? pacienteIds = null, int? turnoIdExcluir = null, int intervaloMinutos = 5);
-        Task<List<HorarioTurnoDTO>> HorariosConOcupacion(DateOnly fecha, int tipoTurnoId, int consultorioId, List<int>? profesionalIds = null, List<int>? pacienteIds = null, int? turnoIdExcluir = null, int intervaloMinutos = 5, TimeOnly? hora = null);
+        Task<List<HorarioTurnoDTO>> HorariosConOcupacion(DateOnly fecha, int tipoTurnoId, int consultorioId, List<int>? profesionalIds = null, List<int>? pacienteIds = null, int? turnoIdExcluir = null, int intervaloMinutos = 5, TimeOnly? hora = null, bool soloFuturos = false);
         Task<bool> EsHorarioDisponible(DateOnly fecha, TimeOnly hora, int tipoTurnoId, int consultorioId, List<int>? profesionalIds = null, List<int>? pacienteIds = null, int? turnoIdExcluir = null);
         Task<bool> DeleteTurno(int id);
         Task<bool> CambiarEstadoTurno(int id,CentroSenderos_2026_Shared.Enum.EnumEstadoTurno estado);

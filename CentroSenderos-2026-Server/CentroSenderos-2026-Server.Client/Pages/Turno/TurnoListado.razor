@@ -11,7 +11,11 @@
 
 <div class="agenda-page" inert="@mostrarReprogramacion">
 
-    @if (mostrarMensajeResultado && Estado == "creado")
+    @if (!string.IsNullOrEmpty(mensajeReprogramacionAgenda))
+    {
+        <AvisoSenderos Exito="true" Titulo="Turno reprogramado" Mensaje="@mensajeReprogramacionAgenda" />
+    }
+    else if (mostrarMensajeResultado && Estado == "creado")
     {
         <div class="success-message">
             <i class="bi bi-check-circle-fill"></i>
@@ -54,7 +58,7 @@
         </div>
     }
 
-    <div class="agenda-toolbar">
+    <div class="agenda-toolbar" tabindex="-1" @ref="barraAgenda">
 
         <div class="navegacion-fecha">
 
@@ -210,11 +214,11 @@
                                          VersionLimpieza="versionLimpiezaAdicional" />
                     <SelectorConBusqueda Id="filtroAreasTurno" Etiqueta="Área"
                                          Placeholder="Todos" MostrarOpcionTodos="true"
-                                         Opciones="OpcionesAreasTurno" @bind-Seleccionadas="areasFiltro"
+                                         Opciones="@(ConservarOpcionesSeleccionadas(OpcionesAreasTurno, areasFiltro, "Área"))" @bind-Seleccionadas="areasFiltro"
                                          VersionLimpieza="versionLimpiezaAdicional" />
                     <SelectorConBusqueda Id="filtroPrestacionesTurno" Etiqueta="Prestación"
                                          Placeholder="Todos" MostrarOpcionTodos="true"
-                                         Opciones="OpcionesPrestacionesTurno" @bind-Seleccionadas="prestacionesFiltro"
+                                         Opciones="@(ConservarOpcionesSeleccionadas(OpcionesPrestacionesTurno, prestacionesFiltro, "Prestación"))" @bind-Seleccionadas="prestacionesFiltro"
                                          VersionLimpieza="versionLimpiezaAdicional" />
                     <SelectorConBusqueda Id="filtroEstadosTurno" Etiqueta="Estado"
                                          Placeholder="Todos" MostrarOpcionTodos="true"
@@ -1088,6 +1092,13 @@
                                  @bind-Value="fechaReprogramacion" @bind-Value:after="CargarHorariosReprogramacion" />
             </div>
 
+            <ProximosHorarios Url="@UrlProximosHuecosReprogramacion(turnoSeleccionado.Id)"
+                              Ocupado="GuardandoDetalle"
+                              HoraReferencia="@(TimeOnly.TryParse(horaReprogramacion, out var horaReferencia)
+                                  ? horaReferencia : TimeOnly.FromDateTime(turnoSeleccionado.FechaInicio))"
+                              ConsultorioReferenciaId="@(consultorioDestinoReprogramacion?.Id ?? turnoSeleccionado.TipoConsultorioId)"
+                              AlElegir="ElegirHuecoReprogramacion" />
+
             @if (cargandoHorariosReprogramacion)
             {
                 <p role="status">Buscando horarios disponibles…</p>
@@ -1129,7 +1140,7 @@
     @if (mostrarDescarteReprogramacion)
     {
         <ConfirmacionDescarte Mensaje="El turno conservará su horario actual."
-                              OnContinuar="ContinuarReprogramacion" OnDescartar="DescartarReprogramacion" />
+                              OnContinuar="ContinuarReprogramacion" OnDescartar="CerrarReprogramacion" />
     }
 }
 
@@ -1214,8 +1225,9 @@
             .ToHashSet();
     }
 
-    private IEnumerable<OpcionSelector> OpcionesConsultoriosFiltro => ConsultoriosDisponibles
-        .Select(opcion => new OpcionSelector(opcion.Id.ToString(), opcion.Nombre));
+    private IEnumerable<OpcionSelector> OpcionesConsultoriosFiltro => ConservarOpcionesSeleccionadas(
+        ConsultoriosDisponibles.Select(opcion => new OpcionSelector(opcion.Id.ToString(), opcion.Nombre)),
+        ConsultoriosFiltro, "Consultorio");
 
     private HashSet<string> ConsultoriosFiltro
     {
@@ -1223,8 +1235,9 @@
         set => consultoriosSeleccionados = ConvertirSeleccion(value);
     }
 
-    private IEnumerable<OpcionSelector> OpcionesTiposFiltro => TiposTurnoDisponibles
-        .Select(opcion => new OpcionSelector(opcion.Id.ToString(), opcion.Nombre));
+    private IEnumerable<OpcionSelector> OpcionesTiposFiltro => ConservarOpcionesSeleccionadas(
+        TiposTurnoDisponibles.Select(opcion => new OpcionSelector(opcion.Id.ToString(), opcion.Nombre)),
+        TiposFiltro, "Tipo de turno");
 
     private HashSet<string> TiposFiltro
     {
@@ -1232,8 +1245,9 @@
         set => tiposSeleccionados = ConvertirSeleccion(value);
     }
 
-    private IEnumerable<OpcionSelector> OpcionesProfesionalesFiltro => ProfesionalesDisponibles
-        .Select(opcion => new OpcionSelector(opcion.Id.ToString(), opcion.Nombre));
+    private IEnumerable<OpcionSelector> OpcionesProfesionalesFiltro => ConservarOpcionesSeleccionadas(
+        ProfesionalesDisponibles.Select(opcion => new OpcionSelector(opcion.Id.ToString(), opcion.Nombre)),
+        ProfesionalesFiltro, "Profesional");
 
     private HashSet<string> ProfesionalesFiltro
     {
@@ -1241,8 +1255,9 @@
         set => profesionalesSeleccionados = ConvertirSeleccion(value);
     }
 
-    private IEnumerable<OpcionSelector> OpcionesPacientesFiltro => PacientesDisponibles
-        .Select(opcion => new OpcionSelector(opcion.Id.ToString(), opcion.Nombre));
+    private IEnumerable<OpcionSelector> OpcionesPacientesFiltro => ConservarOpcionesSeleccionadas(
+        PacientesDisponibles.Select(opcion => new OpcionSelector(opcion.Id.ToString(), opcion.Nombre)),
+        PacientesFiltro, "Paciente");
 
     private HashSet<string> PacientesFiltro
     {
@@ -1293,12 +1308,16 @@
         return FiltrosEntidades.CoincideTurno(turno, areasFiltro, prestacionesFiltro, estadosFiltro);
     }
 
-    private static HashSet<string> LeerSeleccion(string? valor, IEnumerable<OpcionSelector> opciones)
+    private static string[] LeerSeleccion(string? valor) =>
+        (valor ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    private static IEnumerable<OpcionSelector> ConservarOpcionesSeleccionadas(
+        IEnumerable<OpcionSelector> opciones, HashSet<string> seleccionadas, string etiqueta)
     {
-        var permitidos = opciones.Select(opcion => opcion.Valor).ToHashSet();
-        return (valor ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries)
-            .Where(permitidos.Contains)
-            .ToHashSet();
+        var disponibles = opciones.ToList();
+        var faltantes = seleccionadas.Except(disponibles.Select(opcion => opcion.Valor));
+        return disponibles.Concat(faltantes.Select(id => new OpcionSelector(
+            id, id == "sin-area" ? "Sin área asignada" : $"{etiqueta} #{id}")));
     }
 
     #endregion
@@ -1316,6 +1335,9 @@
     private bool horariosReprogramacionCargados;
     private bool enfocarReprogramacion;
     private bool enfocarBotonReprogramacion;
+    private bool enfocarAgendaReprogramacion;
+    private ElementReference barraAgenda;
+    private string mensajeReprogramacionAgenda = string.Empty;
     private int versionReprogramacion;
     private ElementReference tituloReprogramacion;
     private ElementReference botonAbrirReprogramacion;
@@ -1616,7 +1638,7 @@
                 ? detalleId
                 : null;
 
-        InicializarFiltros();
+        LimpiarTodosLosFiltros();
 
         fechaSeleccionada = DateTime.Today;
 
@@ -1781,14 +1803,6 @@
         }
 
         return mensajeLimpio;
-    }
-
-    private void InicializarFiltros()
-    {
-        consultoriosSeleccionados.Clear();
-        tiposSeleccionados.Clear();
-        profesionalesSeleccionados.Clear();
-        pacientesSeleccionados.Clear();
     }
 
     private List<TurnoListadoDTO> ObtenerTurnosDelDia(DateTime dia)
@@ -2126,98 +2140,17 @@
 
     private void RestaurarFiltrosDesdeUrl()
     {
-        areasFiltro = LeerSeleccion(AreasDesdeUrl, OpcionesAreasTurno);
-        prestacionesFiltro = LeerSeleccion(PrestacionesDesdeUrl, OpcionesPrestacionesTurno);
-        estadosFiltro = LeerSeleccion(EstadosDesdeUrl, OpcionesEstadosTurno);
-        if (ConsultoriosDesdeUrl is not null)
-        {
-            consultoriosSeleccionados = ConsultoriosDesdeUrl
-                .Split(',', StringSplitOptions.RemoveEmptyEntries)
-                .Select(valor =>
-                    int.TryParse(valor, out var id) ? id : 0
-                )
-                .Where(id =>
-                    id > 0 &&
-                    ConsultoriosDisponibles.Any(consultorio =>
-                        consultorio.Id == id
-                    )
-                )
-                .ToHashSet();
-        }
+        consultoriosSeleccionados = ConvertirSeleccion(LeerSeleccion(ConsultoriosDesdeUrl)).Where(id => id > 0).ToHashSet();
+        tiposSeleccionados = ConvertirSeleccion(LeerSeleccion(TiposDesdeUrl)).Where(id => id > 0).ToHashSet();
+        profesionalesSeleccionados = ConvertirSeleccion(LeerSeleccion(ProfesionalesDesdeUrl)).Where(id => id > 0).ToHashSet();
+        pacientesSeleccionados = ConvertirSeleccion(LeerSeleccion(PacientesDesdeUrl));
 
-        if (TiposDesdeUrl is not null)
-        {
-            tiposSeleccionados = TiposDesdeUrl
-                .Split(',', StringSplitOptions.RemoveEmptyEntries)
-                .Select(valor =>
-                    int.TryParse(valor, out var id) ? id : 0
-                )
-                .Where(id =>
-                    id > 0 &&
-                    TiposTurnoDisponibles.Any(tipo => tipo.Id == id)
-                )
-                .ToHashSet();
-        }
-
-        if (ProfesionalesDesdeUrl is not null)
-        {
-            var idsProfesionales = ProfesionalesDesdeUrl
-                .Split(',', StringSplitOptions.RemoveEmptyEntries)
-                .Select(valor => int.TryParse(valor, out var id) ? id : 0)
-                .Where(id => id > 0)
-                .ToHashSet();
-
-            var opcionesDisponibles = ProfesionalesDisponibles.Select(profesional => profesional.Id).ToHashSet();
-            profesionalesSeleccionados = idsProfesionales.Count == 1
-                ? idsProfesionales
-                : idsProfesionales.Where(opcionesDisponibles.Contains).ToHashSet();
-        }
-
-        if (PacientesDesdeUrl is not null)
-        {
-            var opcionesValidas = PacientesDisponibles
-                .Select(paciente => paciente.Id)
-                .ToHashSet();
-
-            pacientesSeleccionados = PacientesDesdeUrl
-                .Split(',', StringSplitOptions.RemoveEmptyEntries)
-                .Select(valor =>
-                    int.TryParse(valor, out var id) ? id : -1
-                )
-                .Where(id => opcionesValidas.Contains(id))
-                .ToHashSet();
-        }
-        // Los enlaces anteriores podían guardar todas las opciones tildadas.
-        // En la nueva presentación esa selección se representa como Todos.
-        if (consultoriosSeleccionados.SetEquals(ConsultoriosDisponibles.Select(opcion => opcion.Id)))
-        {
-            consultoriosSeleccionados.Clear();
-        }
-        if (tiposSeleccionados.SetEquals(TiposTurnoDisponibles.Select(opcion => opcion.Id)))
-        {
-            tiposSeleccionados.Clear();
-        }
-        if (profesionalesSeleccionados.Count > 1 &&
-            profesionalesSeleccionados.SetEquals(ProfesionalesDisponibles.Select(opcion => opcion.Id)))
-        {
-            profesionalesSeleccionados.Clear();
-        }
-        if (pacientesSeleccionados.SetEquals(PacientesDisponibles.Select(opcion => opcion.Id)))
-        {
-            pacientesSeleccionados.Clear();
-        }
-        if (areasFiltro.SetEquals(OpcionesAreasTurno.Select(opcion => opcion.Valor)))
-        {
-            areasFiltro.Clear();
-        }
-        if (prestacionesFiltro.SetEquals(OpcionesPrestacionesTurno.Select(opcion => opcion.Valor)))
-        {
-            prestacionesFiltro.Clear();
-        }
-        if (estadosFiltro.SetEquals(OpcionesEstadosTurno.Select(opcion => opcion.Valor)))
-        {
-            estadosFiltro.Clear();
-        }
+        areasFiltro = LeerSeleccion(AreasDesdeUrl)
+            .Where(valor => valor == "sin-area" || (int.TryParse(valor, out var id) && id > 0)).ToHashSet();
+        prestacionesFiltro = LeerSeleccion(PrestacionesDesdeUrl)
+            .Where(valor => int.TryParse(valor, out var id) && id > 0).ToHashSet();
+        estadosFiltro = LeerSeleccion(EstadosDesdeUrl)
+            .Intersect(OpcionesEstadosTurno.Select(opcion => opcion.Valor)).ToHashSet();
     }
 
     private void RestaurarVistaDesdeUrl()
@@ -2411,7 +2344,9 @@
             return;
 
         TerminarArrastre();
-        AbrirDetalle(turno);
+        LimpiarReprogramacion();
+        mensajeReprogramacionAgenda = string.Empty;
+        turnoSeleccionado = turno;
         await AbrirReprogramacion(inicio, consultorio);
     }
 
@@ -2434,8 +2369,27 @@
     }
 
     private string UrlHorariosReprogramacion(int id) =>
-        $"api/turno/{id}/reprogramacion/horarios?fecha={fechaReprogramacion:yyyy-MM-dd}" +
+        $"api/turno/{id}/reprogramacion/horarios{ParametrosReprogramacion}";
+
+    private string ParametrosReprogramacion =>
+        $"?fecha={fechaReprogramacion:yyyy-MM-dd}" +
         (consultorioDestinoReprogramacion is { } destino ? $"&consultorioDestinoId={destino.Id}" : string.Empty);
+
+    private string UrlProximosHuecosReprogramacion(int id) =>
+        $"api/turno/{id}/reprogramacion/proximos-huecos{ParametrosReprogramacion}" +
+        (string.IsNullOrEmpty(horaReprogramacion) ? string.Empty : $"&horaReferencia={Uri.EscapeDataString(horaReprogramacion)}");
+
+    private async Task ElegirHuecoReprogramacion(HuecoTurnoDTO hueco)
+    {
+        if (GuardandoDetalle || turnoSeleccionado is null)
+            return;
+
+        consultorioDestinoReprogramacion = hueco.ConsultorioId == turnoSeleccionado.TipoConsultorioId
+            ? null
+            : new OpcionFiltro { Id = hueco.ConsultorioId, Nombre = hueco.Consultorio };
+        fechaReprogramacion = hueco.Fecha.ToDateTime(TimeOnly.MinValue);
+        await CargarHorariosReprogramacion(hueco.Hora.ToString("HH:mm"));
+    }
 
     private Task CargarHorariosReprogramacion() => CargarHorariosReprogramacion(null);
 
@@ -2578,10 +2532,13 @@
                 turno.NombreTipoConsultorio = destino.Nombre;
             }
             SeleccionarFecha(turno.FechaInicio);
-            LimpiarReprogramacion();
-            enfocarBotonReprogramacion = true;
-            mensajeReprogramacion = $"Nuevo horario: {turno.FechaInicio:dd/MM/yyyy} a las {turno.FechaInicio:HH:mm}." +
+            var mensaje = $"Nuevo horario: {turno.FechaInicio:dd/MM/yyyy} a las {turno.FechaInicio:HH:mm}." +
                 (destino is not null ? $" Consultorio: {destino.Nombre}." : string.Empty);
+            CerrarReprogramacion();
+            if (mostrarDetalle)
+                mensajeReprogramacion = mensaje;
+            else
+                mensajeReprogramacionAgenda = mensaje;
         }
         catch
         {
@@ -2622,7 +2579,7 @@
             return;
         }
 
-        DescartarReprogramacion();
+        CerrarReprogramacion();
     }
 
     private void ManejarTeclaReprogramacion(KeyboardEventArgs evento)
@@ -2637,10 +2594,18 @@
         enfocarReprogramacion = true;
     }
 
-    private void DescartarReprogramacion()
+    private void CerrarReprogramacion()
     {
         LimpiarReprogramacion();
-        enfocarBotonReprogramacion = true;
+        if (mostrarDetalle)
+        {
+            enfocarBotonReprogramacion = true;
+        }
+        else
+        {
+            turnoSeleccionado = null;
+            enfocarAgendaReprogramacion = true;
+        }
     }
 
     private void EditarTurnoSeleccionado()
@@ -2828,6 +2793,11 @@
         {
             enfocarBotonReprogramacion = false;
             await botonAbrirReprogramacion.FocusAsync();
+        }
+        else if (enfocarAgendaReprogramacion)
+        {
+            enfocarAgendaReprogramacion = false;
+            await barraAgenda.FocusAsync(preventScroll: true);
         }
 
         if (!firstRender || string.IsNullOrWhiteSpace(Estado))
