@@ -30,6 +30,21 @@ namespace CentroSenderos_2026_Server.Controllers
             this.context = context;
         }
 
+        private async Task<bool> RegistrarCambioConUsuario(Func<Task<bool>> cambio)
+        {
+            if (context.Database.ProviderName != "Npgsql.EntityFrameworkCore.PostgreSQL")
+                return await cambio();
+
+            var usuarioId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+                ?? User.FindFirst("sub")?.Value;
+            await using var transaccion = await context.Database.BeginTransactionAsync();
+            await context.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT set_config('senderos.usuario_id', {usuarioId ?? string.Empty}, true)");
+            var resultado = await cambio();
+            await transaccion.CommitAsync();
+            return resultado;
+        }
+
         private IQueryable<Turno> TurnosPermitidos(bool incluirMixtos = false) =>
             AlcanceProfesional.TurnosPermitidos(context, User, incluirMixtos);
 
@@ -640,9 +655,9 @@ namespace CentroSenderos_2026_Server.Controllers
             try
             {
                 if (!await PuedeGestionarTurno(id)) return Forbid();
-                var actualizado = confirmarSobrescritura
-                    ? await repositorio.CambiarEstadoTurno(id, estado, true)
-                    : await repositorio.CambiarEstadoTurno(id, estado);
+                var actualizado = await RegistrarCambioConUsuario(() => confirmarSobrescritura
+                    ? repositorio.CambiarEstadoTurno(id, estado, true)
+                    : repositorio.CambiarEstadoTurno(id, estado));
 
                 if (!actualizado)
                 {
@@ -717,11 +732,11 @@ namespace CentroSenderos_2026_Server.Controllers
             try
             {
                 if (!await PuedeGestionarTurno(turnoId)) return Forbid();
-                var actualizado = await repositorio.CambiarAsistenciaPaciente(
+                var actualizado = await RegistrarCambioConUsuario(() => repositorio.CambiarAsistenciaPaciente(
                     turnoId,
                     pacienteId,
                     dto.Asistencia
-                );
+                ));
 
                 if (!actualizado)
                 {
