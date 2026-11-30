@@ -1,4 +1,5 @@
 @page "/turnos/crear"
+@using System.Globalization
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = "Socio,admin,Calendario,equipo,profesional")]
 @using Microsoft.AspNetCore.Authorization
 @using CentroSenderos_2026_Shared.DTO
@@ -705,6 +706,19 @@
 
                     </div>
 
+                    <ProximosHorarios Url="@UrlProximosHuecos" Ocupado="@(guardando || consultandoHorarios)"
+                                      HoraReferencia="@(modelo.Hora != TimeOnly.MinValue ? modelo.Hora : (TimeOnly?)null)"
+                                              ConsultorioReferenciaId="@modelo.TipoConsultorioId" AlElegir="ElegirHueco" />
+
+                    @if (horaSugeridaAgenda is { } horaAgenda && !consultandoHorarios && string.IsNullOrEmpty(horaSeleccionada))
+                    {
+                        <p class="horarios-vacio" role="status">
+                            @(horaSugeridaOcupada
+                                ? $"No se puede reservar a las {horaAgenda:HH:mm} con esta selección. Elegí otro horario."
+                                : $"Horario elegido en la agenda: {horaAgenda:HH:mm}. Completá los datos para verificarlo.")
+                        </p>
+                    }
+
                     @if (consultandoHorarios)
                     {
                         <div class="horarios-cargando">
@@ -1043,6 +1057,27 @@
     [SupplyParameterFromQuery(Name = "pacientes")]
     public string? PacientesDesdeUrl { get; set; }
 
+    [SupplyParameterFromQuery(Name = "areas")]
+    public string? AreasDesdeUrl { get; set; }
+
+    [SupplyParameterFromQuery(Name = "prestaciones")]
+    public string? PrestacionesDesdeUrl { get; set; }
+
+    [SupplyParameterFromQuery(Name = "estados")]
+    public string? EstadosDesdeUrl { get; set; }
+
+    [SupplyParameterFromQuery(Name = "fechaReserva")]
+    public string? FechaReserva { get; set; }
+
+    [SupplyParameterFromQuery(Name = "horaReserva")]
+    public string? HoraReserva { get; set; }
+
+    [SupplyParameterFromQuery(Name = "consultorioReserva")]
+    public int? ConsultorioReserva { get; set; }
+
+    private TimeOnly? horaSugeridaAgenda;
+    private bool horaSugeridaOcupada;
+
     private List<TipoTurnoListadoDTO> tiposTurno = new();
     private List<TipoConsultorioListadoDTO> consultorios = new();
     private List<ProfesionalListadoDTO> profesionales = new();
@@ -1062,6 +1097,14 @@
     private List<HorarioTurnoDTO> horarios = new();
     private string urlConsultaHorarios = string.Empty;
     private bool horariosConsultados;
+    private string? UrlProximosHuecos => TipoActual is not null &&
+        modelo.ProfesionalIds.Count > 0 && SeleccionPacientesValida
+        ? $"api/turno/ProximosHuecos?fecha={modelo.Fecha:yyyy-MM-dd}&tipoTurnoId={modelo.TipoTurnoId}&consultorioId={modelo.TipoConsultorioId}" +
+            string.Concat(modelo.ProfesionalIds.Select(id => $"&profesionalIds={id}")) +
+            string.Concat(modelo.PacienteIds.Select(id => $"&pacienteIds={id}")) +
+            (modelo.Hora != TimeOnly.MinValue ? $"&horaReferencia={modelo.Hora:HH:mm}" : string.Empty)
+        : null;
+
     private int versionConsultaHorarios;
     private bool guardando;
     private bool mostrarSelectorProfesionales;
@@ -1278,6 +1321,10 @@
             {
                 await PrecargarTurnoDuplicado();
             }
+            else
+            {
+                PrecargarHuecoAgenda();
+            }
         }
         catch (TaskCanceledException)
         {
@@ -1304,6 +1351,21 @@
             estadoInicial = CapturarEstado();
             cargando = false;
         }
+    }
+
+    private void PrecargarHuecoAgenda()
+    {
+        if (!DateTime.TryParseExact(FechaReserva, "yyyy-MM-dd", CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out var fecha) || fecha.Date < DateTime.Today ||
+            !TimeOnly.TryParseExact(HoraReserva, "HH:mm", CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out var hora) || hora < new TimeOnly(8, 0) || hora >= new TimeOnly(20, 0))
+            return;
+
+        modelo.Fecha = fecha.Date;
+        mesCalendario = new DateTime(fecha.Year, fecha.Month, 1);
+        horaSugeridaAgenda = hora;
+        if (consultorios.Any(c => c.Id == ConsultorioReserva))
+            modelo.TipoConsultorioId = ConsultorioReserva!.Value;
     }
 
     private async Task PrecargarTurnoDuplicado()
@@ -1657,6 +1719,19 @@
         await CargarHorasDisponibles();
     }
 
+    private async Task ElegirHueco(HuecoTurnoDTO hueco)
+    {
+        if (guardando || consultandoHorarios || !consultorios.Any(c => c.Id == hueco.ConsultorioId))
+            return;
+
+        modelo.TipoConsultorioId = hueco.ConsultorioId;
+        modelo.Fecha = hueco.Fecha.ToDateTime(TimeOnly.MinValue);
+        mesCalendario = new DateTime(hueco.Fecha.Year, hueco.Fecha.Month, 1);
+        calendarioAbierto = false;
+        horaSugeridaAgenda = hueco.Hora;
+        await CargarHorasDisponibles();
+    }
+
     private async Task CargarHorasDisponibles()
     {
         var versionActual = ++versionConsultaHorarios;
@@ -1668,6 +1743,7 @@
         horaSeleccionada = string.Empty;
         modelo.Hora = TimeOnly.MinValue;
         horariosConsultados = false;
+        horaSugeridaOcupada = false;
 
         var seleccionCompleta =
             modelo.TipoTurnoId > 0 &&
@@ -1698,7 +1774,7 @@
 
         var url =
             "api/turno/Horarios" +
-            $"?fecha={modelo.Fecha:yyyy-MM-dd}&intervaloMinutos=30" +
+            $"?fecha={modelo.Fecha:yyyy-MM-dd}&intervaloMinutos=30&soloFuturos=true" +
             $"&tipoTurnoId={modelo.TipoTurnoId}" +
             $"&consultorioId={modelo.TipoConsultorioId}" +
             parametrosProfesionales +
@@ -1725,6 +1801,34 @@
             urlConsultaHorarios = url;
             horarios = respuesta.Respuesta ?? new();
             horasDisponibles = horarios.Where(h => !h.Ocupado).Select(h => h.Hora).ToList();
+            if (horaSugeridaAgenda is { } sugerida)
+            {
+                var texto = sugerida.ToString("HH:mm");
+                var sugeridaDisponible = horarios.FirstOrDefault(h => h.Hora == texto);
+                if (sugeridaDisponible is null &&
+                    sugerida.ToTimeSpan() + TimeSpan.FromMinutes(ObtenerDuracionSeleccionada()) <= TimeSpan.FromHours(20))
+                {
+                    var exacta = await Http.Get<List<HorarioTurnoDTO>>($"{url}&hora={Uri.EscapeDataString(texto)}");
+                    if (versionActual != versionConsultaHorarios)
+                        return;
+
+                    if (!exacta.Error)
+                        sugeridaDisponible = exacta.Respuesta?.SingleOrDefault();
+                    if (sugeridaDisponible is not null)
+                    {
+                        horarios = horarios.Append(sugeridaDisponible).OrderBy(h => h.Hora).ToList();
+                        if (!sugeridaDisponible.Ocupado)
+                            horasDisponibles.Add(texto);
+                    }
+                }
+
+                horaSugeridaOcupada = sugeridaDisponible is not { Ocupado: false };
+                if (!horaSugeridaOcupada)
+                {
+                    horaSeleccionada = texto;
+                    modelo.Hora = sugerida;
+                }
+            }
         }
         catch (TaskCanceledException)
         {
@@ -1784,6 +1888,8 @@
 
     private void SeleccionarHora(string hora)
     {
+        horaSugeridaAgenda = null;
+        horaSugeridaOcupada = false;
         horaSeleccionada = hora;
         modelo.Hora = TimeOnly.ParseExact(hora, "HH:mm");
         Mensaje = string.Empty;
@@ -1887,6 +1993,8 @@
 
     private async Task SeleccionarFechaCalendario(DateTime fecha)
     {
+        if (modelo.Fecha.Date != fecha.Date)
+            horaSugeridaAgenda = null;
         modelo.Fecha = fecha.Date;
 
         mesCalendario = new DateTime(
@@ -1902,6 +2010,8 @@
 
     private async Task SeleccionarHoy()
     {
+        if (modelo.Fecha.Date != DateTime.Today)
+            horaSugeridaAgenda = null;
         modelo.Fecha = DateTime.Today;
 
         mesCalendario = new DateTime(
@@ -2068,70 +2178,13 @@
     private string ObtenerFiltrosParaRegreso()
     {
         return
-            $"&consultorios={ConsultoriosDesdeUrl ?? string.Empty}" +
-            $"&tipos={TiposDesdeUrl ?? string.Empty}" +
-            $"&profesionales={ProfesionalesDesdeUrl ?? string.Empty}" +
-            $"&pacientes={PacientesDesdeUrl ?? string.Empty}";
-    }
-
-    private string ObtenerFiltrosParaRegresoConTurnoCreado()
-    {
-        var consultoriosFiltro = CombinarFiltroConIds(
-            ConsultoriosDesdeUrl,
-            new[] { modelo.TipoConsultorioId }
-        );
-
-        var tiposFiltro = CombinarFiltroConIds(
-            TiposDesdeUrl,
-            new[] { modelo.TipoTurnoId }
-        );
-
-        var profesionalesFiltro = CombinarFiltroConIds(
-            ProfesionalesDesdeUrl,
-            modelo.ProfesionalIds
-        );
-
-        // El valor 0 corresponde a la opción "Sin paciente".
-        var pacientesFiltro = CombinarFiltroConIds(
-            PacientesDesdeUrl,
-            modelo.PacienteIds.DefaultIfEmpty(0),
-            permitirSinPaciente: true
-        );
-
-        return
-            $"&consultorios={consultoriosFiltro}" +
-            $"&tipos={tiposFiltro}" +
-            $"&profesionales={profesionalesFiltro}" +
-            $"&pacientes={pacientesFiltro}";
-    }
-
-    private static string CombinarFiltroConIds(
-        string? filtroActual,
-        IEnumerable<int> idsNuevos,
-        bool permitirSinPaciente = false)
-    {
-        var idsActuales = (filtroActual ?? string.Empty)
-            .Split(
-                ',',
-                StringSplitOptions.RemoveEmptyEntries |
-                StringSplitOptions.TrimEntries
-            )
-            .Select(valor =>
-                int.TryParse(valor, out var id)
-                    ? id
-                    : -1
-            );
-
-        return string.Join(
-            ",",
-            idsActuales
-                .Concat(idsNuevos)
-                .Where(id =>
-                    id > 0 || (permitirSinPaciente && id == 0)
-                )
-                .Distinct()
-                .OrderBy(id => id)
-        );
+            $"&consultorios={Uri.EscapeDataString(ConsultoriosDesdeUrl ?? string.Empty)}" +
+            $"&tipos={Uri.EscapeDataString(TiposDesdeUrl ?? string.Empty)}" +
+            $"&profesionales={Uri.EscapeDataString(ProfesionalesDesdeUrl ?? string.Empty)}" +
+            $"&pacientes={Uri.EscapeDataString(PacientesDesdeUrl ?? string.Empty)}" +
+            $"&areas={Uri.EscapeDataString(AreasDesdeUrl ?? string.Empty)}" +
+            $"&prestaciones={Uri.EscapeDataString(PrestacionesDesdeUrl ?? string.Empty)}" +
+            $"&estados={Uri.EscapeDataString(EstadosDesdeUrl ?? string.Empty)}";
     }
 
     private int ObtenerPrestacionSeleccionada(int profesionalId)
@@ -2233,7 +2286,7 @@
                 "?estado=creado" +
                 $"&vista={vistaDestino}" +
                 $"&fecha={fechaDestino}" +
-                ObtenerFiltrosParaRegresoConTurnoCreado(),
+                ObtenerFiltrosParaRegreso(),
                 forceLoad: true
             );
         }

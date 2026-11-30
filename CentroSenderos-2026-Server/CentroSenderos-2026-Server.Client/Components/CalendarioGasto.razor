@@ -3,10 +3,10 @@
 @using System.Diagnostics.CodeAnalysis
 @using System.Globalization
 
-<div class="@ClaseCampo" @onkeydown="CerrarConEscape">
+<div class="@ClaseCampo" @onkeydown="CerrarConEscape" @onkeydown:stopPropagation="@(EnLinea && abierto)">
     <label for="@Id" id="@(Id + "-etiqueta")" class="periodo-etiqueta">@Etiqueta</label>
 
-    @if (abierto && !Deshabilitado)
+    @if (abierto && !Deshabilitado && !EnLinea)
     {
         <button type="button" class="periodo-cierre-fondo"
                 tabindex="-1" aria-label="Cerrar calendario" @onclick="Cerrar">
@@ -29,7 +29,7 @@
         <section id="@(Id + "-calendario")" class="periodo-calendario" aria-label="@($"Calendario {Etiqueta}")">
             <div class="periodo-calendario-header">
                 <button type="button" class="periodo-calendario-nav" aria-label="Mes anterior"
-                        disabled="@(mes == DateTime.MinValue.Date)" @onclick="() => CambiarMes(-1)">
+                        disabled="@(mes <= PrimerMesPermitido)" @onclick="() => CambiarMes(-1)">
                     <i class="bi bi-chevron-left" aria-hidden="true"></i>
                 </button>
                 <strong aria-live="polite">@cultura.TextInfo.ToTitleCase(mes.ToString("MMMM yyyy", cultura))</strong>
@@ -56,7 +56,8 @@
                     var fecha = mes.AddDays(i);
                     <button type="button" class="@ClaseDia(fecha)"
                             aria-label="@fecha.ToString("D", cultura)"
-                            aria-current="@(fecha == DateTime.Today ? "date" : null)"
+                            disabled="@(fecha < FechaMinima?.Date)"
+                            aria-current="@(fecha == Hoy ? "date" : null)"
                             aria-pressed="@(fecha == Fecha?.Date ? "true" : "false")"
                             @onclick="() => Seleccionar(fecha)">@fecha.Day</button>
                 }
@@ -67,7 +68,7 @@
                 {
                     <button type="button" @onclick="Limpiar">Sin límite</button>
                 }
-                <button type="button" @onclick="() => Seleccionar(DateTime.Today)">Hoy</button>
+                <button type="button" disabled="@(Hoy < FechaMinima?.Date)" @onclick="() => Seleccionar(Hoy)">Hoy</button>
                 <button type="button" @onclick="Cerrar">Cerrar</button>
             </div>
         </section>
@@ -92,6 +93,20 @@
     [Parameter]
     public bool AlinearIzquierdaEnMovil { get; set; }
 
+    [Parameter]
+    public bool EnLinea { get; set; }
+
+    [Parameter]
+    public DateTime? FechaMinima { get; set; }
+
+    [Parameter]
+    public DateTime? FechaHoy { get; set; }
+
+    private DateTime Hoy => FechaHoy?.Date ?? DateTime.Today;
+    private DateTime PrimerMesPermitido => FechaMinima is DateTime minima
+        ? new DateTime(minima.Year, minima.Month, 1)
+        : DateTime.MinValue.Date;
+
     private static readonly CultureInfo cultura = CultureInfo.GetCultureInfo("es-AR");
     private static readonly string[] nombresDias = ["Lu", "Ma", "Mi", "Ju", "Vi", "Sá", "Do"];
     private bool abierto;
@@ -99,7 +114,8 @@
     private DateTime? Fecha => CurrentValue is DateTime fecha ? fecha : null;
     private string ClaseCampo => "periodo-campo" +
         (abierto && !Deshabilitado ? " calendario-abierto" : string.Empty) +
-        (AlinearIzquierdaEnMovil ? " periodo-alinear-izquierda" : string.Empty);
+        (AlinearIzquierdaEnMovil ? " periodo-alinear-izquierda" : string.Empty) +
+        (EnLinea ? " periodo-en-linea" : string.Empty);
 
     #endregion
 
@@ -110,19 +126,23 @@
         abierto = !abierto;
         if (abierto)
         {
-            var fecha = Fecha ?? DateTime.Today;
-            mes = new DateTime(fecha.Year, fecha.Month, 1);
+            var fecha = Fecha ?? Hoy;
+            var mesFecha = new DateTime(fecha.Year, fecha.Month, 1);
+            mes = mesFecha < PrimerMesPermitido ? PrimerMesPermitido : mesFecha;
         }
     }
 
     private string ClaseDia(DateTime fecha) => "periodo-calendario-dia" +
-        (fecha == DateTime.Today ? " hoy" : string.Empty) +
+        (fecha == Hoy ? " hoy" : string.Empty) +
         (fecha == Fecha?.Date ? " seleccionado" : string.Empty);
 
     private void CambiarMes(int cantidad) => mes = mes.AddMonths(cantidad);
 
     private void Seleccionar(DateTime fecha)
     {
+        if (fecha < FechaMinima?.Date)
+            return;
+
         Cerrar();
         CurrentValue = (TFecha)(object)fecha;
     }

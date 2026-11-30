@@ -513,11 +513,12 @@
     top: calc(100% + 8px);
     left: 0;
     z-index: 60;
-    width: 320px;
+    width: 310px;
+    max-width: calc(100vw - 32px);
     padding: 14px;
-    border: 1px solid #dce1d9;
-    border-radius: 12px;
-    background: #fff;
+    border: 1px solid #d2d8cf;
+    border-radius: 14px;
+    background: #fdfdfb;
     box-shadow: 0 16px 36px rgba(43,53,41,.16);
 }
 
@@ -610,6 +611,7 @@
         background: #556f4f;
         color: #fff;
         font-weight: 700;
+        box-shadow: 0 3px 7px rgb(85 111 79 / 22%);
     }
 
     .calendario-dia:disabled, .calendario-dia.dia-deshabilitado {
@@ -635,6 +637,13 @@
         font-weight: 600;
         cursor: pointer;
     }
+
+.calendario-flecha:focus-visible,
+.calendario-dia:focus-visible,
+.calendario-pie button:focus-visible {
+    outline: 2px solid #647b5b;
+    outline-offset: 2px;
+}
 
 /* #endregion */
 
