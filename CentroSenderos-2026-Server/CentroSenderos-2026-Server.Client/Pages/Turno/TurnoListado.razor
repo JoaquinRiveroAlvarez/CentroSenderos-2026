@@ -612,11 +612,20 @@
                     }
                             else if (PuedeRegistrarAgenda(turno))
                             {
+                                var pendientesAgenda = turno.PacientesDetalle.Count(p => !p.Asistencia.HasValue);
+                                var textoAsistenciaAgenda = pendientesAgenda == 0
+                                    ? "Todas las asistencias registradas"
+                                    : $"{pendientesAgenda} de {turno.PacientesDetalle.Count} asistencias pendientes";
                                 <div class="asistencia-agenda-acceso" style="@ObtenerPosicionTurno(turno)">
-                                    <button type="button" title="Asistencias" aria-label="@($"Asistencias de {ObtenerTextoPacientes(turno)}")"
-                                            aria-expanded="@(turnoAsistenciaAgendaId == turno.Id ? "true" : "false")"
+                                    <button type="button" class="@(pendientesAgenda > 0 ? "con-pendientes" : "sin-pendientes")"
+                                            title="@textoAsistenciaAgenda" aria-label="@($"Asistencias de {ObtenerTextoPacientes(turno)}. {textoAsistenciaAgenda}")"
+                                            aria-expanded="false"
                                             disabled="@GuardandoDetalle" @onclick="() => AlternarAsistenciaAgenda(turno)">
-                                        <i class="bi bi-clipboard-check" aria-hidden="true"></i>
+                                        <i class="@(pendientesAgenda > 0 ? "bi bi-clipboard" : "bi bi-clipboard-check")" aria-hidden="true"></i>
+                                        @if (pendientesAgenda > 0)
+                                        {
+                                            <span class="asistencia-agenda-pendientes" aria-hidden="true">@(pendientesAgenda > 9 ? "9+" : pendientesAgenda.ToString())</span>
+                                        }
                                     </button>
                                 </div>
                             }
