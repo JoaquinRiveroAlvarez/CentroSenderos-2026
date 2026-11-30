@@ -2315,21 +2315,32 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                 );
             }
 
-            var relacion = await context.Set<TurnoPaciente>()
-                .FirstOrDefaultAsync(item =>
-                    item.TurnoId == turnoId &&
-                    item.PacienteId == pacienteId &&
-                    item.EstadoRegistro == EnumEstadoRegistro.activo &&
-                    item.Turnos != null &&
-                    item.Turnos.EstadoRegistro == EnumEstadoRegistro.activo
-                );
+            var turno = await context.Turnos
+                .Include(t => t.TurnoPacientes)
+                .FirstOrDefaultAsync(t => t.Id == turnoId &&
+                    t.EstadoRegistro == EnumEstadoRegistro.activo);
 
-            if (relacion is null)
-            {
+            if (turno is null)
                 return false;
-            }
+
+            var pacientes = turno.TurnoPacientes
+                .Where(p => p.EstadoRegistro == EnumEstadoRegistro.activo).ToList();
+            var relacion = pacientes.FirstOrDefault(p => p.PacienteId == pacienteId);
+            if (relacion is null)
+                return false;
+
+            if (turno.EstadoTurno == EnumEstadoTurno.cancelado)
+                throw new ApplicationException("No podés registrar asistencias en un turno cancelado.");
+
+            if (turno.FechaInicio > HoraActualAgenda())
+                throw new ApplicationException("Podés registrar asistencias a partir del horario de inicio del turno.");
+
+            if (relacion.Asistencia == asistencia)
+                return true;
 
             relacion.Asistencia = asistencia;
+            turno.EstadoTurno = ReglasTurno.EstadoSegunAsistencias(
+                turno.EstadoTurno, pacientes.Select(p => p.Asistencia).ToList());
 
             await context.SaveChangesAsync();
 
