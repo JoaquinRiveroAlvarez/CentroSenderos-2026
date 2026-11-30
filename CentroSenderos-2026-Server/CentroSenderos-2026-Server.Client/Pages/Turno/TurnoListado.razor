@@ -77,10 +77,6 @@
 
         </div>
 
-        <button type="button" class="btn-buscar-turno" @ref="botonBuscarTurno" @onclick="AbrirBusquedaTurno">
-            <i class="bi bi-search" aria-hidden="true"></i> Buscar turno
-        </button>
-
         <div class="selector-presentacion">
 
             <button type="button"
@@ -200,6 +196,15 @@
                     <button type="button" title="Ir a las 17:00" @onclick="() => horaPendienteAgenda = 17">Tarde</button>
                 </div>
             }
+
+            <div class="busqueda-turno-lateral">
+                <button type="button" class="btn-buscar-turno" aria-haspopup="dialog"
+                        @ref="botonBuscarTurno" @onclick="AbrirBusquedaTurno">
+                    <i class="bi bi-search" aria-hidden="true"></i>
+                    <span>Buscar turno</span>
+                    <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                </button>
+            </div>
 
             <div class="filtros-agenda">
                 <div class="filtros-cabecera">
@@ -644,8 +649,11 @@
                 </button>
             </header>
             <label for="buscar-paciente-turno">Nombre o apellido del paciente</label>
-            <input id="buscar-paciente-turno" type="search" autocomplete="off" placeholder="Buscá por nombre o apellido"
-                   @bind="textoBusquedaTurno" @bind:event="oninput" @ref="campoBusquedaTurno" />
+            <div class="busqueda-turno-campo">
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <input id="buscar-paciente-turno" type="search" autocomplete="off" placeholder="Escribí el nombre o apellido"
+                       @bind="textoBusquedaTurno" @bind:event="oninput" @ref="campoBusquedaTurno" />
+            </div>
             <div class="busqueda-turno-resultados" aria-label="Resultados de búsqueda">
                 @if (!string.IsNullOrWhiteSpace(textoBusquedaTurno))
                 {

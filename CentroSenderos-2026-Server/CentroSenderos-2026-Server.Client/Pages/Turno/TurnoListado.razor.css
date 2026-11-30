@@ -63,7 +63,7 @@
 
 .agenda-toolbar {
     display: grid;
-    grid-template-columns: auto auto auto 1fr auto;
+    grid-template-columns: auto auto 1fr auto;
     align-items: center;
     gap: 14px;
     min-height: 48px;
@@ -3533,7 +3533,32 @@
 /* #endregion */
 
 /* #region Búsqueda de próximos turnos */
-.btn-buscar-turno,
+.busqueda-turno-lateral {
+    padding: 9px 14px;
+    border-top: 1px solid #e6e5dc;
+}
+
+.btn-buscar-turno {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 7px 9px;
+    border: 1px solid #d9e0d6;
+    border-radius: 8px;
+    background: #f4f7f0;
+    color: #405a37;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+}
+
+.btn-buscar-turno .bi-chevron-right {
+    margin-inline-start: auto;
+    font-size: 10px;
+}
 .busqueda-turno-acciones button,
 .busqueda-turno-cerrar {
     border: 1px solid #d9e0d6;
@@ -3545,7 +3570,6 @@
     cursor: pointer;
 }
 
-.btn-buscar-turno,
 .busqueda-turno-acciones button {
     padding: 7px 11px;
 }
@@ -3597,14 +3621,31 @@
     font-size: 13px;
 }
 
-.busqueda-turno input {
-    width: 100%;
+.busqueda-turno-campo {
+    display: flex;
+    align-items: center;
+    gap: 9px;
     margin-top: 5px;
-    padding: 9px 12px;
+    padding-inline: 12px;
     border: 1px solid #d9e0d6;
-    border-radius: 8px;
+    border-radius: 9px;
     background: #fffefa;
-    color: inherit;
+    color: #405a37;
+}
+
+.busqueda-turno-campo:focus-within {
+    border-color: #647b5b;
+    outline: 2px solid #dfe5dc;
+}
+
+.busqueda-turno-campo input {
+    width: 100%;
+    min-width: 0;
+    padding: 10px 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: #30332e;
 }
 
 .busqueda-turno-resultados {
