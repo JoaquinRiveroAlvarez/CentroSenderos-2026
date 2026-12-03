@@ -15,104 +15,98 @@
             <i class="bi bi-plus-lg" aria-hidden="true"></i>
             <span>Nueva liquidación</span>
         </button>
-
         <h1>Liquidación</h1>
-
-        <div class="liquidaciones-selector">
-            <SelectorCaja EnLiquidacion="true" />
-        </div>
+        <div class="liquidaciones-selector"><SelectorCaja EnLiquidacion="true" /></div>
     </header>
 
     @if (!string.IsNullOrEmpty(mensajeAlerta))
     {
         <div class="status-message @(esErrorAlerta ? "error-message" : "success-message")" role="@(esErrorAlerta ? "alert" : "status")">
-            <div>
-                <i class="@(esErrorAlerta ? "bi bi-exclamation-circle" : "bi bi-check-circle")" aria-hidden="true"></i>
-                <span>@mensajeAlerta</span>
-            </div>
-            <button type="button" aria-label="Cerrar mensaje" @onclick="() => mensajeAlerta = null">
-                <i class="bi bi-x-lg" aria-hidden="true"></i>
-            </button>
+            <div><i class="@(esErrorAlerta ? "bi bi-exclamation-circle" : "bi bi-check-circle")" aria-hidden="true"></i><span>@mensajeAlerta</span></div>
+            <button type="button" aria-label="Cerrar mensaje" @onclick="() => mensajeAlerta = null"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
         </div>
     }
 
     <div class="liquidaciones-layout">
+        <aside class="liquidaciones-sidebar-left" aria-label="Filtros de estado">
+            <section class="panel-card">
+                <div class="panel-titulo"><h2>Estado de liquidación</h2><i class="bi bi-journal-check" aria-hidden="true"></i></div>
+                <div class="modalidad-list">
+                    <button type="button" class="mod-item mod-item-filter mod-chip-todas @(filtroEstadoLiquidacion == "todas" ? "active" : "")" @onclick='() => SeleccionarEstadoLiquidacion("todas")'>
+                        <div class="mod-info"><span>Todas</span></div>
+                        <span class="mod-count-pill">@cantEstadoTodas</span>
+                    </button>
+                    <button type="button" class="mod-item mod-item-filter mod-chip-cobrado @(filtroEstadoLiquidacion == "activas" ? "active" : "")" @onclick='() => SeleccionarEstadoLiquidacion("activas")'>
+                        <div class="mod-info"><span>Activas</span></div>
+                        <span class="mod-count-pill">@cantEstadoActivas</span>
+                    </button>
+                    <button type="button" class="mod-item mod-item-filter mod-chip-pendiente @(filtroEstadoLiquidacion == "anuladas" ? "active" : "")" @onclick='() => SeleccionarEstadoLiquidacion("anuladas")'>
+                        <div class="mod-info"><span>Anuladas</span></div>
+                        <span class="mod-count-pill">@cantEstadoAnuladas</span>
+                    </button>
+                </div>
+            </section>
+
+            <section class="panel-card">
+                <div class="panel-titulo"><h2>Estado de cobro</h2><i class="bi bi-wallet2" aria-hidden="true"></i></div>
+                <div class="modalidad-list">
+                    <button type="button" class="mod-item mod-item-filter mod-chip-todas @(filtroEstadoPago == -1 ? "active" : "")" @onclick="() => SeleccionarEstadoPago(-1)">
+                        <div class="mod-info"><span>Todos</span></div>
+                        <span class="mod-count-pill">@cantCobroTodos</span>
+                    </button>
+                    <button type="button" class="mod-item mod-item-filter mod-chip-pendiente @(filtroEstadoPago == (int)EnumEstadoPagoLiquidacion.Pendiente ? "active" : "")" @onclick="() => SeleccionarEstadoPago((int)EnumEstadoPagoLiquidacion.Pendiente)">
+                        <div class="mod-info"><span>Pendiente</span></div>
+                        <span class="mod-count-pill">@cantCobroPendiente</span>
+                    </button>
+                    <button type="button" class="mod-item mod-item-filter mod-chip-parcial @(filtroEstadoPago == (int)EnumEstadoPagoLiquidacion.Parcial ? "active" : "")" @onclick="() => SeleccionarEstadoPago((int)EnumEstadoPagoLiquidacion.Parcial)">
+                        <div class="mod-info"><span>Parcial</span></div>
+                        <span class="mod-count-pill">@cantCobroParcial</span>
+                    </button>
+                    <button type="button" class="mod-item mod-item-filter mod-chip-cobrado @(filtroEstadoPago == (int)EnumEstadoPagoLiquidacion.Pagado ? "active" : "")" @onclick="() => SeleccionarEstadoPago((int)EnumEstadoPagoLiquidacion.Pagado)">
+                        <div class="mod-info"><span>Cobrado</span></div>
+                        <span class="mod-count-pill">@cantCobroPagado</span>
+                    </button>
+                </div>
+            </section>
+        </aside>
+
         <section class="list-card">
             <div class="liquidaciones-filters">
-                <div class="filter-field">
-                    <label for="filtroEstadoLiq">Estado</label>
-                    <select id="filtroEstadoLiq" @bind="filtroEstadoLiquidacion" @bind:after="AplicarFiltros">
-                        <option value="activas">Activas (Predeterminado)</option>
-                        <option value="anuladas">Anuladas</option>
-                        <option value="todas">Todas las liquidaciones</option>
-                    </select>
+                <div class="filter-field filter-selector">
+                    <SelectorConBusqueda Id="filtroProfesionalLiq" Etiqueta="Profesional" Placeholder="Todos los profesionales" Multiple="false"
+                                         Opciones="OpcionesProfesionales" Valor="@filtroProfesionalValor" ValorChanged="AlCambiarProfesionalFiltro" VersionLimpieza="versionLimpieza" />
                 </div>
-
-                <div class="filter-field">
-                    <label for="filtroProfesionalLiq">Profesional</label>
-                    <select id="filtroProfesionalLiq" @bind="filtroProfesionalId" @bind:after="AplicarFiltros">
-                        <option value="0">Todos los profesionales</option>
-                        @foreach (var p in listaProfesionales)
-                        {
-                            <option value="@p.Id">@p.Nombre</option>
-                        }
-                    </select>
+                <div class="filter-field filter-selector">
+                    <SelectorConBusqueda Id="filtroSocioLiq" Etiqueta="Socio responsable" Placeholder="Todos los socios" Multiple="false"
+                                         Opciones="OpcionesSocios" Valor="@filtroSocioNombre" ValorChanged="AlCambiarSocioFiltro" VersionLimpieza="versionLimpieza" />
                 </div>
-
-                <div class="filter-field">
-                    <label for="filtroModalidadLiq">Modalidad</label>
-                    <select id="filtroModalidadLiq" @bind="filtroModalidad" @bind:after="AplicarFiltros">
-                        <option value="todas">Todas las modalidades</option>
-                        <option value="Particular">Particular</option>
-                        <option value="Obra Social">Obra Social</option>
-                        <option value="Módulos">Módulos</option>
-                        <option value="Por Hora">Por Hora</option>
-                        <option value="Taller">Taller</option>
-                    </select>
-                </div>
-
-                <div class="filter-field">
-                    <label for="filtroEstadoPagoLiq">Estado de cobro</label>
-                    <select id="filtroEstadoPagoLiq" @bind="filtroEstadoPago" @bind:after="AplicarFiltros">
-                        <option value="-1">Todos los estados</option>
-                        <option value="@((int)EnumEstadoPagoLiquidacion.Pendiente)">Pendiente de cobro</option>
-                        <option value="@((int)EnumEstadoPagoLiquidacion.Parcial)">Cobro parcial</option>
-                        <option value="@((int)EnumEstadoPagoLiquidacion.Pagado)">Cobrado</option>
-                    </select>
-                </div>
-
-                <div class="filter-field">
-                    <label for="filtroFechaDesdeLiq">Desde</label>
-                    <input id="filtroFechaDesdeLiq" type="date" @bind="fechaDesde" @bind:after="AplicarFiltros" />
-                </div>
-
-                <div class="filter-field">
-                    <label for="filtroFechaHastaLiq">Hasta</label>
-                    <input id="filtroFechaHastaLiq" type="date" @bind="fechaHasta" @bind:after="AplicarFiltros" />
-                </div>
-
-                <div class="filter-toolbar">
-                    <div class="filter-search" role="search" aria-label="Búsqueda de liquidaciones">
-                        <input type="search"
-                               aria-label="Buscar liquidaciones"
-                               placeholder="Buscar por profesional, N° o responsable..."
-                               @bind="busquedaTexto"
-                               @bind:event="oninput"
-                               @bind:after="AplicarFiltros" />
+                <div class="filter-periodo-wrapper">
+                    <div class="periodo-nav-btns">
+                        <button type="button" class="btn-mes-nav" title="Ir al mes anterior completo" @onclick="() => CambiarMesPeriodo(-1)">◀ Mes anterior</button>
+                        <button type="button" class="btn-mes-nav" title="Ir al mes siguiente completo" @onclick="() => CambiarMesPeriodo(1)">Mes siguiente ▶</button>
                     </div>
-
+                    <div class="filter-periodo-fechas">
+                        <div class="filter-field">
+                            <label for="filtroFechaDesdeLiq">Desde</label>
+                            <input id="filtroFechaDesdeLiq" type="date" @bind="fechaDesde" @bind:after="AplicarFiltros" />
+                        </div>
+                        <div class="filter-field">
+                            <label for="filtroFechaHastaLiq">Hasta</label>
+                            <input id="filtroFechaHastaLiq" type="date" @bind="fechaHasta" @bind:after="AplicarFiltros" />
+                        </div>
+                    </div>
+                </div>
+                <div class="filter-toolbar">
+                    <div class="filter-search" role="search" aria-label="Búsqueda por N° de liquidación">
+                        <input type="search" aria-label="Buscar por N° de liquidación" placeholder="Buscar por N° de liquidación..."
+                               @bind="busquedaTexto" @bind:event="oninput" @bind:after="AplicarFiltros" />
+                    </div>
                     <div class="filter-actions">
-                        <button type="button"
-                                class="filter-action filter-order-button"
-                                title="Cambiar orden por fecha"
-                                @onclick="AlternarOrden">
+                        <button type="button" class="filter-action filter-order-button" title="Cambiar orden por fecha" @onclick="AlternarOrden">
                             <i class="bi bi-arrow-down-up" aria-hidden="true"></i>
                             <span>@(ordenDescendente ? "Más recientes" : "Más antiguos")</span>
                         </button>
-
-                        <button type="button"
-                                class="filter-action filter-reset-button"
-                                @onclick="RestaurarFiltros">
+                        <button type="button" class="filter-action filter-reset-button" @onclick="RestaurarFiltros">
                             <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
                             <span>Restaurar filtros</span>
                         </button>
@@ -122,10 +116,7 @@
 
             @if (cargando)
             {
-                <div class="state-card" role="status">
-                    <div class="spinner-custom"></div>
-                    <p>Cargando liquidaciones...</p>
-                </div>
+                <div class="state-card" role="status"><div class="spinner-custom"></div><p>Cargando liquidaciones...</p></div>
             }
             else if (liquidacionesFiltradas.Count == 0)
             {
@@ -151,62 +142,38 @@
                                 <th scope="col" class="actions-column">Acciones</th>
                             </tr>
                         </thead>
-
                         <tbody>
                             @foreach (var liq in liquidacionesFiltradas)
                             {
-                                <tr @key="liq.Id"
-                                    class="liq-row @(liq.Anulada ? "liq-row-anulada" : (liq.TotalSaldo > 0 ? "liq-row-pendiente" : ""))"
-                                    @onclick="() => IrAEditarLiquidacion(liq.Id)">
+                                <tr @key="liq.Id" class="liq-row @(liq.Anulada ? "liq-row-anulada" : (liq.TotalSaldo > 0 ? "liq-row-pendiente" : ""))" @onclick="() => IrAEditarLiquidacion(liq.Id)">
                                     <td data-label="Período">
-                                        @if (liq.Anulada)
-                                        {
-                                            <span class="badge-anulada-tag">ANULADA</span>
-                                        }
-                                        <div class="periodo-stack">
-                                            <span>@liq.FechaDesde.ToString("dd/MM/yy")</span>
-                                            <small>al @liq.FechaHasta.ToString("dd/MM/yy")</small>
-                                        </div>
+                                        @if (liq.Anulada) { <span class="badge-anulada-tag">ANULADA</span> }
+                                        <div class="periodo-stack"><span>@liq.FechaDesde.ToString("dd/MM/yy")</span><small>al @liq.FechaHasta.ToString("dd/MM/yy")</small></div>
                                     </td>
-
                                     <td data-label="Liquidación">
-                                        <span class="num-liq-pill @(liq.Anulada ? "num-liq-anulada" : "")">
-                                            #@liq.NumeroLiquidacion
-                                        </span>
-                                        @if (!string.IsNullOrWhiteSpace(liq.UsuarioResponsable))
-                                        {
-                                            <small class="cell-subline">Resp: @liq.UsuarioResponsable</small>
-                                        }
+                                        <span class="num-liq-pill @(liq.Anulada ? "num-liq-anulada" : "")">#@liq.NumeroLiquidacion</span>
+                                        @if (!string.IsNullOrWhiteSpace(liq.UsuarioResponsable)) { <small class="cell-subline">Resp: @liq.UsuarioResponsable</small> }
+                                        @if (liq.Anulada && !string.IsNullOrWhiteSpace(liq.AnuladoPor)) { <small class="cell-subline cell-subline-anulada" title="@(liq.FechaAnulacion.HasValue ? $"Anulada el {liq.FechaAnulacion.Value:dd/MM/yyyy HH:mm}" : "Anulada")">Anul: @liq.AnuladoPor</small> }
                                     </td>
-
                                     <td data-label="Profesional">
                                         <div class="prof-name">@liq.ProfesionalNombreCompleto</div>
                                         <small class="cell-subline">@liq.CantidadDetalles @(liq.CantidadDetalles == 1 ? "concepto" : "conceptos")</small>
                                     </td>
-
                                     <td data-label="Modalidades">
                                         <div class="modalidades-chips">
-                                            @foreach (var m in liq.Modalidades)
-                                            {
-                                                <span class="mod-chip">@m</span>
-                                            }
+                                            @foreach (var m in liq.Modalidades) { <span class="mod-chip">@m</span> }
                                         </div>
                                     </td>
-
                                     <td class="amount-column" data-label="Facturado / Prof.">
                                         <div class="monto-principal">@Moneda(liq.TotalFacturacion)</div>
                                         <small class="cell-subline monto-prof">Prof. @Moneda(liq.CobroProfesional)</small>
                                     </td>
-
                                     <td class="amount-column" data-label="Centro / Abonado">
                                         <div class="monto-centro">@Moneda(liq.TotalRetencion)</div>
                                         <small class="cell-subline">Abon. @Moneda(liq.TotalAbonado)</small>
                                     </td>
-
                                     <td class="amount-column" data-label="Saldo / Estado">
-                                        <div class="monto-saldo @(liq.TotalSaldo > 0 && !liq.Anulada ? "pendiente" : "al-dia")">
-                                            @Moneda(liq.TotalSaldo)
-                                        </div>
+                                        <div class="monto-saldo @(liq.TotalSaldo > 0 && !liq.Anulada ? "pendiente" : "al-dia")">@Moneda(liq.TotalSaldo)</div>
                                         @if (liq.Anulada)
                                         {
                                             <span class="badge-status badge-anulado">Anulada</span>
@@ -215,33 +182,17 @@
                                         {
                                             @switch (liq.EstadoPago)
                                             {
-                                                case EnumEstadoPagoLiquidacion.Pagado:
-                                                    <span class="badge-status badge-pagado">Cobrado</span>
-                                                    break;
-                                                case EnumEstadoPagoLiquidacion.Parcial:
-                                                    <span class="badge-status badge-parcial">Parcial</span>
-                                                    break;
-                                                default:
-                                                    <span class="badge-status badge-pendiente">Pendiente</span>
-                                                    break;
+                                                case EnumEstadoPagoLiquidacion.Pagado: <span class="badge-status badge-pagado">Cobrado</span> break;
+                                                case EnumEstadoPagoLiquidacion.Parcial: <span class="badge-status badge-parcial">Parcial</span> break;
+                                                default: <span class="badge-status badge-pendiente">Pendiente</span> break;
                                             }
                                         }
                                     </td>
-
                                     <td class="actions-column" data-label="Acciones">
                                         <div class="liq-actions" @onclick:stopPropagation="true">
-                                            <button type="button"
-                                                    class="edit-button"
-                                                    title="Editar o ver liquidación"
-                                                    aria-label="@($"Editar liquidación {liq.NumeroLiquidacion}")"
-                                                    @onclick="() => IrAEditarLiquidacion(liq.Id)">
-                                                <i class="bi bi-pencil" aria-hidden="true"></i>
-                                            </button>
-
-                                            <button type="button"
-                                                    class="edit-button delete-button"
-                                                    title="Anular o eliminar liquidación"
-                                                    aria-label="@($"Anular o eliminar liquidación {liq.NumeroLiquidacion}")"
+                                            <button type="button" class="edit-button delete-button" disabled="@liq.Anulada"
+                                                    title="@(liq.Anulada ? "Liquidación ya anulada" : "Anular liquidación")"
+                                                    aria-label="@($"Anular liquidación {liq.NumeroLiquidacion}")"
                                                     @onclick="() => SolicitarAnulacion(liq)">
                                                 <i class="bi bi-trash3" aria-hidden="true"></i>
                                             </button>
@@ -250,24 +201,12 @@
                                 </tr>
                             }
                         </tbody>
-
                         <tfoot>
                             <tr>
-                                <th scope="row" colspan="4">
-                                    Total del período (@(filtroEstadoLiquidacion == "anuladas" ? "Anuladas" : "Activas"))
-                                </th>
-                                <td class="amount-column">
-                                    <div>@Moneda(totalFacturadoMensual)</div>
-                                    <small>Prof. @Moneda(totalFacturadoMensual - totalIngresoCentroMensual)</small>
-                                </td>
-                                <td class="amount-column">
-                                    <div>@Moneda(totalIngresoCentroMensual)</div>
-                                    <small>Abon. @Moneda(totalIngresoCentroMensual - totalSaldoPendienteMensual)</small>
-                                </td>
-                                <td class="amount-column">
-                                    <div>@Moneda(totalSaldoPendienteMensual)</div>
-                                    <small>Saldo pend.</small>
-                                </td>
+                                <th scope="row" colspan="4">Total del período (@(filtroEstadoLiquidacion == "anuladas" ? "Anuladas" : (filtroEstadoLiquidacion == "todas" ? "Activas" : "Activas")))</th>
+                                <td class="amount-column"><div>@Moneda(totalFacturadoMensual)</div><small>Prof. @Moneda(totalFacturadoMensual - totalIngresoCentroMensual)</small></td>
+                                <td class="amount-column"><div>@Moneda(totalIngresoCentroMensual)</div><small>Abon. @Moneda(totalIngresoCentroMensual - totalSaldoPendienteMensual)</small></td>
+                                <td class="amount-column"><div>@Moneda(totalSaldoPendienteMensual)</div><small>Saldo pend.</small></td>
                                 <td></td>
                             </tr>
                         </tfoot>
@@ -285,14 +224,9 @@
             <section class="caja-principal">
                 <div class="caja-encabezado">
                     <span class="caja-icono"><i class="bi bi-cash-coin" aria-hidden="true"></i></span>
-                    <div>
-                        <span class="panel-eyebrow">INGRESO CENTRO</span>
-                        <h2>Retenciones</h2>
-                    </div>
+                    <div><span class="panel-eyebrow">INGRESO CENTRO</span><h2>Retenciones</h2></div>
                 </div>
-
                 <span class="caja-periodo">@fechaDesde.ToString("dd/MM/yyyy") al @fechaHasta.ToString("dd/MM/yyyy")</span>
-
                 <div class="caja-deuda">
                     <span>Total retención del período</span>
                     <strong>@Moneda(totalIngresoCentroMensual)</strong>
@@ -301,83 +235,45 @@
                         @(totalSaldoPendienteMensual > 0 ? $"Saldo pendiente: {Moneda(totalSaldoPendienteMensual)}" : "Sin saldos pendientes")
                     </span>
                 </div>
-
                 <div class="caja-metricas">
-                    <div>
-                        <span>Facturado profesionales</span>
-                        <strong>@Moneda(totalFacturadoMensual)</strong>
-                    </div>
-                    <div>
-                        <span>Cobro profesional (neto)</span>
-                        <strong>@Moneda(totalFacturadoMensual - totalIngresoCentroMensual)</strong>
-                    </div>
-                    <div>
-                        <span>Abonado al centro</span>
-                        <strong>@Moneda(totalIngresoCentroMensual - totalSaldoPendienteMensual)</strong>
-                    </div>
-                    <div>
-                        <span>Saldo pendiente cobro</span>
-                        <strong>@Moneda(totalSaldoPendienteMensual)</strong>
-                    </div>
+                    <div><span>Abonado al centro</span><strong>@Moneda(totalIngresoCentroMensual - totalSaldoPendienteMensual)</strong></div>
+                    <div><span>Saldo Centro</span><strong>@Moneda(totalSaldoPendienteMensual)</strong></div>
+                    <div><span>Facturado profesionales</span><strong>@Moneda(totalFacturadoMensual)</strong></div>
+                    <div><span>Cobro profesional (neto)</span><strong>@Moneda(totalFacturadoMensual - totalIngresoCentroMensual)</strong></div>
                 </div>
-
-                <p class="panel-nota">
-                    Totales calculados sobre liquidaciones activas dentro de los filtros aplicados.
-                </p>
+                <p class="panel-nota">Totales calculados sobre liquidaciones activas dentro de los filtros aplicados.</p>
             </section>
 
             <section class="panel-card">
-                <div class="panel-titulo">
-                    <h2>Facturación por modalidad</h2>
-                    <i class="bi bi-layers" aria-hidden="true"></i>
-                </div>
-
+                <div class="panel-titulo"><h2>Liquidaciones por modalidad</h2><i class="bi bi-layers" aria-hidden="true"></i></div>
                 <div class="modalidad-list">
-                    <div class="mod-item">
-                        <div class="mod-info">
-                            <span class="mod-icon-tag">MOD</span>
-                            <span>Módulos</span>
-                        </div>
-                        <strong>@Moneda(totalModulos)</strong>
-                    </div>
-
-                    <div class="mod-item">
-                        <div class="mod-info">
-                            <span class="mod-icon-tag">PAR</span>
-                            <span>Particular</span>
-                        </div>
-                        <strong>@Moneda(totalParticular)</strong>
-                    </div>
-
-                    <div class="mod-item">
-                        <div class="mod-info">
-                            <span class="mod-icon-tag">OS</span>
-                            <span>Obra Social</span>
-                        </div>
-                        <strong>@Moneda(totalObraSocial)</strong>
-                    </div>
-
-                    <div class="mod-item">
-                        <div class="mod-info">
-                            <span class="mod-icon-tag">TAL</span>
-                            <span>Taller</span>
-                        </div>
-                        <strong>@Moneda(totalTaller)</strong>
-                    </div>
-
-                    <div class="mod-item">
-                        <div class="mod-info">
-                            <span class="mod-icon-tag">HOR</span>
-                            <span>Por Hora / Subalq.</span>
-                        </div>
-                        <strong>@Moneda(totalPorHora)</strong>
-                    </div>
+                    <button type="button" class="mod-item mod-item-filter @(filtroModalidad == "todas" ? "active" : "")" @onclick='() => SeleccionarModalidad("todas")'>
+                        <div class="mod-info"><span>Todas</span></div>
+                        <div class="mod-right"><strong>@Moneda(totalTodasModalidades)</strong><span class="mod-count-pill" title="Cantidad de liquidaciones">@cantModTodas</span></div>
+                    </button>
+                    <button type="button" class="mod-item mod-item-filter @(filtroModalidad == "Módulos" ? "active" : "")" @onclick='() => SeleccionarModalidad("Módulos")'>
+                        <div class="mod-info"><span>Módulos</span></div>
+                        <div class="mod-right"><strong>@Moneda(totalModulos)</strong><span class="mod-count-pill" title="Cantidad de liquidaciones">@cantModModulos</span></div>
+                    </button>
+                    <button type="button" class="mod-item mod-item-filter @(filtroModalidad == "Particular" ? "active" : "")" @onclick='() => SeleccionarModalidad("Particular")'>
+                        <div class="mod-info"><span>Particular</span></div>
+                        <div class="mod-right"><strong>@Moneda(totalParticular)</strong><span class="mod-count-pill" title="Cantidad de liquidaciones">@cantModParticular</span></div>
+                    </button>
+                    <button type="button" class="mod-item mod-item-filter @(filtroModalidad == "Obra Social" ? "active" : "")" @onclick='() => SeleccionarModalidad("Obra Social")'>
+                        <div class="mod-info"><span>Obra Social</span></div>
+                        <div class="mod-right"><strong>@Moneda(totalObraSocial)</strong><span class="mod-count-pill" title="Cantidad de liquidaciones">@cantModObraSocial</span></div>
+                    </button>
+                    <button type="button" class="mod-item mod-item-filter @(filtroModalidad == "Taller" ? "active" : "")" @onclick='() => SeleccionarModalidad("Taller")'>
+                        <div class="mod-info"><span>Taller</span></div>
+                        <div class="mod-right"><strong>@Moneda(totalTaller)</strong><span class="mod-count-pill" title="Cantidad de liquidaciones">@cantModTaller</span></div>
+                    </button>
+                    <button type="button" class="mod-item mod-item-filter @(filtroModalidad == "Por Hora" ? "active" : "")" @onclick='() => SeleccionarModalidad("Por Hora")'>
+                        <div class="mod-info"><span>Por Hora / Subalq.</span></div>
+                        <div class="mod-right"><strong>@Moneda(totalPorHora)</strong><span class="mod-count-pill" title="Cantidad de liquidaciones">@cantModPorHora</span></div>
+                    </button>
                 </div>
             </section>
-
-            <p class="panel-alcance">
-                Tocá cualquier liquidación para ver sus detalles, sincronizar turnos o registrar cobros.
-            </p>
+            <p class="panel-alcance">Tocá cualquier liquidación para ver sus detalles, sincronizar turnos o registrar cobros.</p>
         </aside>
     </div>
 </div>
@@ -387,10 +283,7 @@
     <div class="modal-backdrop-custom">
         <div class="modal-card-custom" role="dialog" aria-modal="true">
             <div class="modal-header-custom">
-                <div class="modal-title-with-icon">
-                    <i class="bi bi-exclamation-circle text-danger" aria-hidden="true"></i>
-                    <h3>Acción Bloqueada: Pagos Registrados</h3>
-                </div>
+                <div class="modal-title-with-icon"><i class="bi bi-exclamation-circle text-danger" aria-hidden="true"></i><h3>Acción Bloqueada: Pagos Registrados</h3></div>
                 <button type="button" class="btn-close-modal" aria-label="Cerrar" @onclick="() => mostrarModalBloqueoPagos = false">✕</button>
             </div>
             <div class="modal-body-custom">
@@ -401,11 +294,9 @@
                     <div>Total abonado: <strong>@Moneda(liquidacionSeleccionada.TotalAbonado)</strong></div>
                     <div>Saldo restante: <strong>@Moneda(liquidacionSeleccionada.TotalSaldo)</strong></div>
                 </div>
-                <p class="modal-note">Para anular o eliminar esta liquidación, primero debe anular los cobros vigentes desde el Historial de Cobros.</p>
+                <p class="modal-note">Para anular esta liquidación, primero debe anular los cobros vigentes desde el Historial de Cobros.</p>
             </div>
-            <div class="modal-footer-custom">
-                <button type="button" class="btn-secondary-custom" @onclick="() => mostrarModalBloqueoPagos = false">Entendido</button>
-            </div>
+            <div class="modal-footer-custom"><button type="button" class="btn-secondary-custom" @onclick="() => mostrarModalBloqueoPagos = false">Entendido</button></div>
         </div>
     </div>
 }
@@ -415,181 +306,201 @@
     <div class="modal-backdrop-custom">
         <div class="modal-card-custom" role="dialog" aria-modal="true">
             <div class="modal-header-custom">
-                <div class="modal-title-with-icon">
-                    <i class="bi bi-exclamation-triangle text-warning" aria-hidden="true"></i>
-                    <h3>Gestión de Liquidación</h3>
-                </div>
-                <button type="button" class="btn-close-modal" aria-label="Cerrar" @onclick="() => mostrarModalAnulacion = false">✕</button>
+                <div class="modal-title-with-icon"><i class="bi bi-exclamation-triangle text-warning" aria-hidden="true"></i><h3>Anular Liquidación</h3></div>
+                <button type="button" class="btn-close-modal" aria-label="Cerrar" @onclick="CerrarModalAnulacion">✕</button>
             </div>
             <div class="modal-body-custom">
-                <p>Seleccione la acción para la liquidación <strong>#@liquidacionSeleccionada.NumeroLiquidacion</strong> de <strong>@liquidacionSeleccionada.ProfesionalNombreCompleto</strong>:</p>
+                <p>¿Confirmás la anulación de la liquidación <strong>#@liquidacionSeleccionada.NumeroLiquidacion</strong> de <strong>@liquidacionSeleccionada.ProfesionalNombreCompleto</strong>?</p>
                 <div class="box-warning-details">
                     <div>Período: <strong>@liquidacionSeleccionada.FechaDesde.ToString("dd/MM/yyyy") - @liquidacionSeleccionada.FechaHasta.ToString("dd/MM/yyyy")</strong></div>
                     <div>Facturado: <strong>@Moneda(liquidacionSeleccionada.TotalFacturacion)</strong></div>
                     <div>Retención Centro: <strong>@Moneda(liquidacionSeleccionada.TotalRetencion)</strong></div>
                 </div>
-                <p class="modal-note">
-                    <strong>Anular:</strong> La marca como anulada y libera los turnos a pendientes.<br />
-                    <strong>Eliminar Definitivamente:</strong> La borra permanentemente de la base de datos y libera los turnos.
-                </p>
-            </div>
-            <div class="modal-footer-custom modal-footer-split">
-                <button type="button" class="btn-secondary-custom" @onclick="() => mostrarModalAnulacion = false">Cancelar</button>
-                <div class="modal-footer-actions">
-                    <button type="button" class="btn-outline-danger-custom" @onclick="ConfirmarEliminacionDefinitiva" title="Borra permanentemente la liquidación de la base de datos">Eliminar Definitivamente</button>
-                    <button type="button" class="btn-danger-custom" @onclick="ConfirmarAnulacion">Anular Liquidación</button>
+                <p class="modal-note"><strong>Anular:</strong> La marca como anulada y libera los turnos para volver a liquidar</p>
+                <div class="modal-password-group">
+                    <label for="respAnularLiq">Responsable de anulación</label>
+                    <input id="respAnularLiq" type="text" class="modal-password-input modal-input-locked" value="@usuarioActualFirma" readonly disabled />
                 </div>
+                <div class="modal-password-group">
+                    <label for="claveAnularLiq">Contraseña de autorización (obligatorio)</label>
+                    <input id="claveAnularLiq" type="password" class="modal-password-input" autocomplete="current-password"
+                           placeholder="Ingresá la contraseña de autorización" @bind="claveAnulacionLiquidacion" @bind:event="oninput" />
+                </div>
+                @if (!string.IsNullOrWhiteSpace(errorClaveAnulacion))
+                {
+                    <div class="modal-error-inline" role="alert">@errorClaveAnulacion</div>
+                }
+            </div>
+            <div class="modal-footer-custom">
+                <button type="button" class="btn-secondary-custom" disabled="@anulando" @onclick="CerrarModalAnulacion">Cancelar</button>
+                <button type="button" class="btn-danger-custom" disabled="@(anulando || string.IsNullOrWhiteSpace(claveAnulacionLiquidacion))" @onclick="ConfirmarAnulacion">
+                    @(anulando ? "Anulando..." : "Anular Liquidación")
+                </button>
             </div>
         </div>
     </div>
 }
 
 @code {
+    private const string ClaveAutorizacionCobros = "sdr2026";
     private readonly CultureInfo cultura = CultureInfo.GetCultureInfo("es-AR");
-
-    private bool cargando = true;
+    private bool cargando = true, ordenDescendente = true, mostrarModalAnulacion, mostrarModalBloqueoPagos, esErrorAlerta, anulando;
+    private int versionLimpieza, filtroProfesionalId, filtroEstadoPago = -1;
+    private int cantEstadoTodas, cantEstadoActivas, cantEstadoAnuladas, cantCobroTodos, cantCobroPendiente, cantCobroParcial, cantCobroPagado;
+    private int cantModTodas, cantModModulos, cantModParticular, cantModObraSocial, cantModTaller, cantModPorHora;
+    private string filtroEstadoLiquidacion = "activas", filtroProfesionalValor = string.Empty, filtroSocioNombre = string.Empty;
+    private string busquedaTexto = string.Empty, filtroModalidad = "todas", claveAnulacionLiquidacion = string.Empty, usuarioActualFirma = "Usuario";
+    private string? mensajeAlerta, errorClaveAnulacion;
     private List<ProfesionalListadoDTO> listaProfesionales = new();
-    private List<LiquidacionItemView> todasLiquidaciones = new();
-    private List<LiquidacionItemView> liquidacionesFiltradas = new();
-
-    private string filtroEstadoLiquidacion = "activas";
-    private int filtroProfesionalId = 0;
-    private string busquedaTexto = string.Empty;
-    private string filtroModalidad = "todas";
-    private int filtroEstadoPago = -1;
-
+    private List<SocioListadoDTO> listaSocios = new();
+    private List<LiquidacionItemView> todasLiquidaciones = new(), liquidacionesFiltradas = new();
     private DateTime fechaDesde = new DateTime(DateTime.Now.Year, DateTime.Now.Month, 1).AddMonths(-2);
     private DateTime fechaHasta = new DateTime(DateTime.Now.Year, DateTime.Now.Month, DateTime.DaysInMonth(DateTime.Now.Year, DateTime.Now.Month));
-    private bool ordenDescendente = true;
-
-    private decimal totalFacturadoMensual = 0;
-    private decimal totalIngresoCentroMensual = 0;
-    private decimal totalSaldoPendienteMensual = 0;
-    private decimal totalModulos = 0;
-    private decimal totalParticular = 0;
-    private decimal totalObraSocial = 0;
-    private decimal totalTaller = 0;
-    private decimal totalPorHora = 0;
-
-    private bool mostrarModalAnulacion = false;
-    private bool mostrarModalBloqueoPagos = false;
+    private decimal totalFacturadoMensual, totalIngresoCentroMensual, totalSaldoPendienteMensual;
+    private decimal totalTodasModalidades, totalModulos, totalParticular, totalObraSocial, totalTaller, totalPorHora;
     private LiquidacionItemView? liquidacionSeleccionada;
-    private string? mensajeAlerta;
-    private bool esErrorAlerta = false;
 
-    protected override async Task OnInitializedAsync()
-    {
-        await CargarDatos();
-    }
+    private IEnumerable<OpcionSelector> OpcionesProfesionales =>
+        listaProfesionales.OrderBy(p => p.Nombre).Select(p => new OpcionSelector(p.Id.ToString(), p.Nombre));
+
+    private IEnumerable<OpcionSelector> OpcionesSocios =>
+        listaSocios.Where(s => !s.EsCaja && !string.IsNullOrWhiteSpace(s.Profesional)).Select(s => s.Profesional.Trim())
+            .Concat(todasLiquidaciones.Where(l => !string.IsNullOrWhiteSpace(l.UsuarioResponsable)).Select(l => l.UsuarioResponsable.Trim()))
+            .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(n => n).Select(n => new OpcionSelector(n, n));
+
+    protected override async Task OnInitializedAsync() => await CargarDatos();
 
     private async Task CargarDatos()
     {
         cargando = true;
         try
         {
-            var resProf = await Http.Get<List<ProfesionalListadoDTO>>("api/profesional/ListaProfesional");
-            if (!resProf.Error && resProf.Respuesta != null)
+            var resUsr = await Http.Get<UsuarioActualLiquidacionDTO>("api/liquidacion/usuario-actual");
+            if (!resUsr.Error && resUsr.Respuesta != null)
             {
-                listaProfesionales = resProf.Respuesta;
+                var nom = resUsr.Respuesta.NombreMostrar?.Trim() ?? "";
+                var cta = resUsr.Respuesta.Email?.Trim() ?? "";
+                usuarioActualFirma = !string.IsNullOrWhiteSpace(nom) && !string.IsNullOrWhiteSpace(cta) && !nom.Equals(cta, StringComparison.OrdinalIgnoreCase)
+                    ? $"{nom} ({cta})"
+                    : (!string.IsNullOrWhiteSpace(nom) ? nom : (!string.IsNullOrWhiteSpace(cta) ? cta : "Usuario"));
             }
-
+            var resProf = await Http.Get<List<ProfesionalListadoDTO>>("api/profesional/ListaProfesional");
+            if (!resProf.Error && resProf.Respuesta != null) listaProfesionales = resProf.Respuesta;
+            var resSoc = await Http.Get<List<SocioListadoDTO>>("api/socio/ListaSocio");
+            if (!resSoc.Error && resSoc.Respuesta != null) listaSocios = resSoc.Respuesta;
             var resLiq = await Http.Get<List<LiquidacionResumenDTO>>("api/liquidacion");
             if (!resLiq.Error && resLiq.Respuesta != null)
             {
                 todasLiquidaciones = resLiq.Respuesta.Select(l => new LiquidacionItemView
                 {
-                    Id = l.Id,
-                    NumeroLiquidacion = l.NumeroLiquidacion,
-                    ProfesionalId = l.ProfesionalId,
-                    ProfesionalNombreCompleto = l.ProfesionalNombreCompleto,
-                    UsuarioResponsable = l.UsuarioResponsable ?? "",
-                    FechaDesde = l.FechaDesde,
-                    FechaHasta = l.FechaHasta,
-                    TotalFacturacion = l.TotalFacturacion,
-                    TotalRetencion = l.TotalRetencion,
-                    TotalSaldo = l.TotalSaldo,
-                    CantidadDetalles = l.CantidadDetalles,
-                    EstadoPago = l.EstadoPago,
-                    Modalidades = l.Modalidades ?? new List<string>(),
-                    FacturacionPorModalidad = l.FacturacionPorModalidad ?? new Dictionary<string, decimal>(),
-                    Anulada = l.Anulada
+                    Id = l.Id, NumeroLiquidacion = l.NumeroLiquidacion, ProfesionalId = l.ProfesionalId,
+                    ProfesionalNombreCompleto = l.ProfesionalNombreCompleto, SocioId = l.SocioId,
+                    UsuarioResponsable = l.UsuarioResponsable ?? "", FechaDesde = l.FechaDesde, FechaHasta = l.FechaHasta,
+                    TotalFacturacion = l.TotalFacturacion, TotalRetencion = l.TotalRetencion, TotalSaldo = l.TotalSaldo,
+                    CantidadDetalles = l.CantidadDetalles, EstadoPago = l.EstadoPago,
+                    Modalidades = l.Modalidades ?? new(), FacturacionPorModalidad = l.FacturacionPorModalidad ?? new(),
+                    Anulada = l.Anulada, AnuladoPor = l.AnuladoPor, FechaAnulacion = l.FechaAnulacion
                 }).ToList();
             }
             else
             {
-                todasLiquidaciones = new List<LiquidacionItemView>();
-                if (resLiq.Error)
-                {
-                    mensajeAlerta = "Error cargando liquidaciones: " + resLiq.ObtenerError();
-                    esErrorAlerta = true;
-                }
+                todasLiquidaciones = new();
+                if (resLiq.Error) { mensajeAlerta = "Error cargando liquidaciones: " + resLiq.ObtenerError(); esErrorAlerta = true; }
             }
-
             AplicarFiltros();
         }
-        catch (Exception ex)
-        {
-            mensajeAlerta = "Error cargando liquidaciones: " + ex.Message;
-            esErrorAlerta = true;
-        }
-        finally
-        {
-            cargando = false;
-        }
+        catch (Exception ex) { mensajeAlerta = "Error cargando liquidaciones: " + ex.Message; esErrorAlerta = true; }
+        finally { cargando = false; }
+    }
+
+    private Task AlCambiarProfesionalFiltro(string valor)
+    {
+        filtroProfesionalValor = valor ?? string.Empty;
+        filtroProfesionalId = int.TryParse(filtroProfesionalValor, out var id) ? id : 0;
+        AplicarFiltros();
+        return Task.CompletedTask;
+    }
+
+    private Task AlCambiarSocioFiltro(string valor)
+    {
+        filtroSocioNombre = valor ?? string.Empty;
+        AplicarFiltros();
+        return Task.CompletedTask;
+    }
+
+    private void SeleccionarEstadoLiquidacion(string estado) { filtroEstadoLiquidacion = estado; AplicarFiltros(); }
+    private void SeleccionarEstadoPago(int estado) { filtroEstadoPago = estado; AplicarFiltros(); }
+    private void SeleccionarModalidad(string modalidad) { filtroModalidad = modalidad; AplicarFiltros(); }
+
+    private bool CoincideSocio(LiquidacionItemView l, Dictionary<int, string> socioNombresPorId)
+    {
+        if (string.IsNullOrWhiteSpace(filtroSocioNombre)) return true;
+        if (string.Equals(l.UsuarioResponsable.Trim(), filtroSocioNombre.Trim(), StringComparison.OrdinalIgnoreCase)) return true;
+        return l.SocioId.HasValue && socioNombresPorId.TryGetValue(l.SocioId.Value, out var nom)
+            && string.Equals(nom, filtroSocioNombre.Trim(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool CoincideEstadoPago(LiquidacionItemView l, int estado)
+    {
+        if (estado < 0) return true;
+        if (estado == (int)EnumEstadoPagoLiquidacion.Pendiente)
+            return l.EstadoPago == EnumEstadoPagoLiquidacion.Pendiente || l.EstadoPago == EnumEstadoPagoLiquidacion.EnProceso;
+        return (int)l.EstadoPago == estado;
     }
 
     private void AplicarFiltros()
     {
-        var query = todasLiquidaciones.AsEnumerable();
+        var socioNombresPorId = listaSocios.Where(s => !s.EsCaja).ToDictionary(s => s.Id, s => s.Profesional.Trim());
+        var baseComun = todasLiquidaciones.Where(l =>
+            l.FechaDesde <= fechaHasta && l.FechaHasta >= fechaDesde
+            && (filtroProfesionalId <= 0 || l.ProfesionalId == filtroProfesionalId)
+            && CoincideSocio(l, socioNombresPorId)
+            && (string.IsNullOrWhiteSpace(busquedaTexto) || l.NumeroLiquidacion.Contains(busquedaTexto.Trim(), StringComparison.OrdinalIgnoreCase))).ToList();
 
-        if (filtroEstadoLiquidacion == "activas")
-            query = query.Where(l => !l.Anulada);
-        else if (filtroEstadoLiquidacion == "anuladas")
-            query = query.Where(l => l.Anulada);
+        var paraEstadoLiq = baseComun.Where(l =>
+            (filtroModalidad == "todas" || l.Modalidades.Any(m => m.Equals(filtroModalidad, StringComparison.OrdinalIgnoreCase)))
+            && CoincideEstadoPago(l, filtroEstadoPago)).ToList();
+        cantEstadoTodas = paraEstadoLiq.Count;
+        cantEstadoActivas = paraEstadoLiq.Count(l => !l.Anulada);
+        cantEstadoAnuladas = paraEstadoLiq.Count(l => l.Anulada);
 
-        if (filtroProfesionalId > 0)
-            query = query.Where(l => l.ProfesionalId == filtroProfesionalId);
+        var conEstadoLiq = baseComun.Where(l =>
+            filtroEstadoLiquidacion == "activas" ? !l.Anulada :
+            filtroEstadoLiquidacion == "anuladas" ? l.Anulada : true).ToList();
 
-        if (!string.IsNullOrWhiteSpace(busquedaTexto))
-        {
-            var b = busquedaTexto.Trim().ToLower();
-            query = query.Where(l =>
-                l.ProfesionalNombreCompleto.ToLower().Contains(b) ||
-                l.NumeroLiquidacion.ToLower().Contains(b) ||
-                l.UsuarioResponsable.ToLower().Contains(b));
-        }
+        var paraEstadoCobro = conEstadoLiq.Where(l =>
+            filtroModalidad == "todas" || l.Modalidades.Any(m => m.Equals(filtroModalidad, StringComparison.OrdinalIgnoreCase))).ToList();
+        cantCobroTodos = paraEstadoCobro.Count;
+        cantCobroPendiente = paraEstadoCobro.Count(l => l.EstadoPago == EnumEstadoPagoLiquidacion.Pendiente || l.EstadoPago == EnumEstadoPagoLiquidacion.EnProceso);
+        cantCobroParcial = paraEstadoCobro.Count(l => l.EstadoPago == EnumEstadoPagoLiquidacion.Parcial);
+        cantCobroPagado = paraEstadoCobro.Count(l => l.EstadoPago == EnumEstadoPagoLiquidacion.Pagado);
 
-        if (filtroModalidad != "todas")
-            query = query.Where(l => l.Modalidades.Any(m => m.Equals(filtroModalidad, StringComparison.OrdinalIgnoreCase)));
+        var conEstadoCobro = conEstadoLiq.Where(l => CoincideEstadoPago(l, filtroEstadoPago)).ToList();
+        var activasParaModalidades = conEstadoCobro.Where(l => !l.Anulada).ToList();
+        totalModulos = activasParaModalidades.Sum(l => l.ObtenerFacturacionModalidad("Módulos"));
+        totalParticular = activasParaModalidades.Sum(l => l.ObtenerFacturacionModalidad("Particular"));
+        totalObraSocial = activasParaModalidades.Sum(l => l.ObtenerFacturacionModalidad("Obra Social"));
+        totalTaller = activasParaModalidades.Sum(l => l.ObtenerFacturacionModalidad("Taller"));
+        totalPorHora = activasParaModalidades.Sum(l => l.ObtenerFacturacionModalidad("Por Hora"));
+        totalTodasModalidades = activasParaModalidades.Sum(l => l.TotalFacturacion);
+        cantModTodas = activasParaModalidades.Count;
+        cantModModulos = activasParaModalidades.Count(l => l.Modalidades.Any(m => m.Equals("Módulos", StringComparison.OrdinalIgnoreCase)));
+        cantModParticular = activasParaModalidades.Count(l => l.Modalidades.Any(m => m.Equals("Particular", StringComparison.OrdinalIgnoreCase)));
+        cantModObraSocial = activasParaModalidades.Count(l => l.Modalidades.Any(m => m.Equals("Obra Social", StringComparison.OrdinalIgnoreCase)));
+        cantModTaller = activasParaModalidades.Count(l => l.Modalidades.Any(m => m.Equals("Taller", StringComparison.OrdinalIgnoreCase)));
+        cantModPorHora = activasParaModalidades.Count(l => l.Modalidades.Any(m => m.Equals("Por Hora", StringComparison.OrdinalIgnoreCase)));
 
-        if (filtroEstadoPago >= 0)
-        {
-            if (filtroEstadoPago == (int)EnumEstadoPagoLiquidacion.Pendiente)
-                query = query.Where(l => l.EstadoPago == EnumEstadoPagoLiquidacion.Pendiente || l.EstadoPago == EnumEstadoPagoLiquidacion.EnProceso);
-            else
-                query = query.Where(l => (int)l.EstadoPago == filtroEstadoPago);
-        }
-
-        query = query.Where(l => l.FechaDesde <= fechaHasta && l.FechaHasta >= fechaDesde);
-
-        query = ordenDescendente ? query.OrderByDescending(l => l.FechaDesde) : query.OrderBy(l => l.FechaDesde);
-
-        liquidacionesFiltradas = query.ToList();
+        var filtrada = conEstadoCobro.Where(l =>
+            filtroModalidad == "todas" || l.Modalidades.Any(m => m.Equals(filtroModalidad, StringComparison.OrdinalIgnoreCase)));
+        liquidacionesFiltradas = (ordenDescendente ? filtrada.OrderByDescending(l => l.FechaDesde) : filtrada.OrderBy(l => l.FechaDesde)).ToList();
 
         var baseTotales = liquidacionesFiltradas.Where(l => !l.Anulada).ToList();
         totalFacturadoMensual = baseTotales.Sum(l => l.TotalFacturacion);
         totalIngresoCentroMensual = baseTotales.Sum(l => l.TotalRetencion);
         totalSaldoPendienteMensual = baseTotales.Sum(l => l.TotalSaldo);
-
-        totalModulos = baseTotales.Sum(l => l.ObtenerFacturacionModalidad("Módulos"));
-        totalParticular = baseTotales.Sum(l => l.ObtenerFacturacionModalidad("Particular"));
-        totalObraSocial = baseTotales.Sum(l => l.ObtenerFacturacionModalidad("Obra Social"));
-        totalTaller = baseTotales.Sum(l => l.ObtenerFacturacionModalidad("Taller"));
-        totalPorHora = baseTotales.Sum(l => l.ObtenerFacturacionModalidad("Por Hora"));
     }
 
     private string Moneda(decimal monto) => "$" + monto.ToString("N0", cultura);
-
     private static string FormatearEstadoPago(EnumEstadoPagoLiquidacion estado) => estado switch
     {
         EnumEstadoPagoLiquidacion.Pagado => "Cobrado",
@@ -597,22 +508,26 @@
         _ => "Pendiente de cobro"
     };
 
-    private void AlternarOrden()
+    private void CambiarMesPeriodo(int deltaMeses)
     {
-        ordenDescendente = !ordenDescendente;
+        var refMes = (fechaDesde.Year == fechaHasta.Year && fechaDesde.Month == fechaHasta.Month)
+            ? new DateTime(fechaDesde.Year, fechaDesde.Month, 1)
+            : new DateTime(fechaHasta.Year, fechaHasta.Month, 1);
+        var inicioMes = refMes.AddMonths(deltaMeses);
+        fechaDesde = inicioMes;
+        fechaHasta = new DateTime(inicioMes.Year, inicioMes.Month, DateTime.DaysInMonth(inicioMes.Year, inicioMes.Month));
         AplicarFiltros();
     }
 
+    private void AlternarOrden() { ordenDescendente = !ordenDescendente; AplicarFiltros(); }
+
     private void RestaurarFiltros()
     {
-        filtroEstadoLiquidacion = "activas";
-        filtroProfesionalId = 0;
-        busquedaTexto = string.Empty;
-        filtroModalidad = "todas";
-        filtroEstadoPago = -1;
+        filtroEstadoLiquidacion = "activas"; filtroProfesionalId = 0; filtroProfesionalValor = string.Empty;
+        filtroSocioNombre = string.Empty; busquedaTexto = string.Empty; filtroModalidad = "todas"; filtroEstadoPago = -1;
         fechaDesde = new DateTime(DateTime.Now.Year, DateTime.Now.Month, 1).AddMonths(-2);
         fechaHasta = new DateTime(DateTime.Now.Year, DateTime.Now.Month, DateTime.DaysInMonth(DateTime.Now.Year, DateTime.Now.Month));
-        ordenDescendente = true;
+        ordenDescendente = true; versionLimpieza++;
         AplicarFiltros();
     }
 
@@ -621,83 +536,48 @@
 
     private void SolicitarAnulacion(LiquidacionItemView liq)
     {
+        if (liq.Anulada) return;
         liquidacionSeleccionada = liq;
+        bool tienePagos = liq.EstadoPago == EnumEstadoPagoLiquidacion.Pagado || liq.EstadoPago == EnumEstadoPagoLiquidacion.Parcial || liq.TotalAbonado > 0;
+        if (tienePagos) mostrarModalBloqueoPagos = true;
+        else { claveAnulacionLiquidacion = string.Empty; errorClaveAnulacion = null; mostrarModalAnulacion = true; }
+    }
 
-        bool tienePagos = liq.EstadoPago == EnumEstadoPagoLiquidacion.Pagado ||
-                          liq.EstadoPago == EnumEstadoPagoLiquidacion.Parcial ||
-                          liq.TotalAbonado > 0;
-
-        if (tienePagos)
-        {
-            mostrarModalBloqueoPagos = true;
-        }
-        else
-        {
-            mostrarModalAnulacion = true;
-        }
+    private void CerrarModalAnulacion()
+    {
+        if (anulando) return;
+        mostrarModalAnulacion = false; claveAnulacionLiquidacion = string.Empty; errorClaveAnulacion = null;
     }
 
     private async Task ConfirmarAnulacion()
     {
         if (liquidacionSeleccionada == null) return;
-
+        errorClaveAnulacion = null;
+        if (!string.Equals(claveAnulacionLiquidacion.Trim(), ClaveAutorizacionCobros, StringComparison.Ordinal))
+        {
+            errorClaveAnulacion = "La contraseña de autorización es incorrecta.";
+            return;
+        }
+        anulando = true;
         try
         {
-            var res = await Http.Put<object, object>($"api/liquidacion/{liquidacionSeleccionada.Id}/anular", new { });
+            var dto = new AnularLiquidacionDTO { ClaveAutorizacion = claveAnulacionLiquidacion.Trim() };
+            var res = await Http.Put<AnularLiquidacionDTO, AnularLiquidacionResponseDTO>($"api/liquidacion/{liquidacionSeleccionada.Id}/anular", dto);
             if (!res.Error)
             {
                 liquidacionSeleccionada.Anulada = true;
-                mensajeAlerta = $"Liquidación {liquidacionSeleccionada.NumeroLiquidacion} anulada con éxito. Los turnos fueron liberados a pendientes.";
+                liquidacionSeleccionada.AnuladoPor = !string.IsNullOrWhiteSpace(res.Respuesta?.AnuladoPor) ? res.Respuesta.AnuladoPor : usuarioActualFirma;
+                liquidacionSeleccionada.FechaAnulacion = res.Respuesta?.FechaAnulacion ?? DateTime.Now;
+                mensajeAlerta = $"Liquidación {liquidacionSeleccionada.NumeroLiquidacion} anulada con éxito por {liquidacionSeleccionada.AnuladoPor}. Los turnos fueron liberados para volver a liquidar.";
                 esErrorAlerta = false;
+                mostrarModalAnulacion = false;
+                claveAnulacionLiquidacion = string.Empty;
+                AplicarFiltros();
             }
-            else
-            {
-                mensajeAlerta = "No se pudo anular la liquidación: " + res.ObtenerError();
-                esErrorAlerta = true;
-            }
+            else errorClaveAnulacion = "No se pudo anular la liquidación: " + res.ObtenerError();
         }
-        catch (Exception ex)
-        {
-            mensajeAlerta = "Error al anular la liquidación: " + ex.Message;
-            esErrorAlerta = true;
-        }
-        finally
-        {
-            mostrarModalAnulacion = false;
-            AplicarFiltros();
-            StateHasChanged();
-        }
-    }
-
-    private async Task ConfirmarEliminacionDefinitiva()
-    {
-        if (liquidacionSeleccionada == null) return;
-        try
-        {
-            var res = await Http.Delete($"api/liquidacion/{liquidacionSeleccionada.Id}");
-            if (!res.Error)
-            {
-                todasLiquidaciones.RemoveAll(l => l.Id == liquidacionSeleccionada.Id);
-                mensajeAlerta = $"Liquidación {liquidacionSeleccionada.NumeroLiquidacion} eliminada definitivamente.";
-                esErrorAlerta = false;
-            }
-            else
-            {
-                mensajeAlerta = "No se pudo eliminar: " + res.ObtenerError();
-                esErrorAlerta = true;
-            }
-        }
-        catch (Exception ex)
-        {
-            mensajeAlerta = "Error al eliminar: " + ex.Message;
-            esErrorAlerta = true;
-        }
-        finally
-        {
-            mostrarModalAnulacion = false;
-            AplicarFiltros();
-            StateHasChanged();
-        }
+        catch (Exception ex) { errorClaveAnulacion = "Error al anular la liquidación: " + ex.Message; }
+        finally { anulando = false; StateHasChanged(); }
     }
 
     public class LiquidacionItemView
@@ -706,6 +586,7 @@
         public string NumeroLiquidacion { get; set; } = "";
         public int ProfesionalId { get; set; }
         public string ProfesionalNombreCompleto { get; set; } = "";
+        public int? SocioId { get; set; }
         public string UsuarioResponsable { get; set; } = "";
         public DateTime FechaDesde { get; set; }
         public DateTime FechaHasta { get; set; }
@@ -719,15 +600,9 @@
         public List<string> Modalidades { get; set; } = new();
         public Dictionary<string, decimal> FacturacionPorModalidad { get; set; } = new();
         public bool Anulada { get; set; }
-
-        public decimal ObtenerFacturacionModalidad(string modalidad)
-        {
-            foreach (var kv in FacturacionPorModalidad)
-            {
-                if (kv.Key.Equals(modalidad, StringComparison.OrdinalIgnoreCase))
-                    return kv.Value;
-            }
-            return 0m;
-        }
+        public string? AnuladoPor { get; set; }
+        public DateTime? FechaAnulacion { get; set; }
+        public decimal ObtenerFacturacionModalidad(string modalidad) =>
+            FacturacionPorModalidad.FirstOrDefault(kv => kv.Key.Equals(modalidad, StringComparison.OrdinalIgnoreCase)).Value;
     }
 }

@@ -9,6 +9,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
 using System.Threading.Tasks;
 
 namespace CentroSenderos_2026_Repositorio.Repositorios
@@ -22,7 +23,57 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
             this.context = context;
         }
 
-        private async Task<Dictionary<string, string>> ConstruirMapaEmailANombreProfesionalAsync()
+        private const string PrefijoAnulacionMeta = "[ANULACION:";
+
+        private sealed class AnulacionLiquidacionMeta
+        {
+            public string? AnuladoPor { get; set; }
+            public DateTime? FechaAnulacion { get; set; }
+        }
+
+        private static string TruncarTexto(string valor, int max) =>
+            string.IsNullOrEmpty(valor) || valor.Length <= max ? valor : valor.Substring(0, max);
+
+        private static string FormatearFirma(string? nombre, string? email)
+        {
+            var nom = nombre?.Trim() ?? string.Empty;
+            var cta = email?.Trim() ?? string.Empty;
+            if (!string.IsNullOrWhiteSpace(nom) && !string.IsNullOrWhiteSpace(cta)
+                && !nom.Equals(cta, StringComparison.OrdinalIgnoreCase))
+                return TruncarTexto($"{nom} ({cta})", 150);
+            if (!string.IsNullOrWhiteSpace(cta)) return TruncarTexto(cta, 150);
+            if (!string.IsNullOrWhiteSpace(nom)) return TruncarTexto(nom, 150);
+            return "Usuario";
+        }
+
+        private static AnulacionLiquidacionMeta? LeerMetaAnulacion(string? observacion)
+        {
+            if (string.IsNullOrWhiteSpace(observacion)) return null;
+            int idx = observacion.LastIndexOf(PrefijoAnulacionMeta, StringComparison.Ordinal);
+            if (idx < 0) return null;
+            int ini = idx + PrefijoAnulacionMeta.Length;
+            int fin = observacion.IndexOf(']', ini);
+            if (fin <= ini) return null;
+            var json = observacion.Substring(ini, fin - ini).Trim();
+            try { return JsonSerializer.Deserialize<AnulacionLiquidacionMeta>(json); }
+            catch { return null; }
+        }
+
+        private static string ConstruirObservacionConAnulacion(string? observacionActual, string? anuladoPor, DateTime fechaUtc)
+        {
+            var baseTexto = observacionActual ?? string.Empty;
+            int idx = baseTexto.LastIndexOf(PrefijoAnulacionMeta, StringComparison.Ordinal);
+            if (idx >= 0) baseTexto = baseTexto.Substring(0, idx).TrimEnd();
+            var json = JsonSerializer.Serialize(new AnulacionLiquidacionMeta
+            {
+                AnuladoPor = anuladoPor,
+                FechaAnulacion = fechaUtc
+            });
+            var tag = $"{PrefijoAnulacionMeta}{json}]";
+            return string.IsNullOrWhiteSpace(baseTexto) ? tag : $"{baseTexto}\n{tag}";
+        }
+
+        private async Task<(Dictionary<string, string> Nombres, Dictionary<string, string> Firmas)> ConstruirMapasUsuariosAsync()
         {
             var profesionales = await context.Profesionales
                 .AsNoTracking()
@@ -32,12 +83,16 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                 .Select(p => new { p.Email, p.Nombre })
                 .ToListAsync();
 
-            var mapa = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var nombres = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var firmas = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (var p in profesionales)
             {
                 var email = p.Email.Trim();
-                if (!mapa.ContainsKey(email))
-                    mapa[email] = p.Nombre.Trim();
+                var nom = p.Nombre.Trim();
+                if (!nombres.ContainsKey(email))
+                    nombres[email] = nom;
+                if (!firmas.ContainsKey(email))
+                    firmas[email] = FormatearFirma(nom, email);
             }
 
             var usuarios = await context.Users
@@ -50,13 +105,18 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
             {
                 var userKey = u.UserName!.Trim();
                 var emailKey = u.Email!.Trim();
-                if (!mapa.ContainsKey(userKey) && mapa.TryGetValue(emailKey, out var nombrePorEmail))
+                if (!nombres.ContainsKey(userKey) && nombres.TryGetValue(emailKey, out var nombrePorEmail))
                 {
-                    mapa[userKey] = nombrePorEmail;
+                    nombres[userKey] = nombrePorEmail;
+                    firmas[userKey] = FormatearFirma(nombrePorEmail, emailKey);
+                }
+                else if (!firmas.ContainsKey(userKey) && !userKey.Equals(emailKey, StringComparison.OrdinalIgnoreCase))
+                {
+                    firmas[userKey] = FormatearFirma(userKey, emailKey);
                 }
             }
 
-            return mapa;
+            return (nombres, firmas);
         }
 
         private static string ResolverNombreDesdeMapa(
@@ -77,6 +137,19 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                 return fallbackSocioNombre.Trim();
 
             return string.Empty;
+        }
+
+        private static string FormatearFirmaDesdeMapa(
+            string? valor,
+            Dictionary<string, string> mapaFirmas)
+        {
+            if (string.IsNullOrWhiteSpace(valor)) return string.Empty;
+            var limpio = valor.Trim();
+            if (limpio.Contains('(') && limpio.Contains(')') && limpio.Contains('@'))
+                return limpio;
+            if (mapaFirmas.TryGetValue(limpio, out var firma))
+                return firma;
+            return limpio;
         }
 
         public async Task<UsuarioActualLiquidacionDTO> ObtenerUsuarioActualAsync(string? emailOUsuario)
@@ -145,6 +218,17 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
             return info.NombreMostrar;
         }
 
+        public async Task<string> ResolverFirmaUsuarioAsync(string? emailOUsuario)
+        {
+            var entrada = emailOUsuario?.Trim() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(entrada)) return "Usuario";
+            if (entrada.Contains('(') && entrada.Contains(')') && entrada.Contains('@'))
+                return TruncarTexto(entrada, 150);
+
+            var info = await ObtenerUsuarioActualAsync(entrada);
+            return FormatearFirma(info.NombreMostrar, info.Email);
+        }
+
         private static string NormalizarTexto(string? texto)
         {
             if (string.IsNullOrWhiteSpace(texto)) return string.Empty;
@@ -205,8 +289,8 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
             int? liquidacionIdOverride = null,
             string? numeroLiquidacionOverride = null)
         {
-            var inicioLocal = t.FechaInicio.ToLocalTime();
-            var finLocal = t.FechaFin.ToLocalTime();
+            var inicioLocal = DateTime.SpecifyKind(t.FechaInicio, DateTimeKind.Unspecified);
+            var finLocal = DateTime.SpecifyKind(t.FechaFin, DateTimeKind.Unspecified);
 
             var profRel = t.TurnoProfesionales
                 .FirstOrDefault(tp => !profesionalIdFiltro.HasValue || tp.ProfesionalId == profesionalIdFiltro.Value)
@@ -310,7 +394,7 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                 .OrderByDescending(l => l.FechaDesde)
                 .ToListAsync();
 
-            var mapaNombres = await ConstruirMapaEmailANombreProfesionalAsync();
+            var mapas = await ConstruirMapasUsuariosAsync();
 
             return lista.Select(l =>
             {
@@ -324,8 +408,14 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
 
                 var responsableMostrar = ResolverNombreDesdeMapa(
                     l.UsuarioResponsable,
-                    mapaNombres,
+                    mapas.Nombres,
                     l.Socios?.Profesionales?.Nombre);
+
+                bool anulada = l.EstadoRegistro != EnumEstadoRegistro.activo;
+                var metaAnul = anulada ? LeerMetaAnulacion(l.Observacion) ?? LeerMetaAnulacion(l.Observaciones) : null;
+                var anuladoPorMostrar = string.IsNullOrWhiteSpace(metaAnul?.AnuladoPor)
+                    ? null
+                    : FormatearFirmaDesdeMapa(metaAnul.AnuladoPor, mapas.Firmas);
 
                 return new LiquidacionResumenDTO
                 {
@@ -333,6 +423,7 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                     NumeroLiquidacion = l.NumeroLiquidacion,
                     ProfesionalId = l.ProfesionalId,
                     ProfesionalNombreCompleto = l.Profesionales != null ? l.Profesionales.Nombre : "Sin Asignar",
+                    SocioId = l.SocioId,
                     UsuarioResponsable = string.IsNullOrWhiteSpace(responsableMostrar) ? null : responsableMostrar,
                     FechaDesde = l.FechaDesde,
                     FechaHasta = l.FechaHasta,
@@ -348,7 +439,9 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                         .Distinct()
                         .ToList(),
                     FacturacionPorModalidad = factPorModalidad,
-                    Anulada = l.EstadoRegistro != EnumEstadoRegistro.activo
+                    Anulada = anulada,
+                    AnuladoPor = anuladoPorMostrar,
+                    FechaAnulacion = metaAnul?.FechaAnulacion?.ToLocalTime()
                 };
             }).ToList();
         }
@@ -397,11 +490,17 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                 .Where(d => d.EstadoRegistro == EnumEstadoRegistro.activo)
                 .ToList();
 
-            var mapaNombres = await ConstruirMapaEmailANombreProfesionalAsync();
+            var mapas = await ConstruirMapasUsuariosAsync();
             var responsableResuelto = ResolverNombreDesdeMapa(
                 l.UsuarioResponsable,
-                mapaNombres,
+                mapas.Nombres,
                 l.Socios?.Profesionales?.Nombre);
+
+            bool anulada = l.EstadoRegistro != EnumEstadoRegistro.activo;
+            var metaAnul = anulada ? LeerMetaAnulacion(l.Observacion) ?? LeerMetaAnulacion(l.Observaciones) : null;
+            var anuladoPorResuelto = string.IsNullOrWhiteSpace(metaAnul?.AnuladoPor)
+                ? null
+                : FormatearFirmaDesdeMapa(metaAnul.AnuladoPor, mapas.Firmas);
 
             return new LiquidacionDTO
             {
@@ -419,7 +518,9 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                 TotalRetencion = l.TotalRetencion,
                 TotalSaldo = l.TotalSaldo,
                 Observaciones = l.Observaciones,
-                Anulada = l.EstadoRegistro != EnumEstadoRegistro.activo,
+                Anulada = anulada,
+                AnuladoPor = anuladoPorResuelto,
+                FechaAnulacion = metaAnul?.FechaAnulacion?.ToLocalTime(),
                 Detalles = detallesActivos.Select(d =>
                 {
                     var turnosAsociados = new List<TurnoLiquidacionItemDTO>();
@@ -746,7 +847,6 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                                 x.TurnoId == t.Id &&
                                 (!profIdEfectivo.HasValue || x.ProfesionalId == profIdEfectivo.Value) &&
                                 (x.PacienteId == pacRel.PacienteId || x.PacienteId == null));
-
                             if (yaLiquidadoPaciente)
                                 continue;
 
@@ -1010,7 +1110,8 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
 
                     // Al modificar una liquidación NO se cambia período, profesional ni socio/usuario responsable
                     liquidacion.Observaciones = dto.Observaciones;
-                    liquidacion.Observacion = dto.Observaciones ?? string.Empty;
+                    if (liquidacion.EstadoRegistro == EnumEstadoRegistro.activo)
+                        liquidacion.Observacion = dto.Observaciones ?? string.Empty;
 
                     var idsEnDto = dto.Detalles.Where(x => x.Id > 0).Select(x => x.Id).ToHashSet();
                     var detallesAEliminar = liquidacion.DetalleLiquidaciones
@@ -1241,7 +1342,7 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
             }
         }
 
-        public async Task<bool> AnularLiquidacion(int id)
+        public async Task<bool> AnularLiquidacion(int id, string? anuladoPor = null)
         {
             using var transaction = await context.Database.BeginTransactionAsync();
             try
@@ -1251,7 +1352,12 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                     .FirstOrDefaultAsync(l => l.Id == id);
                 if (liq == null) return false;
 
+                var anuladoPorResuelto = await ResolverFirmaUsuarioAsync(anuladoPor);
                 liq.EstadoRegistro = EnumEstadoRegistro.inactivo;
+                liq.Observacion = ConstruirObservacionConAnulacion(
+                    string.IsNullOrWhiteSpace(liq.Observacion) ? liq.Observaciones : liq.Observacion,
+                    anuladoPorResuelto,
+                    DateTime.UtcNow);
 
                 var detalleIds = liq.DetalleLiquidaciones.Select(d => d.Id).ToList();
                 foreach (var d in liq.DetalleLiquidaciones)
@@ -1361,6 +1467,18 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
         // ==========================================
         // HISTORIAL DE PAGOS Y COBROS DE LIQUIDACIÓN
         // ==========================================
+        private static string SerializarSesionesImputadas(List<CobroSesionImputacionDTO>? sesiones) =>
+            sesiones is { Count: > 0 } ? JsonSerializer.Serialize(sesiones) : string.Empty;
+
+        private static List<CobroSesionImputacionDTO> DeserializarSesionesImputadas(string? json)
+        {
+            if (string.IsNullOrWhiteSpace(json)) return new();
+            var limpio = json.Trim();
+            if (!limpio.StartsWith("[")) return new();
+            try { return JsonSerializer.Deserialize<List<CobroSesionImputacionDTO>>(limpio) ?? new(); }
+            catch { return new(); }
+        }
+
         public async Task<List<PagoLiquidacionHistorialDTO>> ObtenerHistorialPagos(int liquidacionId)
         {
             var pagos = await context.PagosLiquidaciones
@@ -1375,7 +1493,7 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                 .ThenByDescending(p => p.Id)
                 .ToListAsync();
 
-            var mapaNombres = await ConstruirMapaEmailANombreProfesionalAsync();
+            var mapas = await ConstruirMapasUsuariosAsync();
 
             return pagos.Select(p => new PagoLiquidacionHistorialDTO
             {
@@ -1384,14 +1502,14 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                 FechaPago = p.FechaPago.ToLocalTime(),
                 MontoTotal = p.MontoTotal,
                 Observaciones = p.Observacion,
-                RegistradoPor = ResolverNombreDesdeMapa(p.RegistradoPor, mapaNombres),
+                RegistradoPor = FormatearFirmaDesdeMapa(p.RegistradoPor, mapas.Firmas),
                 Anulado = p.Anulado,
                 FechaAnulacion = p.FechaAnulacion?.ToLocalTime(),
-                AnuladoPor = string.IsNullOrWhiteSpace(p.AnuladoPor) ? null : ResolverNombreDesdeMapa(p.AnuladoPor, mapaNombres),
+                AnuladoPor = string.IsNullOrWhiteSpace(p.AnuladoPor) ? null : FormatearFirmaDesdeMapa(p.AnuladoPor, mapas.Firmas),
                 MotivoAnulacion = p.MotivoAnulacion,
                 Modificado = p.Modificado,
                 FechaModificacion = p.FechaModificacion?.ToLocalTime(),
-                ModificadoPor = string.IsNullOrWhiteSpace(p.ModificadoPor) ? null : ResolverNombreDesdeMapa(p.ModificadoPor, mapaNombres),
+                ModificadoPor = string.IsNullOrWhiteSpace(p.ModificadoPor) ? null : FormatearFirmaDesdeMapa(p.ModificadoPor, mapas.Firmas),
                 MotivoModificacion = p.MotivoModificacion,
                 PagoOriginalId = p.PagoOriginalId,
                 Metodos = p.MetodosPago.Select(m => new CobroMetodoPagoDTO
@@ -1411,7 +1529,8 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                     ModalidadNombre = i.DetalleLiquidacion?.TipoModalidades?.Tipo ?? "",
                     MontoImputado = i.MontoImputado,
                     CantidadSesionesCobradas = i.CantidadSesiones,
-                    Nota = i.Nota
+                    Nota = i.Nota,
+                    SesionesImputadas = DeserializarSesionesImputadas(i.Observacion)
                 }).ToList()
             }).ToList();
         }
@@ -1427,7 +1546,7 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
 
                 if (liq == null) return false;
 
-                var registradoPorResuelto = await ResolverNombreSocioAsync(dto.RegistradoPor);
+                var registradoPorResuelto = await ResolverFirmaUsuarioAsync(dto.RegistradoPor);
                 decimal montoTotal = dto.Metodos.Sum(m => m.Monto);
 
                 var pago = new PagoLiquidacion
@@ -1456,7 +1575,7 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                         MontoImputado = imp.MontoImputado,
                         CantidadSesiones = imp.CantidadSesionesCobradas,
                         Nota = imp.Nota,
-                        Observacion = string.Empty,
+                        Observacion = SerializarSesionesImputadas(imp.SesionesImputadas),
                         EstadoRegistro = EnumEstadoRegistro.activo
                     }).ToList()
                 };
@@ -1502,7 +1621,7 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
 
                 if (pago == null || pago.Anulado || pago.Modificado) return false;
 
-                var anuladoPorResuelto = await ResolverNombreSocioAsync(dto.AnuladoPor);
+                var anuladoPorResuelto = await ResolverFirmaUsuarioAsync(dto.AnuladoPor);
                 pago.Anulado = true;
                 pago.FechaAnulacion = DateTime.UtcNow;
                 pago.AnuladoPor = !string.IsNullOrWhiteSpace(anuladoPorResuelto) ? anuladoPorResuelto : "Usuario";
@@ -1571,7 +1690,7 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                 }
 
                 // 2. Marcar el cobro anterior como Modificado conservándolo visible en el historial
-                var modificadoPorResuelto = await ResolverNombreSocioAsync(dto.ModificadoPor);
+                var modificadoPorResuelto = await ResolverFirmaUsuarioAsync(dto.ModificadoPor);
                 pagoAnterior.Modificado = true;
                 pagoAnterior.FechaModificacion = DateTime.UtcNow;
                 pagoAnterior.ModificadoPor = !string.IsNullOrWhiteSpace(modificadoPorResuelto) ? modificadoPorResuelto : "Usuario";
@@ -1608,7 +1727,7 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                         MontoImputado = imp.MontoImputado,
                         CantidadSesiones = imp.CantidadSesionesCobradas,
                         Nota = imp.Nota,
-                        Observacion = string.Empty,
+                        Observacion = SerializarSesionesImputadas(imp.SesionesImputadas),
                         EstadoRegistro = EnumEstadoRegistro.activo
                     }).ToList()
                 };

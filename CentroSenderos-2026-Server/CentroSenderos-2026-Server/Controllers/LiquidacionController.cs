@@ -173,20 +173,27 @@ namespace CentroSenderos_2026_Server.Controllers
 
         // PUT: api/liquidacion/5/anular
         [HttpPut("{id:int}/anular")]
-        public async Task<IActionResult> AnularLiquidacion(int id)
+        public async Task<IActionResult> AnularLiquidacion(int id, [FromBody] AnularLiquidacionDTO? dto)
         {
+            if (dto == null || !string.Equals(dto.ClaveAutorizacion?.Trim(), ClaveAutorizacionCobros, StringComparison.Ordinal))
+                return BadRequest("La contraseña de autorización es incorrecta.");
+
             var liq = await liquidacionRepositorio.ObtenerPorIdCompleto(id);
             if (liq == null) return NotFound("No se encontró la liquidación.");
+            if (liq.Anulada) return BadRequest("La liquidación ya se encuentra anulada.");
 
             if (liq.EstadoPago == EnumEstadoPagoLiquidacion.Parcial || liq.EstadoPago == EnumEstadoPagoLiquidacion.Pagado)
-            {
                 return BadRequest("No se puede anular una liquidación que ya registra cobros.");
-            }
 
-            var resultado = await liquidacionRepositorio.AnularLiquidacion(id);
+            var anuladoPor = await liquidacionRepositorio.ResolverFirmaUsuarioAsync(ObtenerUsuarioActual());
+            var resultado = await liquidacionRepositorio.AnularLiquidacion(id, anuladoPor);
             if (!resultado) return BadRequest("No se pudo anular la liquidación.");
 
-            return NoContent();
+            return Ok(new AnularLiquidacionResponseDTO
+            {
+                AnuladoPor = anuladoPor,
+                FechaAnulacion = DateTime.Now
+            });
         }
 
         // DELETE: api/liquidacion/5
@@ -235,8 +242,7 @@ namespace CentroSenderos_2026_Server.Controllers
                 return BadRequest("Debe especificar la liquidación, al menos un método de pago y al menos un detalle imputado.");
             }
 
-            if (string.IsNullOrWhiteSpace(dto.RegistradoPor) || dto.RegistradoPor.Contains('@'))
-                dto.RegistradoPor = await liquidacionRepositorio.ResolverNombreSocioAsync(ObtenerUsuarioActual());
+            dto.RegistradoPor = await liquidacionRepositorio.ResolverFirmaUsuarioAsync(ObtenerUsuarioActual());
 
             decimal totalMetodos = dto.Metodos.Sum(m => m.Monto);
             decimal totalImputado = dto.Imputaciones.Sum(imp => imp.MontoImputado);
@@ -277,8 +283,7 @@ namespace CentroSenderos_2026_Server.Controllers
                 return BadRequest("La contraseña de autorización es incorrecta.");
             }
 
-            if (string.IsNullOrWhiteSpace(dto.AnuladoPor) || dto.AnuladoPor.Contains('@'))
-                dto.AnuladoPor = await liquidacionRepositorio.ResolverNombreSocioAsync(ObtenerUsuarioActual());
+            dto.AnuladoPor = await liquidacionRepositorio.ResolverFirmaUsuarioAsync(ObtenerUsuarioActual());
 
             try
             {
@@ -306,8 +311,7 @@ namespace CentroSenderos_2026_Server.Controllers
                 return BadRequest("La contraseña de autorización es incorrecta.");
             }
 
-            if (string.IsNullOrWhiteSpace(dto.ModificadoPor) || dto.ModificadoPor.Contains('@'))
-                dto.ModificadoPor = await liquidacionRepositorio.ResolverNombreSocioAsync(ObtenerUsuarioActual());
+            dto.ModificadoPor = await liquidacionRepositorio.ResolverFirmaUsuarioAsync(ObtenerUsuarioActual());
 
             decimal totalMetodos = dto.Metodos.Sum(m => m.Monto);
             decimal totalImputado = dto.Imputaciones.Sum(imp => imp.MontoImputado);

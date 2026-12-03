@@ -20,7 +20,7 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
         Task<int> GuardarLiquidacionCompleta(GuardarLiquidacionDTO dto);
         Task<bool> ActualizarEstadoPagoLiquidacion(int liquidacionId, EnumEstadoPagoLiquidacion nuevoEstado);
         Task<bool> ActualizarEstadoPagoDetalle(int detalleId, EnumEstadoPagoLiquidacion nuevoEstado);
-        Task<bool> AnularLiquidacion(int id);
+        Task<bool> AnularLiquidacion(int id, string? anuladoPor = null);
         Task<bool> EliminarLiquidacion(int id);
 
         // Historial de Pagos y Cobros
@@ -32,5 +32,6 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
         // Resolución de nombre completo de socio/profesional a partir de cuenta
         Task<UsuarioActualLiquidacionDTO> ObtenerUsuarioActualAsync(string? emailOUsuario);
         Task<string> ResolverNombreSocioAsync(string? emailOUsuario);
+        Task<string> ResolverFirmaUsuarioAsync(string? emailOUsuario);
     }
 }
