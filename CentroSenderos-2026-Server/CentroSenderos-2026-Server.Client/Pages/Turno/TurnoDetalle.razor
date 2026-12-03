@@ -1,4 +1,5 @@
 @using CentroSenderos_2026_Shared.DTO
+@inject NavigationManager Nav
 
 <div class="detalle-turno-fondo" inert="@Reprogramando"
      @onclick="OnCerrar">
@@ -76,6 +77,26 @@
                             : Turno.NombreTipoTurno)
                     </strong>
                 </div>
+
+                @if (Turno.LiquidacionesVinculadas.Count > 0)
+                {
+                    <div class="detalle-nuevo-contexto-item detalle-liquidaciones-item">
+                        <span>Liquidación</span>
+                        <div class="detalle-liquidaciones-lista">
+                            @foreach (var vinculo in Turno.LiquidacionesVinculadas)
+                            {
+                                <button type="button"
+                                        class="btn-liquidacion-vinculo"
+                                        title="Ir a la liquidación y desplegar el detalle correspondiente"
+                                        disabled="@Ocupado"
+                                        @onclick="() => IrALiquidacion(vinculo)">
+                                    <i class="bi bi-receipt" aria-hidden="true"></i>
+                                    <span>#@vinculo.NumeroLiquidacion</span>
+                                </button>
+                            }
+                        </div>
+                    </div>
+                }
 
             </section>
 
@@ -283,7 +304,7 @@
                 Cerrar
             </button>
 
-            @if (Turno.EstadoTurno == EnumEstadoTurno.reservado && !Reprogramando)
+            @if (MostrarReprogramar && Turno.EstadoTurno == EnumEstadoTurno.reservado && !Reprogramando)
             {
                 <button type="button" class="detalle-btn-editar detalle-btn-duplicar" @ref="botonAbrirReprogramacion"
                         disabled="@Ocupado" @onclick="OnReprogramar">
@@ -463,6 +484,8 @@
     [Parameter] public int VersionHistorial { get; set; }
     [Parameter] public EventCallback OnCerrar { get; set; }
     [Parameter] public EventCallback OnReprogramar { get; set; }
+    [Parameter] public bool MostrarReprogramar { get; set; } = true;
+    [Parameter] public EventCallback<TurnoLiquidacionVinculoDTO> OnIrALiquidacion { get; set; }
     [Parameter] public EventCallback OnDuplicar { get; set; }
     [Parameter] public EventCallback OnEditar { get; set; }
     [Parameter] public bool ConfirmacionMasiva { get; set; }
@@ -502,7 +525,22 @@
 
     public async Task EnfocarReprogramacionAsync()
     {
-        if (Turno.EstadoTurno == EnumEstadoTurno.reservado && !Reprogramando)
+        if (MostrarReprogramar && Turno.EstadoTurno == EnumEstadoTurno.reservado && !Reprogramando)
             await botonAbrirReprogramacion.FocusAsync();
+    }
+
+    private async Task IrALiquidacion(TurnoLiquidacionVinculoDTO vinculo)
+    {
+        if (OnIrALiquidacion.HasDelegate)
+        {
+            await OnIrALiquidacion.InvokeAsync(vinculo);
+            return;
+        }
+
+        var url = $"/liquidaciones/editar/{vinculo.LiquidacionId}";
+        if (vinculo.DetalleLiquidacionId > 0)
+            url += $"?detalleId={vinculo.DetalleLiquidacionId}";
+
+        Nav.NavigateTo(url);
     }
 }

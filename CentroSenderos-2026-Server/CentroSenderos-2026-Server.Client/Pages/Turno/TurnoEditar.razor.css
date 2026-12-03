@@ -638,12 +638,12 @@
         cursor: pointer;
     }
 
-.calendario-flecha:focus-visible,
-.calendario-dia:focus-visible,
-.calendario-pie button:focus-visible {
-    outline: 2px solid #647b5b;
-    outline-offset: 2px;
-}
+        .calendario-flecha:focus-visible,
+        .calendario-dia:focus-visible,
+        .calendario-pie button:focus-visible {
+            outline: 2px solid #647b5b;
+            outline-offset: 2px;
+        }
 
 /* #endregion */
 
@@ -1792,13 +1792,69 @@ button:focus-visible {
         flex-wrap: wrap;
     }
 
-    .acciones-principales > button,
-    .acciones-formulario > .btn-eliminar {
-        flex: 1 1 100%;
-    }
+        .acciones-principales > button,
+        .acciones-formulario > .btn-eliminar {
+            flex: 1 1 100%;
+        }
 
     .modal-acciones {
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+.volver-navegacion-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    margin: 0 0 18px;
+}
+
+    .volver-navegacion-stack .btn-volver {
+        margin: 0;
+    }
+
+.btn-volver-liquidacion {
+    color: #46613f;
+    font-weight: 700;
+}
+
+.editar-header-identificadores {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+.turno-liquidaciones-vinculos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.btn-liquidacion-vinculo {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border: 1px solid #c3d3bb;
+    border-radius: 10px;
+    background: #eef4ea;
+    color: #3f5839;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+    .btn-liquidacion-vinculo:hover:not(:disabled) {
+        background: #dfead8;
+        border-color: #9cb490;
+    }
+
+    .btn-liquidacion-vinculo:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+    }
 /* #endregion */

@@ -57,5 +57,15 @@ namespace CentroSenderos_2026_Shared.DTO
         public List<string> NombresPacientes { get; set; } = new();
 
         public List<TurnoPacienteDetalleDTO> PacientesDetalle { get; set; } = new();
+
+        public List<TurnoLiquidacionVinculoDTO> LiquidacionesVinculadas { get; set; } = new();
+    }
+
+    public class TurnoLiquidacionVinculoDTO
+    {
+        public int LiquidacionId { get; set; }
+        public int DetalleLiquidacionId { get; set; }
+        public string NumeroLiquidacion { get; set; } = string.Empty;
+        public int? PacienteId { get; set; }
     }
 }

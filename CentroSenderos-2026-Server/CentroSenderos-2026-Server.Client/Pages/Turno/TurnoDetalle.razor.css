@@ -378,38 +378,38 @@
 
 
 
-.detalle-nuevo-atencion-relacion + .detalle-nuevo-atencion-relacion {
-    border-top: 1px solid #eceeea;
-    margin-top: 10px;
-}
+    .detalle-nuevo-atencion-relacion + .detalle-nuevo-atencion-relacion {
+        border-top: 1px solid #eceeea;
+        margin-top: 10px;
+    }
 
 
 
-.detalle-nuevo-atencion-relacion > strong {
-    color: #303c31;
-    font-size: 14px;
-    font-weight: 500;
-    letter-spacing: normal;
-}
+    .detalle-nuevo-atencion-relacion > strong {
+        color: #303c31;
+        font-size: 14px;
+        font-weight: 500;
+        letter-spacing: normal;
+    }
 
-.detalle-nuevo-atencion-relacion strong {
-    min-width: 0;
-    overflow-wrap: anywhere;
-    color: #303c31;
-    font-size: 14px;
-    font-weight: 500;
-    letter-spacing: normal;
-}
+    .detalle-nuevo-atencion-relacion strong {
+        min-width: 0;
+        overflow-wrap: anywhere;
+        color: #303c31;
+        font-size: 14px;
+        font-weight: 500;
+        letter-spacing: normal;
+    }
 
 
 
-.detalle-nuevo-atencion-relacion > span {
-    flex: 0 0 auto;
-    color: #707970;
-    font-size: 12px;
-    font-weight: 400;
-    letter-spacing: normal;
-}
+    .detalle-nuevo-atencion-relacion > span {
+        flex: 0 0 auto;
+        color: #707970;
+        font-size: 12px;
+        font-weight: 400;
+        letter-spacing: normal;
+    }
 
 .detalle-nuevo-recurrencia {
     display: flex;
@@ -984,15 +984,15 @@
         line-height: 1.5;
     }
 
-    .detalle-estado-mensaje.es-error > i {
-        font-size: 1.15rem;
-        flex-shrink: 0;
-    }
+        .detalle-estado-mensaje.es-error > i {
+            font-size: 1.15rem;
+            flex-shrink: 0;
+        }
 
-    .detalle-estado-mensaje.es-error strong {
-        display: block;
-        margin-bottom: 3px;
-    }
+        .detalle-estado-mensaje.es-error strong {
+            display: block;
+            margin-bottom: 3px;
+        }
 
 .detalle-estado-opcion:hover:not(:disabled) {
     color: #556f4f;
@@ -1491,29 +1491,29 @@
     overscroll-behavior: contain;
 }
 
-.detalle-turno-modal ::deep .asistencia-resumen-grupal,
-.detalle-turno-modal ::deep .asistencia-filtro-vacio {
-    grid-column: 1 / -1;
-}
+    .detalle-turno-modal ::deep .asistencia-resumen-grupal,
+    .detalle-turno-modal ::deep .asistencia-filtro-vacio {
+        grid-column: 1 / -1;
+    }
 
-.detalle-turno-modal .modal-cancelacion {
-    box-sizing: border-box;
-    min-width: 0;
-    max-height: calc(100dvh - 40px);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    overflow-wrap: anywhere;
-}
+    .detalle-turno-modal .modal-cancelacion {
+        box-sizing: border-box;
+        min-width: 0;
+        max-height: calc(100dvh - 40px);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        overflow-wrap: anywhere;
+    }
 
 .modal-cancelacion-acciones {
     flex-wrap: wrap;
 }
 
-.modal-cancelacion-acciones > button {
-    min-width: 0;
-    flex: 1 1 130px;
-    white-space: normal;
-}
+    .modal-cancelacion-acciones > button {
+        min-width: 0;
+        flex: 1 1 130px;
+        white-space: normal;
+    }
 
 @media (max-width: 600px) {
     .detalle-turno-fondo {
@@ -1524,17 +1524,17 @@
         width: 100%;
     }
 
-    .detalle-turno-modal .detalle-nuevo-identidad > div > strong {
-        white-space: normal;
-        overflow-wrap: anywhere;
-    }
+        .detalle-turno-modal .detalle-nuevo-identidad > div > strong {
+            white-space: normal;
+            overflow-wrap: anywhere;
+        }
 
-    .detalle-turno-modal .detalle-nuevo-acciones > :is(.detalle-btn-cerrar, .detalle-btn-editar) {
-        width: auto;
-        min-width: 0;
-        flex: 1 1 42%;
-        white-space: normal;
-    }
+        .detalle-turno-modal .detalle-nuevo-acciones > :is(.detalle-btn-cerrar, .detalle-btn-editar) {
+            width: auto;
+            min-width: 0;
+            flex: 1 1 42%;
+            white-space: normal;
+        }
 
     .modal-backdrop-custom {
         padding: 12px;
@@ -1551,4 +1551,39 @@
         flex-basis: 100%;
     }
 }
+
+.detalle-liquidaciones-item {
+    min-width: 0;
+}
+
+.detalle-liquidaciones-lista {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.btn-liquidacion-vinculo {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border: 1px solid #c3d3bb;
+    border-radius: 9px;
+    background: #eef4ea;
+    color: #3f5839;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+
+    .btn-liquidacion-vinculo:hover:not(:disabled) {
+        background: #dfead8;
+        border-color: #9cb490;
+    }
+
+    .btn-liquidacion-vinculo:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+    }
 /* #endregion */

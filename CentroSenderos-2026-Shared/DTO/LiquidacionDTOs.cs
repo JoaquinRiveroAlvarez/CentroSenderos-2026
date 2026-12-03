@@ -464,6 +464,7 @@ namespace CentroSenderos_2026_Shared.DTO
             get => Motivo;
             set => Motivo = value;
         }
+        public string ClaveAutorizacion { get; set; } = "";
     }
 
     public class ModificarPagoLiquidacionDTO
@@ -472,8 +473,17 @@ namespace CentroSenderos_2026_Shared.DTO
         public int LiquidacionId { get; set; }
         public string ModificadoPor { get; set; } = "";
         public string Motivo { get; set; } = "";
+        public string ClaveAutorizacion { get; set; } = "";
         public string? Observaciones { get; set; }
         public List<CobroMetodoPagoDTO> Metodos { get; set; } = new();
         public List<CobroDetalleImputacionDTO> Imputaciones { get; set; } = new();
+    }
+
+    public class UsuarioActualLiquidacionDTO
+    {
+        public string Email { get; set; } = "";
+        public string NombreMostrar { get; set; } = "";
+        public int? ProfesionalId { get; set; }
+        public int? SocioId { get; set; }
     }
 }

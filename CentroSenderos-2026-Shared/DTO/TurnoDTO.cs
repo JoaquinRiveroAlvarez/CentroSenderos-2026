@@ -23,7 +23,7 @@ public class TurnoDTO
     [Range(1, int.MaxValue, ErrorMessage = "Debe seleccionar un consultorio válido")]
     public int TipoConsultorioId { get; set; }
 
-    
+
     // Configuración de recurrencia.
     public EnumFrecuenciaRecurrenciaTurno FrecuenciaRecurrencia { get; set; }
         = EnumFrecuenciaRecurrenciaTurno.noRepite;
@@ -62,6 +62,7 @@ public class TurnoDTO
     // Prestaciones asociadas al turno.
     public List<int> TipoPrestacionIds { get; set; } = new();
 
-    public List<TurnoProfesionalPrestacionDTO>ProfesionalPrestaciones{ get; set; } = new();
-}
+    public List<TurnoProfesionalPrestacionDTO> ProfesionalPrestaciones { get; set; } = new();
 
+    public List<TurnoLiquidacionVinculoDTO> LiquidacionesVinculadas { get; set; } = new();
+}

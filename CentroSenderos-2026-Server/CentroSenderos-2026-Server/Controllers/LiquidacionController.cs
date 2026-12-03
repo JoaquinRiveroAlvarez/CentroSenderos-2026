@@ -22,11 +22,21 @@ namespace CentroSenderos_2026_Server.Controllers
             this.liquidacionRepositorio = liquidacionRepositorio;
         }
 
+        private const string ClaveAutorizacionCobros = "sdr2026";
+
         private string ObtenerUsuarioActual()
         {
-            return User?.Identity?.Name
-                ?? User?.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value
+            return User?.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value
+                ?? User?.Identity?.Name
                 ?? "Usuario";
+        }
+
+        // GET: api/liquidacion/usuario-actual
+        [HttpGet("usuario-actual")]
+        public async Task<ActionResult<UsuarioActualLiquidacionDTO>> ObtenerUsuarioActualInfo()
+        {
+            var info = await liquidacionRepositorio.ObtenerUsuarioActualAsync(ObtenerUsuarioActual());
+            return Ok(info);
         }
 
         // GET: api/liquidacion?fechaDesde=2026-10-01&fechaHasta=2026-10-31&profesionalId=5
@@ -121,8 +131,8 @@ namespace CentroSenderos_2026_Server.Controllers
             if (!ModelState.IsValid)
                 return BadRequest(ModelState);
 
-            if (string.IsNullOrWhiteSpace(dto.UsuarioResponsable))
-                dto.UsuarioResponsable = ObtenerUsuarioActual();
+            if (string.IsNullOrWhiteSpace(dto.UsuarioResponsable) || dto.UsuarioResponsable.Contains('@'))
+                dto.UsuarioResponsable = await liquidacionRepositorio.ResolverNombreSocioAsync(ObtenerUsuarioActual());
 
             try
             {
@@ -225,8 +235,8 @@ namespace CentroSenderos_2026_Server.Controllers
                 return BadRequest("Debe especificar la liquidación, al menos un método de pago y al menos un detalle imputado.");
             }
 
-            if (string.IsNullOrWhiteSpace(dto.RegistradoPor))
-                dto.RegistradoPor = ObtenerUsuarioActual();
+            if (string.IsNullOrWhiteSpace(dto.RegistradoPor) || dto.RegistradoPor.Contains('@'))
+                dto.RegistradoPor = await liquidacionRepositorio.ResolverNombreSocioAsync(ObtenerUsuarioActual());
 
             decimal totalMetodos = dto.Metodos.Sum(m => m.Monto);
             decimal totalImputado = dto.Imputaciones.Sum(imp => imp.MontoImputado);
@@ -262,8 +272,13 @@ namespace CentroSenderos_2026_Server.Controllers
                 return BadRequest("Debe especificar el Id del cobro y el motivo de la anulación.");
             }
 
-            if (string.IsNullOrWhiteSpace(dto.AnuladoPor))
-                dto.AnuladoPor = ObtenerUsuarioActual();
+            if (!string.Equals(dto.ClaveAutorizacion?.Trim(), ClaveAutorizacionCobros, StringComparison.Ordinal))
+            {
+                return BadRequest("La contraseña de autorización es incorrecta.");
+            }
+
+            if (string.IsNullOrWhiteSpace(dto.AnuladoPor) || dto.AnuladoPor.Contains('@'))
+                dto.AnuladoPor = await liquidacionRepositorio.ResolverNombreSocioAsync(ObtenerUsuarioActual());
 
             try
             {
@@ -286,8 +301,13 @@ namespace CentroSenderos_2026_Server.Controllers
                 return BadRequest("Debe especificar el cobro, el motivo de modificación, al menos un método de pago y al menos un concepto.");
             }
 
-            if (string.IsNullOrWhiteSpace(dto.ModificadoPor))
-                dto.ModificadoPor = ObtenerUsuarioActual();
+            if (!string.Equals(dto.ClaveAutorizacion?.Trim(), ClaveAutorizacionCobros, StringComparison.Ordinal))
+            {
+                return BadRequest("La contraseña de autorización es incorrecta.");
+            }
+
+            if (string.IsNullOrWhiteSpace(dto.ModificadoPor) || dto.ModificadoPor.Contains('@'))
+                dto.ModificadoPor = await liquidacionRepositorio.ResolverNombreSocioAsync(ObtenerUsuarioActual());
 
             decimal totalMetodos = dto.Metodos.Sum(m => m.Monto);
             decimal totalImputado = dto.Imputaciones.Sum(imp => imp.MontoImputado);

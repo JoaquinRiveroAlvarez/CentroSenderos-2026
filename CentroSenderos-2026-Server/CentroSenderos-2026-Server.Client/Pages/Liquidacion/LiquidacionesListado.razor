@@ -2,6 +2,7 @@
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = "Socio")]
 @rendermode @(new InteractiveWebAssemblyRenderMode(prerender: false))
 @using Microsoft.AspNetCore.Authorization
+@using System.Globalization
 @using CentroSenderos_2026_Shared.DTO
 @using CentroSenderos_2026_Shared.Enum
 @using CentroSenderos_2026_Servicio.ServiciosHttp
@@ -9,47 +10,48 @@
 @inject NavigationManager Navigation
 
 <div class="liquidaciones-page">
-    <!-- Top Header Bar -->
-    <div class="page-header">
-        <div class="header-left">
-            <button type="button" class="btn-nueva-liq" @onclick="IrANuevaLiquidacion">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="width:18px;height:18px;min-width:18px;"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                <span>NUEVA LIQUIDACIÓN</span>
-            </button>
-            <h1 class="liq-title">Liquidación</h1>
+    <header class="liquidaciones-header">
+        <button type="button" class="new-button" @onclick="IrANuevaLiquidacion">
+            <i class="bi bi-plus-lg" aria-hidden="true"></i>
+            <span>Nueva liquidación</span>
+        </button>
+
+        <h1>Liquidación</h1>
+
+        <div class="liquidaciones-selector">
+            <SelectorCaja EnLiquidacion="true" />
         </div>
+    </header>
 
-        <SelectorCaja EnLiquidacion="true" />
-    </div>
-
-    <!-- Alert Banner -->
     @if (!string.IsNullOrEmpty(mensajeAlerta))
     {
-        <div class="alert-banner @(esErrorAlerta ? "alert-danger" : "alert-success")">
-            <span>@mensajeAlerta</span>
-            <button type="button" class="btn-close-alert" @onclick="() => mensajeAlerta = null">✕</button>
+        <div class="status-message @(esErrorAlerta ? "error-message" : "success-message")" role="@(esErrorAlerta ? "alert" : "status")">
+            <div>
+                <i class="@(esErrorAlerta ? "bi bi-exclamation-circle" : "bi bi-check-circle")" aria-hidden="true"></i>
+                <span>@mensajeAlerta</span>
+            </div>
+            <button type="button" aria-label="Cerrar mensaje" @onclick="() => mensajeAlerta = null">
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
+            </button>
         </div>
     }
 
-    <!-- Main Layout: Grilla y Filtros + Paneles Laterales -->
-    <div class="liq-main-grid">
-        <!-- Columna Izquierda: Filtros y Tabla -->
-        <div class="liq-table-column">
-            <!-- Barra de Filtros -->
-            <div class="filters-card">
-                <!-- Filtro Activas / Anuladas -->
-                <div class="filter-item">
-                    <select class="filter-select font-bold text-success" @bind="filtroEstadoLiquidacion" @bind:after="AplicarFiltros">
+    <div class="liquidaciones-layout">
+        <section class="list-card">
+            <div class="liquidaciones-filters">
+                <div class="filter-field">
+                    <label for="filtroEstadoLiq">Estado</label>
+                    <select id="filtroEstadoLiq" @bind="filtroEstadoLiquidacion" @bind:after="AplicarFiltros">
                         <option value="activas">Activas (Predeterminado)</option>
                         <option value="anuladas">Anuladas</option>
                         <option value="todas">Todas las liquidaciones</option>
                     </select>
                 </div>
 
-                <!-- Filtro Profesional -->
-                <div class="filter-item">
-                    <select class="filter-select" @bind="filtroProfesionalId" @bind:after="AplicarFiltros">
-                        <option value="0">Todos los Profesionales</option>
+                <div class="filter-field">
+                    <label for="filtroProfesionalLiq">Profesional</label>
+                    <select id="filtroProfesionalLiq" @bind="filtroProfesionalId" @bind:after="AplicarFiltros">
+                        <option value="0">Todos los profesionales</option>
                         @foreach (var p in listaProfesionales)
                         {
                             <option value="@p.Id">@p.Nombre</option>
@@ -57,15 +59,10 @@
                     </select>
                 </div>
 
-                <!-- Búsqueda texto -->
-                <div class="filter-item search-input-box">
-                    <input type="text" class="filter-input" placeholder="Buscar por texto..." @bind="busquedaTexto" @bind:event="oninput" @bind:after="AplicarFiltros" />
-                </div>
-
-                <!-- Filtro Modalidad -->
-                <div class="filter-item">
-                    <select class="filter-select" @bind="filtroModalidad" @bind:after="AplicarFiltros">
-                        <option value="todas">Todas las Modalidades</option>
+                <div class="filter-field">
+                    <label for="filtroModalidadLiq">Modalidad</label>
+                    <select id="filtroModalidadLiq" @bind="filtroModalidad" @bind:after="AplicarFiltros">
+                        <option value="todas">Todas las modalidades</option>
                         <option value="Particular">Particular</option>
                         <option value="Obra Social">Obra Social</option>
                         <option value="Módulos">Módulos</option>
@@ -74,195 +71,265 @@
                     </select>
                 </div>
 
-                <!-- Filtro Estado Pago -->
-                <div class="filter-item">
-                    <select class="filter-select" @bind="filtroEstadoPago" @bind:after="AplicarFiltros">
-                        <option value="-1">Todos los Estados</option>
+                <div class="filter-field">
+                    <label for="filtroEstadoPagoLiq">Estado de cobro</label>
+                    <select id="filtroEstadoPagoLiq" @bind="filtroEstadoPago" @bind:after="AplicarFiltros">
+                        <option value="-1">Todos los estados</option>
                         <option value="@((int)EnumEstadoPagoLiquidacion.Pendiente)">Pendiente de cobro</option>
                         <option value="@((int)EnumEstadoPagoLiquidacion.Parcial)">Cobro parcial</option>
                         <option value="@((int)EnumEstadoPagoLiquidacion.Pagado)">Cobrado</option>
                     </select>
                 </div>
 
-                <!-- Fechas Desde / Hasta -->
-                <div class="filter-dates">
-                    <label>Desde:</label>
-                    <input type="date" class="filter-input date-input" @bind="fechaDesde" @bind:after="AplicarFiltros" />
-                    <label>Hasta:</label>
-                    <input type="date" class="filter-input date-input" @bind="fechaHasta" @bind:after="AplicarFiltros" />
+                <div class="filter-field">
+                    <label for="filtroFechaDesdeLiq">Desde</label>
+                    <input id="filtroFechaDesdeLiq" type="date" @bind="fechaDesde" @bind:after="AplicarFiltros" />
                 </div>
 
-                <!-- Botón Ordenar -->
-                <button type="button" class="btn-ordenar" @onclick="AlternarOrden">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px;min-width:14px;"><path d="M7 15l5 5 5-5M7 9l5-5 5-5" /></svg>
-                    <span>@(ordenDescendente ? "Más recientes" : "Más antiguos")</span>
-                </button>
+                <div class="filter-field">
+                    <label for="filtroFechaHastaLiq">Hasta</label>
+                    <input id="filtroFechaHastaLiq" type="date" @bind="fechaHasta" @bind:after="AplicarFiltros" />
+                </div>
+
+                <div class="filter-toolbar">
+                    <div class="filter-search" role="search" aria-label="Búsqueda de liquidaciones">
+                        <input type="search"
+                               aria-label="Buscar liquidaciones"
+                               placeholder="Buscar por profesional, N° o responsable..."
+                               @bind="busquedaTexto"
+                               @bind:event="oninput"
+                               @bind:after="AplicarFiltros" />
+                    </div>
+
+                    <div class="filter-actions">
+                        <button type="button"
+                                class="filter-action filter-order-button"
+                                title="Cambiar orden por fecha"
+                                @onclick="AlternarOrden">
+                            <i class="bi bi-arrow-down-up" aria-hidden="true"></i>
+                            <span>@(ordenDescendente ? "Más recientes" : "Más antiguos")</span>
+                        </button>
+
+                        <button type="button"
+                                class="filter-action filter-reset-button"
+                                @onclick="RestaurarFiltros">
+                            <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+                            <span>Restaurar filtros</span>
+                        </button>
+                    </div>
+                </div>
             </div>
 
-            <!-- Tabla de Liquidaciones -->
-            <div class="table-container-card">
-                <div class="table-responsive">
-                    <table class="table-liquidaciones">
+            @if (cargando)
+            {
+                <div class="state-card" role="status">
+                    <div class="spinner-custom"></div>
+                    <p>Cargando liquidaciones...</p>
+                </div>
+            }
+            else if (liquidacionesFiltradas.Count == 0)
+            {
+                <div class="state-card">
+                    <i class="bi bi-receipt-cutoff" aria-hidden="true"></i>
+                    <h2>@(todasLiquidaciones.Count == 0 ? "No hay liquidaciones registradas" : "Sin resultados")</h2>
+                    <p>@(todasLiquidaciones.Count == 0 ? "Creá la primera desde Nueva liquidación." : "No se encontraron liquidaciones para los filtros seleccionados.")</p>
+                </div>
+            }
+            else
+            {
+                <div class="table-container">
+                    <table class="liquidaciones-table">
                         <thead>
                             <tr>
-                                <th>Periodo</th>
-                                <th>N° Liquidación</th>
-                                <th>Profesional</th>
-                                <th>Modalidades</th>
-                                <th class="text-end">Facturado</th>
-                                <th class="text-end">Retención Centro</th>
-                                <th class="text-end">Cobro Prof.</th>
-                                <th class="text-end">Total Abonado</th>
-                                <th class="text-end">Saldo Pendiente</th>
-                                <th class="text-center">Estado Pago</th>
-                                <th class="text-right"></th>
+                                <th scope="col">Período</th>
+                                <th scope="col">Liquidación</th>
+                                <th scope="col">Profesional</th>
+                                <th scope="col">Modalidades</th>
+                                <th scope="col" class="amount-column">Facturado / Prof.</th>
+                                <th scope="col" class="amount-column">Centro / Abon.</th>
+                                <th scope="col" class="amount-column">Saldo / Estado</th>
+                                <th scope="col" class="actions-column">Acciones</th>
                             </tr>
                         </thead>
+
                         <tbody>
-                            @if (cargando)
+                            @foreach (var liq in liquidacionesFiltradas)
                             {
-                                <tr>
-                                    <td colspan="11" class="text-center py-5">
-                                        <div class="spinner-custom"></div>
-                                        <div class="mt-2 text-muted">Cargando liquidaciones...</div>
+                                <tr @key="liq.Id"
+                                    class="liq-row @(liq.Anulada ? "liq-row-anulada" : (liq.TotalSaldo > 0 ? "liq-row-pendiente" : ""))"
+                                    @onclick="() => IrAEditarLiquidacion(liq.Id)">
+                                    <td data-label="Período">
+                                        @if (liq.Anulada)
+                                        {
+                                            <span class="badge-anulada-tag">ANULADA</span>
+                                        }
+                                        <div class="periodo-stack">
+                                            <span>@liq.FechaDesde.ToString("dd/MM/yy")</span>
+                                            <small>al @liq.FechaHasta.ToString("dd/MM/yy")</small>
+                                        </div>
+                                    </td>
+
+                                    <td data-label="Liquidación">
+                                        <span class="num-liq-pill @(liq.Anulada ? "num-liq-anulada" : "")">
+                                            #@liq.NumeroLiquidacion
+                                        </span>
+                                        @if (!string.IsNullOrWhiteSpace(liq.UsuarioResponsable))
+                                        {
+                                            <small class="cell-subline">Resp: @liq.UsuarioResponsable</small>
+                                        }
+                                    </td>
+
+                                    <td data-label="Profesional">
+                                        <div class="prof-name">@liq.ProfesionalNombreCompleto</div>
+                                        <small class="cell-subline">@liq.CantidadDetalles @(liq.CantidadDetalles == 1 ? "concepto" : "conceptos")</small>
+                                    </td>
+
+                                    <td data-label="Modalidades">
+                                        <div class="modalidades-chips">
+                                            @foreach (var m in liq.Modalidades)
+                                            {
+                                                <span class="mod-chip">@m</span>
+                                            }
+                                        </div>
+                                    </td>
+
+                                    <td class="amount-column" data-label="Facturado / Prof.">
+                                        <div class="monto-principal">@Moneda(liq.TotalFacturacion)</div>
+                                        <small class="cell-subline monto-prof">Prof. @Moneda(liq.CobroProfesional)</small>
+                                    </td>
+
+                                    <td class="amount-column" data-label="Centro / Abonado">
+                                        <div class="monto-centro">@Moneda(liq.TotalRetencion)</div>
+                                        <small class="cell-subline">Abon. @Moneda(liq.TotalAbonado)</small>
+                                    </td>
+
+                                    <td class="amount-column" data-label="Saldo / Estado">
+                                        <div class="monto-saldo @(liq.TotalSaldo > 0 && !liq.Anulada ? "pendiente" : "al-dia")">
+                                            @Moneda(liq.TotalSaldo)
+                                        </div>
+                                        @if (liq.Anulada)
+                                        {
+                                            <span class="badge-status badge-anulado">Anulada</span>
+                                        }
+                                        else
+                                        {
+                                            @switch (liq.EstadoPago)
+                                            {
+                                                case EnumEstadoPagoLiquidacion.Pagado:
+                                                    <span class="badge-status badge-pagado">Cobrado</span>
+                                                    break;
+                                                case EnumEstadoPagoLiquidacion.Parcial:
+                                                    <span class="badge-status badge-parcial">Parcial</span>
+                                                    break;
+                                                default:
+                                                    <span class="badge-status badge-pendiente">Pendiente</span>
+                                                    break;
+                                            }
+                                        }
+                                    </td>
+
+                                    <td class="actions-column" data-label="Acciones">
+                                        <div class="liq-actions" @onclick:stopPropagation="true">
+                                            <button type="button"
+                                                    class="edit-button"
+                                                    title="Editar o ver liquidación"
+                                                    aria-label="@($"Editar liquidación {liq.NumeroLiquidacion}")"
+                                                    @onclick="() => IrAEditarLiquidacion(liq.Id)">
+                                                <i class="bi bi-pencil" aria-hidden="true"></i>
+                                            </button>
+
+                                            <button type="button"
+                                                    class="edit-button delete-button"
+                                                    title="Anular o eliminar liquidación"
+                                                    aria-label="@($"Anular o eliminar liquidación {liq.NumeroLiquidacion}")"
+                                                    @onclick="() => SolicitarAnulacion(liq)">
+                                                <i class="bi bi-trash3" aria-hidden="true"></i>
+                                            </button>
+                                        </div>
                                     </td>
                                 </tr>
                             }
-                            else if (liquidacionesFiltradas.Count == 0)
-                            {
-                                <tr>
-                                    <td colspan="11" class="text-center py-5 text-muted">No se encontraron liquidaciones para los filtros seleccionados.</td>
-                                </tr>
-                            }
-                            else
-                            {
-                                @foreach (var liq in liquidacionesFiltradas)
-                                {
-                                    <tr class="row-hover @(liq.Anulada ? "row-anulada" : "")" @onclick="() => IrAEditarLiquidacion(liq.Id)">
-                                        <td>
-                                            @if (liq.Anulada)
-                                            {
-                                                <div class="badge-anulada-tag">ANULADA</div>
-                                            }
-                                            <span class="periodo-texto">@liq.FechaDesde.ToString("dd/MM/yy") - @liq.FechaHasta.ToString("dd/MM/yy")</span>
-                                        </td>
-                                        <td>
-                                            <span class="num-liq-pill @(liq.Anulada ? "num-liq-anulada" : "")">
-                                                @liq.NumeroLiquidacion
-                                            </span>
-                                            @if (!string.IsNullOrWhiteSpace(liq.UsuarioResponsable))
-                                            {
-                                                <div class="prof-detalles-count" style="margin-top:2px;">Resp: @liq.UsuarioResponsable</div>
-                                            }
-                                        </td>
-                                        <td>
-                                            <div class="prof-name">@liq.ProfesionalNombreCompleto</div>
-                                            <span class="prof-detalles-count">@liq.CantidadDetalles conceptos</span>
-                                        </td>
-                                        <td>
-                                            <div class="modalidades-chips">
-                                                @foreach (var m in liq.Modalidades)
-                                                {
-                                                    <span class="mod-chip">@m</span>
-                                                }
-                                            </div>
-                                        </td>
-                                        <td class="text-end font-medium text-dark">
-                                            $@liq.TotalFacturacion.ToString("N0")
-                                        </td>
-                                        <td class="text-end font-bold text-centro">
-                                            $@liq.TotalRetencion.ToString("N0")
-                                        </td>
-                                        <td class="text-end font-medium text-primary">
-                                            $@liq.CobroProfesional.ToString("N0")
-                                        </td>
-                                        <td class="text-end font-medium text-success">
-                                            $@liq.TotalAbonado.ToString("N0")
-                                        </td>
-                                        <td class="text-end font-bold @(liq.TotalSaldo > 0 ? "text-danger" : "text-muted")">
-                                            $@liq.TotalSaldo.ToString("N0")
-                                        </td>
-                                        <td class="text-center">
-                                            @if (liq.Anulada)
-                                            {
-                                                <span class="badge-status badge-anulado">ANULADA</span>
-                                            }
-                                            else
-                                            {
-                                                @switch (liq.EstadoPago)
-                                                {
-                                                    case EnumEstadoPagoLiquidacion.Pagado:
-                                                        <span class="badge-status badge-pagado">Cobrado</span>
-                                                        break;
-                                                    case EnumEstadoPagoLiquidacion.Parcial:
-                                                        <span class="badge-status badge-parcial">Cobro parcial</span>
-                                                        break;
-                                                    default:
-                                                        <span class="badge-status badge-pendiente">Pendiente de cobro</span>
-                                                        break;
-                                                }
-                                            }
-                                        </td>
-                                        <td class="text-right" @onclick:stopPropagation="true">
-                                            <button type="button" class="btn-action-delete" title="Anular o eliminar liquidación" @onclick="() => SolicitarAnulacion(liq)">
-                                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:15px;height:15px;min-width:15px;"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-                                            </button>
-                                        </td>
-                                    </tr>
-                                }
-                            }
                         </tbody>
+
+                        <tfoot>
+                            <tr>
+                                <th scope="row" colspan="4">
+                                    Total del período (@(filtroEstadoLiquidacion == "anuladas" ? "Anuladas" : "Activas"))
+                                </th>
+                                <td class="amount-column">
+                                    <div>@Moneda(totalFacturadoMensual)</div>
+                                    <small>Prof. @Moneda(totalFacturadoMensual - totalIngresoCentroMensual)</small>
+                                </td>
+                                <td class="amount-column">
+                                    <div>@Moneda(totalIngresoCentroMensual)</div>
+                                    <small>Abon. @Moneda(totalIngresoCentroMensual - totalSaldoPendienteMensual)</small>
+                                </td>
+                                <td class="amount-column">
+                                    <div>@Moneda(totalSaldoPendienteMensual)</div>
+                                    <small>Saldo pend.</small>
+                                </td>
+                                <td></td>
+                            </tr>
+                        </tfoot>
                     </table>
                 </div>
+            }
 
-                <!-- Barra Inferior: Total Mensual -->
-                <div class="table-totals-bar">
-                    <span class="totals-title">TOTAL DEL PERÍODO (@(filtroEstadoLiquidacion == "anuladas" ? "ANULADAS" : "ACTIVAS"))</span>
-                    <div class="totals-values">
-                        <span>Facturado: <strong>$@totalFacturadoMensual.ToString("N0")</strong></span>
-                        <span>Ingreso Centro: <strong class="text-highlight">$@totalIngresoCentroMensual.ToString("N0")</strong></span>
-                        <span>Cobro Prof.: <strong>$@((totalFacturadoMensual - totalIngresoCentroMensual).ToString("N0"))</strong></span>
-                        <span>Total Abonado: <strong>$@((totalIngresoCentroMensual - totalSaldoPendienteMensual).ToString("N0"))</strong></span>
-                        <span>Saldo Pendiente: <strong class="text-danger">$@totalSaldoPendienteMensual.ToString("N0")</strong></span>
+            <div class="list-footer">
+                <span>Mostrando @liquidacionesFiltradas.Count de @todasLiquidaciones.Count liquidaciones registradas</span>
+                <span>Período: @fechaDesde.ToString("dd/MM/yyyy") al @fechaHasta.ToString("dd/MM/yyyy")</span>
+            </div>
+        </section>
+
+        <aside class="liquidaciones-summary caja-panel" aria-label="Resumen de liquidaciones">
+            <section class="caja-principal">
+                <div class="caja-encabezado">
+                    <span class="caja-icono"><i class="bi bi-cash-coin" aria-hidden="true"></i></span>
+                    <div>
+                        <span class="panel-eyebrow">INGRESO CENTRO</span>
+                        <h2>Retenciones</h2>
                     </div>
                 </div>
 
-                <div class="table-footer-info">
-                    <span>Mostrando @liquidacionesFiltradas.Count de @todasLiquidaciones.Count liquidaciones registradas</span>
-                </div>
-            </div>
-        </div>
+                <span class="caja-periodo">@fechaDesde.ToString("dd/MM/yyyy") al @fechaHasta.ToString("dd/MM/yyyy")</span>
 
-        <!-- Columna Derecha: Tarjetas de Métricas -->
-        <div class="liq-side-column">
-            <!-- Tarjeta Verde: Ingreso Total Centro -->
-            <div class="metric-card-green">
-                <span class="card-eyebrow">INGRESO TOTAL CENTRO (RETENCIONES)</span>
-                <div class="metric-big-number">$@totalIngresoCentroMensual.ToString("N0")</div>
-                <div class="metric-divider"></div>
-                <div class="metric-row">
-                    <span>Facturado por Profesionales:</span>
-                    <strong>$@totalFacturadoMensual.ToString("N0")</strong>
+                <div class="caja-deuda">
+                    <span>Total retención del período</span>
+                    <strong>@Moneda(totalIngresoCentroMensual)</strong>
+                    <span class="@(totalSaldoPendienteMensual > 0 ? "caja-estado pendiente" : "caja-estado al-dia")">
+                        <i class="@(totalSaldoPendienteMensual > 0 ? "bi bi-clock" : "bi bi-check-circle")" aria-hidden="true"></i>
+                        @(totalSaldoPendienteMensual > 0 ? $"Saldo pendiente: {Moneda(totalSaldoPendienteMensual)}" : "Sin saldos pendientes")
+                    </span>
                 </div>
-                <div class="metric-row">
-                    <span>Cobro Profesional (Neto):</span>
-                    <strong>$@((totalFacturadoMensual - totalIngresoCentroMensual).ToString("N0"))</strong>
-                </div>
-                <div class="metric-row">
-                    <span>Total Abonado al Centro:</span>
-                    <strong>$@((totalIngresoCentroMensual - totalSaldoPendienteMensual).ToString("N0"))</strong>
-                </div>
-                <div class="metric-row">
-                    <span>Saldo Pendiente de Cobro:</span>
-                    <strong class="text-warning">$@totalSaldoPendienteMensual.ToString("N0")</strong>
-                </div>
-            </div>
 
-            <!-- Tarjeta Blanca: Facturación por Modalidad -->
-            <div class="metric-card-white">
-                <div class="card-white-header">
-                    <span>FACTURACIÓN POR MODALIDAD</span>
-                    <svg width="16" height="16" class="text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px;min-width:16px;"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
+                <div class="caja-metricas">
+                    <div>
+                        <span>Facturado profesionales</span>
+                        <strong>@Moneda(totalFacturadoMensual)</strong>
+                    </div>
+                    <div>
+                        <span>Cobro profesional (neto)</span>
+                        <strong>@Moneda(totalFacturadoMensual - totalIngresoCentroMensual)</strong>
+                    </div>
+                    <div>
+                        <span>Abonado al centro</span>
+                        <strong>@Moneda(totalIngresoCentroMensual - totalSaldoPendienteMensual)</strong>
+                    </div>
+                    <div>
+                        <span>Saldo pendiente cobro</span>
+                        <strong>@Moneda(totalSaldoPendienteMensual)</strong>
+                    </div>
+                </div>
+
+                <p class="panel-nota">
+                    Totales calculados sobre liquidaciones activas dentro de los filtros aplicados.
+                </p>
+            </section>
+
+            <section class="panel-card">
+                <div class="panel-titulo">
+                    <h2>Facturación por modalidad</h2>
+                    <i class="bi bi-layers" aria-hidden="true"></i>
                 </div>
 
                 <div class="modalidad-list">
@@ -271,7 +338,7 @@
                             <span class="mod-icon-tag">MOD</span>
                             <span>Módulos</span>
                         </div>
-                        <strong>$@totalModulos.ToString("N0")</strong>
+                        <strong>@Moneda(totalModulos)</strong>
                     </div>
 
                     <div class="mod-item">
@@ -279,7 +346,7 @@
                             <span class="mod-icon-tag">PAR</span>
                             <span>Particular</span>
                         </div>
-                        <strong>$@totalParticular.ToString("N0")</strong>
+                        <strong>@Moneda(totalParticular)</strong>
                     </div>
 
                     <div class="mod-item">
@@ -287,7 +354,7 @@
                             <span class="mod-icon-tag">OS</span>
                             <span>Obra Social</span>
                         </div>
-                        <strong>$@totalObraSocial.ToString("N0")</strong>
+                        <strong>@Moneda(totalObraSocial)</strong>
                     </div>
 
                     <div class="mod-item">
@@ -295,7 +362,7 @@
                             <span class="mod-icon-tag">TAL</span>
                             <span>Taller</span>
                         </div>
-                        <strong>$@totalTaller.ToString("N0")</strong>
+                        <strong>@Moneda(totalTaller)</strong>
                     </div>
 
                     <div class="mod-item">
@@ -303,35 +370,38 @@
                             <span class="mod-icon-tag">HOR</span>
                             <span>Por Hora / Subalq.</span>
                         </div>
-                        <strong>$@totalPorHora.ToString("N0")</strong>
+                        <strong>@Moneda(totalPorHora)</strong>
                     </div>
                 </div>
-            </div>
-        </div>
+            </section>
+
+            <p class="panel-alcance">
+                Tocá cualquier liquidación para ver sus detalles, sincronizar turnos o registrar cobros.
+            </p>
+        </aside>
     </div>
 </div>
 
-<!-- MODAL 1: BLOQUEO POR PAGOS REGISTRADOS -->
 @if (mostrarModalBloqueoPagos && liquidacionSeleccionada != null)
 {
     <div class="modal-backdrop-custom">
-        <div class="modal-card-custom modal-danger">
+        <div class="modal-card-custom" role="dialog" aria-modal="true">
             <div class="modal-header-custom">
                 <div class="modal-title-with-icon">
-                    <svg width="20" height="20" class="text-danger" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:20px;height:20px;"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+                    <i class="bi bi-exclamation-circle text-danger" aria-hidden="true"></i>
                     <h3>Acción Bloqueada: Pagos Registrados</h3>
                 </div>
-                <button type="button" class="btn-close-modal" @onclick="() => mostrarModalBloqueoPagos = false">✕</button>
+                <button type="button" class="btn-close-modal" aria-label="Cerrar" @onclick="() => mostrarModalBloqueoPagos = false">✕</button>
             </div>
             <div class="modal-body-custom">
-                <p>La liquidación <strong>@liquidacionSeleccionada.NumeroLiquidacion</strong> de <strong>@liquidacionSeleccionada.ProfesionalNombreCompleto</strong> registra pagos abonados al centro.</p>
+                <p>La liquidación <strong>#@liquidacionSeleccionada.NumeroLiquidacion</strong> de <strong>@liquidacionSeleccionada.ProfesionalNombreCompleto</strong> registra pagos abonados al centro.</p>
                 <div class="box-warning-details">
                     <div>Estado actual: <strong>@(FormatearEstadoPago(liquidacionSeleccionada.EstadoPago))</strong></div>
-                    <div>Total retención centro: <strong>$@liquidacionSeleccionada.TotalRetencion.ToString("N0")</strong></div>
-                    <div>Total abonado: <strong>$@liquidacionSeleccionada.TotalAbonado.ToString("N0")</strong></div>
-                    <div>Saldo restante: <strong>$@liquidacionSeleccionada.TotalSaldo.ToString("N0")</strong></div>
+                    <div>Total retención centro: <strong>@Moneda(liquidacionSeleccionada.TotalRetencion)</strong></div>
+                    <div>Total abonado: <strong>@Moneda(liquidacionSeleccionada.TotalAbonado)</strong></div>
+                    <div>Saldo restante: <strong>@Moneda(liquidacionSeleccionada.TotalSaldo)</strong></div>
                 </div>
-                <p class="text-sm text-muted mt-2">Para anular o eliminar esta liquidación, primero debe anular los cobros vigentes desde el Historial de Cobros.</p>
+                <p class="modal-note">Para anular o eliminar esta liquidación, primero debe anular los cobros vigentes desde el Historial de Cobros.</p>
             </div>
             <div class="modal-footer-custom">
                 <button type="button" class="btn-secondary-custom" @onclick="() => mostrarModalBloqueoPagos = false">Entendido</button>
@@ -340,34 +410,33 @@
     </div>
 }
 
-<!-- MODAL 2: CONFIRMAR ANULACIÓN O ELIMINACIÓN -->
 @if (mostrarModalAnulacion && liquidacionSeleccionada != null)
 {
     <div class="modal-backdrop-custom">
-        <div class="modal-card-custom">
+        <div class="modal-card-custom" role="dialog" aria-modal="true">
             <div class="modal-header-custom">
                 <div class="modal-title-with-icon">
-                    <svg width="20" height="20" class="text-warning" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:20px;height:20px;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                    <i class="bi bi-exclamation-triangle text-warning" aria-hidden="true"></i>
                     <h3>Gestión de Liquidación</h3>
                 </div>
-                <button type="button" class="btn-close-modal" @onclick="() => mostrarModalAnulacion = false">✕</button>
+                <button type="button" class="btn-close-modal" aria-label="Cerrar" @onclick="() => mostrarModalAnulacion = false">✕</button>
             </div>
             <div class="modal-body-custom">
-                <p>Seleccione la acción para la liquidación <strong>@liquidacionSeleccionada.NumeroLiquidacion</strong> de <strong>@liquidacionSeleccionada.ProfesionalNombreCompleto</strong>:</p>
+                <p>Seleccione la acción para la liquidación <strong>#@liquidacionSeleccionada.NumeroLiquidacion</strong> de <strong>@liquidacionSeleccionada.ProfesionalNombreCompleto</strong>:</p>
                 <div class="box-warning-details">
                     <div>Período: <strong>@liquidacionSeleccionada.FechaDesde.ToString("dd/MM/yyyy") - @liquidacionSeleccionada.FechaHasta.ToString("dd/MM/yyyy")</strong></div>
-                    <div>Facturado: <strong>$@liquidacionSeleccionada.TotalFacturacion.ToString("N0")</strong></div>
-                    <div>Retención Centro: <strong>$@liquidacionSeleccionada.TotalRetencion.ToString("N0")</strong></div>
+                    <div>Facturado: <strong>@Moneda(liquidacionSeleccionada.TotalFacturacion)</strong></div>
+                    <div>Retención Centro: <strong>@Moneda(liquidacionSeleccionada.TotalRetencion)</strong></div>
                 </div>
-                <p class="text-sm text-muted mt-2">
+                <p class="modal-note">
                     <strong>Anular:</strong> La marca como anulada y libera los turnos a pendientes.<br />
                     <strong>Eliminar Definitivamente:</strong> La borra permanentemente de la base de datos y libera los turnos.
                 </p>
             </div>
-            <div class="modal-footer-custom" style="display:flex; justify-content:space-between; align-items:center; width:100%;">
+            <div class="modal-footer-custom modal-footer-split">
                 <button type="button" class="btn-secondary-custom" @onclick="() => mostrarModalAnulacion = false">Cancelar</button>
-                <div style="display:flex; gap:8px;">
-                    <button type="button" class="btn-secondary-custom" style="background:#fef2f2; color:#b91c1c; border:1px solid #fca5a5;" @onclick="ConfirmarEliminacionDefinitiva" title="Borra permanentemente la liquidación de la base de datos">Eliminar Definitivamente</button>
+                <div class="modal-footer-actions">
+                    <button type="button" class="btn-outline-danger-custom" @onclick="ConfirmarEliminacionDefinitiva" title="Borra permanentemente la liquidación de la base de datos">Eliminar Definitivamente</button>
                     <button type="button" class="btn-danger-custom" @onclick="ConfirmarAnulacion">Anular Liquidación</button>
                 </div>
             </div>
@@ -375,566 +444,9 @@
     </div>
 }
 
-<style>
-    .liquidaciones-page {
-        padding: 1.5rem 2rem;
-        max-width: 1600px;
-        margin: 0 auto;
-        font-family: inherit;
-        color: #1e293b;
-    }
-
-    .page-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 1.5rem;
-    }
-
-    .header-left {
-        display: flex;
-        align-items: center;
-        gap: 1.25rem;
-    }
-
-    .btn-nueva-liq {
-        background-color: #3d5a45;
-        color: #ffffff;
-        border: none;
-        border-radius: 8px;
-        padding: 0.6rem 1.25rem;
-        font-size: 0.85rem;
-        font-weight: 700;
-        letter-spacing: 0.03em;
-        display: inline-flex;
-        align-items: center;
-        gap: 0.5rem;
-        cursor: pointer;
-        box-shadow: 0 2px 4px rgba(0,0,0,0.08);
-        transition: background-color 0.2s, transform 0.1s;
-    }
-
-        .btn-nueva-liq:hover {
-            background-color: #2f4635;
-            transform: translateY(-1px);
-        }
-
-    .liq-title {
-        font-size: 1.75rem;
-        font-weight: 800;
-        color: #111827;
-        margin: 0;
-    }
-
-    .alert-banner {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 0.75rem 1.25rem;
-        border-radius: 8px;
-        margin-bottom: 1rem;
-        font-size: 0.875rem;
-        font-weight: 500;
-    }
-
-    .alert-success {
-        background: #ecfdf5;
-        color: #065f46;
-        border: 1px solid #a7f3d0;
-    }
-
-    .alert-danger {
-        background: #fef2f2;
-        color: #991b1b;
-        border: 1px solid #fecaca;
-    }
-
-    .btn-close-alert {
-        background: none;
-        border: none;
-        cursor: pointer;
-        font-size: 1rem;
-        color: inherit;
-    }
-
-    .liq-main-grid {
-        display: grid;
-        grid-template-columns: 1fr 340px;
-        gap: 1.5rem;
-        align-items: start;
-    }
-
-    @@media (max-width: 1200px) {
-        .liq-main-grid {
-            grid-template-columns: 1fr;
-        }
-    }
-
-    .filters-card {
-        background: #ffffff;
-        border: 1px solid #e2e8f0;
-        border-radius: 12px;
-        padding: 1rem;
-        margin-bottom: 1rem;
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 0.75rem;
-        box-shadow: 0 1px 3px rgba(0,0,0,0.04);
-    }
-
-    .filter-item {
-        flex: 1 1 180px;
-    }
-
-    .search-input-box {
-        flex: 1.5 1 220px;
-    }
-
-    .filter-select, .filter-input {
-        width: 100%;
-        height: 38px;
-        border: 1px solid #cbd5e1;
-        border-radius: 8px;
-        padding: 0 0.75rem;
-        font-size: 0.85rem;
-        color: #334155;
-        background-color: #ffffff;
-        outline: none;
-    }
-
-        .filter-select:focus, .filter-input:focus {
-            border-color: #3d5a45;
-        }
-
-    .filter-dates {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-        font-size: 0.8rem;
-        font-weight: 600;
-        color: #475569;
-    }
-
-    .date-input {
-        width: 135px;
-        height: 38px;
-    }
-
-    .btn-ordenar {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.4rem;
-        height: 38px;
-        padding: 0 0.85rem;
-        background: #f8fafc;
-        border: 1px solid #cbd5e1;
-        border-radius: 8px;
-        font-size: 0.8rem;
-        font-weight: 600;
-        color: #475569;
-        cursor: pointer;
-        white-space: nowrap;
-    }
-
-    .table-container-card {
-        background: #ffffff;
-        border: 1px solid #e2e8f0;
-        border-radius: 12px;
-        box-shadow: 0 1px 3px rgba(0,0,0,0.04);
-        overflow: hidden;
-    }
-
-    .table-liquidaciones {
-        width: 100%;
-        border-collapse: collapse;
-        font-size: 0.825rem;
-    }
-
-        .table-liquidaciones th {
-            background: #f8fafc;
-            color: #475569;
-            font-weight: 700;
-            text-transform: uppercase;
-            font-size: 0.72rem;
-            letter-spacing: 0.03em;
-            padding: 0.85rem 1rem;
-            border-bottom: 1px solid #e2e8f0;
-            white-space: nowrap;
-        }
-
-        .table-liquidaciones td {
-            padding: 0.85rem 1rem;
-            border-bottom: 1px solid #f1f5f9;
-            vertical-align: middle;
-        }
-
-    .row-hover {
-        cursor: pointer;
-        transition: background-color 0.15s;
-    }
-
-        .row-hover:hover {
-            background-color: #f8fafc;
-        }
-
-    .row-anulada {
-        background-color: #fffbeb !important;
-    }
-
-    .badge-anulada-tag {
-        display: inline-block;
-        background: #fef08a;
-        color: #854d0e;
-        font-size: 0.65rem;
-        font-weight: 800;
-        padding: 2px 6px;
-        border-radius: 4px;
-        margin-bottom: 2px;
-    }
-
-    .periodo-texto {
-        font-weight: 600;
-        color: #1e293b;
-        white-space: nowrap;
-    }
-
-    .num-liq-pill {
-        display: inline-block;
-        background: #f1f5f9;
-        padding: 3px 8px;
-        border-radius: 6px;
-        font-family: monospace;
-        font-weight: 700;
-        font-size: 0.75rem;
-        color: #334155;
-    }
-
-    .num-liq-anulada {
-        background: #fed7aa;
-        color: #9a3412;
-    }
-
-    .prof-name {
-        font-weight: 700;
-        color: #0f172a;
-    }
-
-    .prof-detalles-count {
-        font-size: 0.725rem;
-        color: #64748b;
-    }
-
-    .modalidades-chips {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 4px;
-    }
-
-    .mod-chip {
-        background: #f0fdf4;
-        color: #166534;
-        border: 1px solid #bbf7d0;
-        font-size: 0.7rem;
-        font-weight: 600;
-        padding: 2px 6px;
-        border-radius: 4px;
-        white-space: nowrap;
-    }
-
-    .text-centro {
-        color: #3d5a45;
-    }
-
-    .badge-status {
-        display: inline-block;
-        padding: 3px 8px;
-        border-radius: 12px;
-        font-size: 0.7rem;
-        font-weight: 700;
-        letter-spacing: 0.03em;
-    }
-
-    .badge-pagado {
-        background: #dcfce7;
-        color: #166534;
-    }
-
-    .badge-parcial {
-        background: #fef3c7;
-        color: #92400e;
-    }
-
-    .badge-pendiente {
-        background: #fee2e2;
-        color: #991b1b;
-    }
-
-    .badge-anulado {
-        background: #f1f5f9;
-        color: #475569;
-    }
-
-    .btn-action-delete {
-        background: none;
-        border: none;
-        cursor: pointer;
-        color: #94a3b8;
-        padding: 4px;
-        border-radius: 4px;
-        transition: color 0.15s;
-    }
-
-        .btn-action-delete:hover {
-            color: #dc2626;
-            background-color: #fee2e2;
-        }
-
-    .table-totals-bar {
-        background: #3d5a45;
-        color: #ffffff;
-        padding: 0.85rem 1.25rem;
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: space-between;
-        align-items: center;
-        font-size: 0.825rem;
-        gap: 0.75rem;
-    }
-
-    .totals-title {
-        font-weight: 800;
-        letter-spacing: 0.04em;
-        font-size: 0.75rem;
-    }
-
-    .totals-values {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 1.25rem;
-    }
-
-        .totals-values strong {
-            font-weight: 800;
-            color: #f1f5f9;
-        }
-
-    .text-highlight {
-        color: #a7f3d0 !important;
-    }
-
-    .table-footer-info {
-        padding: 0.75rem 1.25rem;
-        font-size: 0.75rem;
-        color: #64748b;
-        background: #ffffff;
-        border-top: 1px solid #f1f5f9;
-    }
-
-    .metric-card-green {
-        background: #2d4533;
-        color: #ffffff;
-        border-radius: 12px;
-        padding: 1.25rem;
-        margin-bottom: 1.25rem;
-        box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
-    }
-
-    .card-eyebrow {
-        font-size: 0.7rem;
-        font-weight: 700;
-        letter-spacing: 0.05em;
-        color: #a7f3d0;
-        text-transform: uppercase;
-    }
-
-    .metric-big-number {
-        font-size: 2rem;
-        font-weight: 800;
-        margin: 0.4rem 0 0.75rem 0;
-        color: #ffffff;
-    }
-
-    .metric-divider {
-        height: 1px;
-        background: rgba(255,255,255,0.15);
-        margin: 0.75rem 0;
-    }
-
-    .metric-row {
-        display: flex;
-        justify-content: space-between;
-        font-size: 0.8rem;
-        margin-bottom: 0.4rem;
-        color: #cbd5e1;
-    }
-
-        .metric-row strong {
-            color: #ffffff;
-        }
-
-    .metric-card-white {
-        background: #ffffff;
-        border: 1px solid #e2e8f0;
-        border-radius: 12px;
-        padding: 1.25rem;
-        box-shadow: 0 1px 3px rgba(0,0,0,0.04);
-    }
-
-    .card-white-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        font-size: 0.75rem;
-        font-weight: 750;
-        color: #475569;
-        letter-spacing: 0.04em;
-        margin-bottom: 1rem;
-        border-bottom: 1px solid #f1f5f9;
-        padding-bottom: 0.6rem;
-    }
-
-    .modalidad-list {
-        display: flex;
-        flex-direction: column;
-        gap: 0.75rem;
-    }
-
-    .mod-item {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        font-size: 0.85rem;
-    }
-
-    .mod-info {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-    }
-
-    .mod-icon-tag {
-        font-size: 0.65rem;
-        font-weight: 800;
-        padding: 2px 6px;
-        border-radius: 4px;
-        background: #f1f5f9;
-        color: #475569;
-    }
-
-    .spinner-custom {
-        display: inline-block;
-        width: 32px;
-        height: 32px;
-        border: 3px solid #e2e8f0;
-        border-top-color: #3d5a45;
-        border-radius: 50%;
-        animation: spin 0.8s linear infinite;
-    }
-
-    @@keyframes spin {
-        to {
-            transform: rotate(360deg);
-        }
-    }
-
-    .modal-backdrop-custom {
-        position: fixed;
-        inset: 0;
-        background: rgba(15, 23, 42, 0.5);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        z-index: 1050;
-    }
-
-    .modal-card-custom {
-        background: #ffffff;
-        border-radius: 12px;
-        width: 90%;
-        max-width: 500px;
-        overflow: hidden;
-        box-shadow: 0 20px 25px -5px rgba(0,0,0,0.15);
-    }
-
-    .modal-header-custom {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        padding: 1rem 1.25rem;
-        border-bottom: 1px solid #e2e8f0;
-    }
-
-    .modal-title-with-icon {
-        display: flex;
-        align-items: center;
-        gap: 0.65rem;
-    }
-
-        .modal-title-with-icon h3 {
-            margin: 0;
-            font-size: 1.05rem;
-            font-weight: 700;
-        }
-
-    .btn-close-modal {
-        background: none;
-        border: none;
-        font-size: 1.25rem;
-        cursor: pointer;
-        color: #64748b;
-    }
-
-    .modal-body-custom {
-        padding: 1.25rem;
-        font-size: 0.875rem;
-        color: #334155;
-    }
-
-    .box-warning-details {
-        background: #f8fafc;
-        border: 1px solid #e2e8f0;
-        border-radius: 8px;
-        padding: 0.75rem 1rem;
-        margin: 0.75rem 0;
-        display: flex;
-        flex-direction: column;
-        gap: 0.35rem;
-        font-size: 0.825rem;
-    }
-
-    .modal-footer-custom {
-        padding: 0.85rem 1.25rem;
-        background: #f8fafc;
-        border-top: 1px solid #e2e8f0;
-        display: flex;
-        justify-content: flex-end;
-        gap: 0.5rem;
-    }
-
-    .btn-secondary-custom {
-        background: #e2e8f0;
-        border: none;
-        padding: 0.5rem 1rem;
-        border-radius: 6px;
-        font-size: 0.85rem;
-        font-weight: 600;
-        cursor: pointer;
-    }
-
-    .btn-danger-custom {
-        background: #dc2626;
-        color: #ffffff;
-        border: none;
-        padding: 0.5rem 1rem;
-        border-radius: 6px;
-        font-size: 0.85rem;
-        font-weight: 600;
-        cursor: pointer;
-    }
-</style>
-
 @code {
+    private readonly CultureInfo cultura = CultureInfo.GetCultureInfo("es-AR");
+
     private bool cargando = true;
     private List<ProfesionalListadoDTO> listaProfesionales = new();
     private List<LiquidacionItemView> todasLiquidaciones = new();
@@ -1076,6 +588,8 @@
         totalPorHora = baseTotales.Sum(l => l.ObtenerFacturacionModalidad("Por Hora"));
     }
 
+    private string Moneda(decimal monto) => "$" + monto.ToString("N0", cultura);
+
     private static string FormatearEstadoPago(EnumEstadoPagoLiquidacion estado) => estado switch
     {
         EnumEstadoPagoLiquidacion.Pagado => "Cobrado",
@@ -1086,6 +600,19 @@
     private void AlternarOrden()
     {
         ordenDescendente = !ordenDescendente;
+        AplicarFiltros();
+    }
+
+    private void RestaurarFiltros()
+    {
+        filtroEstadoLiquidacion = "activas";
+        filtroProfesionalId = 0;
+        busquedaTexto = string.Empty;
+        filtroModalidad = "todas";
+        filtroEstadoPago = -1;
+        fechaDesde = new DateTime(DateTime.Now.Year, DateTime.Now.Month, 1).AddMonths(-2);
+        fechaHasta = new DateTime(DateTime.Now.Year, DateTime.Now.Month, DateTime.DaysInMonth(DateTime.Now.Year, DateTime.Now.Month));
+        ordenDescendente = true;
         AplicarFiltros();
     }
 

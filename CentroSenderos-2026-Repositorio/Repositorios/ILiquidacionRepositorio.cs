@@ -28,5 +28,9 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
         Task<bool> RegistrarCobro(RegistrarCobroLiquidacionDTO dto);
         Task<bool> AnularCobro(AnularPagoLiquidacionDTO dto);
         Task<bool> ModificarCobro(ModificarPagoLiquidacionDTO dto);
+
+        // Resolución de nombre completo de socio/profesional a partir de cuenta
+        Task<UsuarioActualLiquidacionDTO> ObtenerUsuarioActualAsync(string? emailOUsuario);
+        Task<string> ResolverNombreSocioAsync(string? emailOUsuario);
     }
 }

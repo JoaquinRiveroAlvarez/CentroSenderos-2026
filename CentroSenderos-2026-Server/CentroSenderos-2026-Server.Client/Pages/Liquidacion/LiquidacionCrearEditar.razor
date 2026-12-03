@@ -6,9 +6,12 @@
 @using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.AspNetCore.Components.Routing
 @using System.Security.Claims
+@using System.Globalization
 @using CentroSenderos_2026_Shared.DTO
 @using CentroSenderos_2026_Shared.Enum
 @using CentroSenderos_2026_Servicio.ServiciosHttp
+@using CentroSenderos_2026_Server.Client.Pages.Turno
+@implements IAsyncDisposable
 @inject IHttpServicio Http
 @inject NavigationManager Navigation
 @inject IJSRuntime JS
@@ -97,9 +100,9 @@
                     <span class="badge-tag-mini" title="En modo edición no es posible modificar el profesional, período ni responsable.">Campos de cabecera bloqueados en edición</span>
                 }
             </div>
-            <div class="row-fields">
+            <div class="row-fields" style="align-items:flex-end;">
                 <div class="field-col">
-                    <label class="form-label-custom">PROFESIONAL</label>
+                    <label class="form-label-custom">PROFESIONAL A LIQUIDAR</label>
                     <select class="custom-input @(EsEdicionLiquidacion ? "input-locked" : "")"
                             @bind="profesionalId"
                             @bind:after="AlCambiarProfesionalOFechas"
@@ -112,22 +115,43 @@
                     </select>
                 </div>
 
-                <div class="field-col">
-                    <label class="form-label-custom">FECHA DESDE</label>
-                    <input type="date"
-                           class="custom-input @(EsEdicionLiquidacion ? "input-locked" : "")"
-                           @bind="fechaDesde"
-                           @bind:after="AlCambiarProfesionalOFechas"
-                           disabled="@EsEdicionLiquidacion" />
-                </div>
+                <div class="periodo-nav-wrapper">
+                    @if (!EsEdicionLiquidacion)
+                    {
+                        <div class="periodo-nav-btns">
+                            <button type="button"
+                                    class="btn-mes-nav"
+                                    title="Ir al mes anterior completo"
+                                    @onclick="() => CambiarMesPeriodo(-1)">
+                                ◀ Mes anterior
+                            </button>
+                            <button type="button"
+                                    class="btn-mes-nav"
+                                    title="Ir al mes siguiente completo"
+                                    @onclick="() => CambiarMesPeriodo(1)">
+                                Mes siguiente ▶
+                            </button>
+                        </div>
+                    }
+                    <div class="periodo-fechas-grid">
+                        <div class="field-col">
+                            <label class="form-label-custom">FECHA DESDE</label>
+                            <input type="date"
+                                   class="custom-input @(EsEdicionLiquidacion ? "input-locked" : "")"
+                                   @bind="fechaDesde"
+                                   @bind:after="AlCambiarProfesionalOFechas"
+                                   disabled="@EsEdicionLiquidacion" />
+                        </div>
 
-                <div class="field-col">
-                    <label class="form-label-custom">FECHA HASTA</label>
-                    <input type="date"
-                           class="custom-input @(EsEdicionLiquidacion ? "input-locked" : "")"
-                           @bind="fechaHasta"
-                           @bind:after="AlCambiarProfesionalOFechas"
-                           disabled="@EsEdicionLiquidacion" />
+                        <div class="field-col">
+                            <label class="form-label-custom">FECHA HASTA</label>
+                            <input type="date"
+                                   class="custom-input @(EsEdicionLiquidacion ? "input-locked" : "")"
+                                   @bind="fechaHasta"
+                                   @bind:after="AlCambiarProfesionalOFechas"
+                                   disabled="@EsEdicionLiquidacion" />
+                        </div>
+                    </div>
                 </div>
 
                 <div class="field-col">
@@ -143,7 +167,7 @@
         </div>
 
         <!-- 2. SECCIÓN: DETALLE LIQUIDACIÓN -->
-        <div class="accordion-box">
+        <div id="seccion-detalle-liquidacion" class="accordion-box">
             <div class="accordion-header-toggle">
                 <div class="toggle-click-area" @onclick="() => seccionDetalleAbierta = !seccionDetalleAbierta">
                     <svg width="18" height="18" class="icon-toggle @(seccionDetalleAbierta ? "open" : "")" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:18px;height:18px;min-width:18px;"><polyline points="6 9 12 15 18 9"></polyline></svg>
@@ -466,6 +490,54 @@
                         </div>
                     }
 
+                    @if (turnosAsociadosDetalleActual.Count > 0 || turnosIdsDetalleActual.Count > 0)
+                    {
+                        var detalleOrigenId = indiceDetalleEnEdicion.HasValue ? detallesCargados[indiceDetalleEnEdicion.Value].Id : (int?)null;
+                        <div class="turnos-detalle-editor-box">
+                            <div class="turnos-detalle-editor-header">
+                                <span>Turnos vinculados a este detalle (@Math.Max(turnosAsociadosDetalleActual.Count, turnosIdsDetalleActual.Count))</span>
+                            </div>
+                            <div class="turnos-detalle-editor-list">
+                                @if (turnosAsociadosDetalleActual.Count > 0)
+                                {
+                                    @foreach (var t in turnosAsociadosDetalleActual)
+                                    {
+                                        <div class="turno-editor-chip-row">
+                                            <div class="turno-editor-chip-info">
+                                                <span class="sesion-num-tag">#@t.NumeroSesion</span>
+                                                <span class="sesion-fecha">@t.Fecha.ToString("dd/MM/yyyy")</span>
+                                                <span class="sesion-hora">@t.HoraInicio.ToString("HH:mm") - @t.HoraFin.ToString("HH:mm")</span>
+                                                <span class="sesion-consultorio" title="@t.ConsultorioNombre">@FormatearConsultorioCorto(t.ConsultorioNombre)</span>
+                                                <span class="@ObtenerClaseEstadoTurnoBadge(t.EstadoTurno)">@FormatearEstadoTurno(t.EstadoTurno)</span>
+                                            </div>
+                                            <button type="button"
+                                                    class="btn-ver-turno-inline"
+                                                    disabled="@cargandoPreviewTurno"
+                                                    @onclick="() => AbrirPreviewTurno(t.TurnoId, detalleOrigenId)">
+                                                Ver turno
+                                            </button>
+                                        </div>
+                                    }
+                                }
+                                else
+                                {
+                                    @foreach (var tid in turnosIdsDetalleActual)
+                                    {
+                                        <div class="turno-editor-chip-row">
+                                            <span class="sesion-num-tag">Turno #@tid</span>
+                                            <button type="button"
+                                                    class="btn-ver-turno-inline"
+                                                    disabled="@cargandoPreviewTurno"
+                                                    @onclick="() => AbrirPreviewTurno(tid, detalleOrigenId)">
+                                                Ver turno
+                                            </button>
+                                        </div>
+                                    }
+                                }
+                            </div>
+                        </div>
+                    }
+
                     <!-- Bloque Financiero y de Retención (SIN Paga Profesional ni Pagar todo) -->
                     <div class="finance-strip @(indiceDetalleEnEdicion.HasValue && detallesCargados[indiceDetalleEnEdicion.Value].Id > 0 ? "finance-strip-6" : "finance-strip-5")">
                         <div class="finance-item">
@@ -647,7 +719,7 @@
                                                             <th class="text-end">Abonado</th>
                                                             <th class="text-end">Saldo Centro</th>
                                                             <th class="text-center">Estado</th>
-                                                            <th class="text-center" style="width:54px;">Editar</th>
+                                                            <th class="text-center" style="width:136px;">Acciones</th>
                                                         </tr>
                                                     </thead>
                                                     <tbody>
@@ -659,7 +731,8 @@
                                                             var estaExpandido = detallesExpandidos.Contains(index);
                                                             var estaEnEdicion = indiceDetalleEnEdicion == index;
 
-                                                            <tr class="detalle-row-clickable @(estaExpandido ? "row-expanded-active" : "") @(estaEnEdicion ? "row-editing-active" : "")"
+                                                            <tr id="@(d.Id > 0 ? $"detalle-fila-{d.Id}" : null)"
+                                                                class="detalle-row-clickable @(estaExpandido ? "row-expanded-active" : "") @(estaEnEdicion ? "row-editing-active" : "")"
                                                                 @onclick="() => ToggleExpandirDetalle(index)">
                                                                 <td>
                                                                     <div style="display:flex; align-items:center; gap:0.45rem; flex-wrap:wrap;">
@@ -702,12 +775,23 @@
                                                                     }
                                                                 </td>
                                                                 <td class="text-center" @onclick:stopPropagation="true">
-                                                                    <button type="button"
-                                                                            class="btn-icon-table text-primary"
-                                                                            title="Editar detalle en la sección superior"
-                                                                            @onclick="() => EditarDetalle(index)">
-                                                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:15px;height:15px;"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
-                                                                    </button>
+                                                                    <div class="acciones-detalle-cell">
+                                                                        @if (EsEdicionLiquidacion && d.Id > 0 && d.Saldo > 0)
+                                                                        {
+                                                                            <button type="button"
+                                                                                    class="btn-cobrar-fila"
+                                                                                    title="Registrar cobro de este detalle"
+                                                                                    @onclick="() => SolicitarAbrirRegistrarCobro(d.Id)">
+                                                                                Cobrar
+                                                                            </button>
+                                                                        }
+                                                                        <button type="button"
+                                                                                class="btn-icon-table text-primary"
+                                                                                title="Editar detalle en la sección superior"
+                                                                                @onclick="() => EditarDetalle(index)">
+                                                                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:15px;height:15px;"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
+                                                                        </button>
+                                                                    </div>
                                                                 </td>
                                                             </tr>
 
@@ -739,11 +823,18 @@
                                                                                         <div class="inline-sesion-row-top">
                                                                                             <span class="sesion-num-tag">#@t.NumeroSesion</span>
                                                                                             <span class="sesion-fecha">@t.Fecha.ToString("dd/MM/yyyy")</span>
-                                                                                            <span class="sesion-hora">@t.HoraInicio.ToString(@"hh\:mm") - @t.HoraFin.ToString(@"hh\:mm")</span>
+                                                                                            <span class="sesion-hora">@t.HoraInicio.ToString("HH:mm") - @t.HoraFin.ToString("HH:mm")</span>
                                                                                             <span class="sesion-consultorio" title="@t.ConsultorioNombre">@FormatearConsultorioCorto(t.ConsultorioNombre)</span>
                                                                                             <span class="badge-tag-mini">@(string.IsNullOrEmpty(t.NumeroLiquidacion) ? numeroLiquidacion : t.NumeroLiquidacion)</span>
                                                                                             <span class="@ObtenerClaseEstadoTurnoBadge(t.EstadoTurno)">@FormatearEstadoTurno(t.EstadoTurno)</span>
                                                                                             <span class="sesion-tipo-tag">@t.TipoTurnoOriginal</span>
+                                                                                            <button type="button"
+                                                                                                    class="btn-ver-turno-inline ms-auto"
+                                                                                                    disabled="@cargandoPreviewTurno"
+                                                                                                    @onclick:stopPropagation="true"
+                                                                                                    @onclick="() => AbrirPreviewTurno(t.TurnoId, d.Id > 0 ? d.Id : (int?)null)">
+                                                                                                Ver turno
+                                                                                            </button>
                                                                                         </div>
 
                                                                                         <div class="inline-sesion-row-bottom">
@@ -1243,13 +1334,28 @@
                     <label class="form-label-custom">MOTIVO DE MODIFICACIÓN (OBLIGATORIO)</label>
                     <input type="text" class="custom-input" placeholder="Ej: Corrección de monto abonado o cambio de medio de pago" @bind="motivoModificacionTexto" />
                 </div>
+
+                <div class="field-col" style="margin-top:0.75rem;">
+                    <label class="form-label-custom">CONTRASEÑA DE AUTORIZACIÓN (OBLIGATORIO)</label>
+                    <input type="password"
+                           class="custom-input"
+                           autocomplete="current-password"
+                           placeholder="Ingresá la contraseña de autorización"
+                           @bind="claveModificacionCobro"
+                           @bind:event="oninput" />
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(errorClaveModificacionCobro))
+                {
+                    <div class="modal-error-inline" role="alert">@errorClaveModificacionCobro</div>
+                }
             </div>
             <div class="modal-footer-custom">
                 <button type="button" class="btn-secondary-custom" @onclick="() => mostrarModalModificarCobro = false">Cancelar</button>
                 <button type="button"
                         class="btn-guardar-principal"
                         @onclick="ConfirmarModificacionCobro"
-                        disabled="@(procesandoCobro || string.IsNullOrWhiteSpace(motivoModificacionTexto) || TotalModificacionSeleccionado <= 0 || Math.Abs(TotalModificacionSeleccionado - TotalMetodosModificacion) > 0.01m)">
+                        disabled="@(procesandoCobro || string.IsNullOrWhiteSpace(motivoModificacionTexto) || string.IsNullOrWhiteSpace(claveModificacionCobro) || TotalModificacionSeleccionado <= 0 || Math.Abs(TotalModificacionSeleccionado - TotalMetodosModificacion) > 0.01m)">
                     @(procesandoCobro ? "Guardando..." : "Confirmar Modificación")
                 </button>
             </div>
@@ -1270,16 +1376,30 @@
                 <p>¿Está seguro de anular el cobro de <strong>$@pagoAAnular.MontoTotal.ToString("N2")</strong>? El saldo se revertirá a pendiente.</p>
                 <div class="field-col" style="margin-top:0.75rem;">
                     <label class="form-label-custom">Usuario responsable</label>
-                    <input type="text" class="custom-input input-locked" value="@usuarioResponsable" readonly disabled />
+                    <input type="text" class="custom-input input-locked" value="@usuarioLogueadoActual" readonly disabled />
                 </div>
                 <div class="field-col" style="margin-top:0.75rem;">
                     <label class="form-label-custom">Motivo Obligatorio</label>
                     <input type="text" class="custom-input" placeholder="Ej: Error en el monto o transferencia rechazada" @bind="motivoAnulacionTexto" />
                 </div>
+                <div class="field-col" style="margin-top:0.75rem;">
+                    <label class="form-label-custom">Contraseña de autorización (obligatorio)</label>
+                    <input type="password"
+                           class="custom-input"
+                           autocomplete="current-password"
+                           placeholder="Ingresá la contraseña de autorización"
+                           @bind="claveAnulacionCobro"
+                           @bind:event="oninput" />
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(errorClaveAnulacionCobro))
+                {
+                    <div class="modal-error-inline" role="alert">@errorClaveAnulacionCobro</div>
+                }
             </div>
             <div class="modal-footer-custom">
                 <button type="button" class="btn-secondary-custom" @onclick="() => mostrarModalAnularCobro = false">Cancelar</button>
-                <button type="button" class="btn-danger-custom" @onclick="ConfirmarAnulacionCobro" disabled="@(procesandoCobro || string.IsNullOrWhiteSpace(motivoAnulacionTexto))">
+                <button type="button" class="btn-danger-custom" @onclick="ConfirmarAnulacionCobro" disabled="@(procesandoCobro || string.IsNullOrWhiteSpace(motivoAnulacionTexto) || string.IsNullOrWhiteSpace(claveAnulacionCobro))">
                     Confirmar Anulación
                 </button>
             </div>
@@ -1334,6 +1454,56 @@
             </div>
         </div>
     </div>
+}
+
+<!-- 8. MODAL VISTA PREVIA DEL TURNO -->
+@if (mostrarPreviewTurno && turnoPreview is not null)
+{
+    <TurnoDetalle Turno="@turnoPreview"
+                  Reprogramando="false"
+                  Ocupado="@(guardandoEstadoPreview || guardandoMasivaPreview || pacienteGuardandoPreview.HasValue)"
+                  CodigoConsultorio="@ObtenerCodigoConsultorioPreview(turnoPreview.NombreTipoConsultorio)"
+                  FechaDetalle="@FormatearFechaDetallePreview(turnoPreview.FechaInicio)"
+                  ClaseEstado="@ObtenerClaseEstadoPreview(turnoPreview)"
+                  TextoEstado="@ObtenerTextoEstadoPreview(turnoPreview)"
+                  TextoProfesionales="@ObtenerTextoProfesionalesPreview(turnoPreview)"
+                  TextoPrestaciones="@ObtenerTextoPrestacionesPreview(turnoPreview)"
+                  TextoRecurrencia="@ObtenerTextoRecurrenciaPreview(turnoPreview)"
+                  TextoPacientes="@ObtenerTextoPacientesPreview(turnoPreview)"
+                  PuedeRegistrar="@PuedeRegistrarAsistenciaPreview(turnoPreview)"
+                  @bind-SoloPendientes="soloPendientesPreview"
+                  MensajeMasivo="@mensajeMasivoPreview"
+                  ErrorMasivo="@errorMasivoPreview"
+                  PacienteGuardando="@pacienteGuardandoPreview"
+                  PacienteMensaje="@pacienteMensajePreview"
+                  MensajeAsistencia="@mensajeAsistenciaPreview"
+                  ErrorAsistencia="@errorAsistenciaPreview"
+                  OnMasiva="SolicitarAsistenciaMasivaPreview"
+                  OnRegistrar="RegistrarAsistenciaDesdePreview"
+                  GuardandoEstado="@guardandoEstadoPreview"
+                  EstadoSeleccionado="@estadoSeleccionadoPreview"
+                  MensajeEstado="@mensajeEstadoPreview"
+                  ErrorEstado="@errorEstadoPreview"
+                  OnSeleccionarEstado="SeleccionarEstadoPreview"
+                  OnGuardarEstado="SolicitarCambioEstadoPreview"
+                  VersionHistorial="@versionHistorialPreview"
+                  MostrarReprogramar="false"
+                  OnIrALiquidacion="IrALiquidacionDesdePreview"
+                  OnCerrar="CerrarPreviewTurno"
+                  OnDuplicar="DuplicarTurnoPreview"
+                  OnEditar="EditarTurnoDesdePreview"
+                  ConfirmacionMasiva="@confirmarMasivaPreview"
+                  PacientesConfirmacionMasiva="@pacientesMasivaPreview"
+                  GuardandoMasiva="@guardandoMasivaPreview"
+                  OnCerrarMasiva="() => confirmarMasivaPreview = false"
+                  OnConfirmarMasiva="ConfirmarAsistenciaMasivaPreview"
+                  ConfirmacionAusencia="@confirmarAusenciaPreview"
+                  OnCerrarAusencia="CerrarConfirmacionAusenciaPreview"
+                  OnConfirmarAusencia="ConfirmarAusenciaPreview"
+                  ConfirmacionCancelacion="@confirmarCancelacionPreview"
+                  @bind-CancelarSiguientes="cancelarSiguientesPreview"
+                  OnCerrarCancelacion="CerrarConfirmacionCancelacionPreview"
+                  OnConfirmarCancelacion="ConfirmarCancelacionPreview" />
 }
 
 <style>
@@ -2565,16 +2735,166 @@
         font-weight: 600;
         cursor: pointer;
     }
+
+    .periodo-nav-wrapper {
+        flex: 2 1 340px;
+        display: flex;
+        flex-direction: column;
+        gap: 0.45rem;
+    }
+
+    .periodo-nav-btns {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+    }
+
+    .btn-mes-nav {
+        background: #f1f5f9;
+        color: #334155;
+        border: 1px solid #cbd5e1;
+        border-radius: 6px;
+        padding: 0.3rem 0.7rem;
+        font-size: 0.74rem;
+        font-weight: 700;
+        cursor: pointer;
+        transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+        .btn-mes-nav:hover {
+            background: #e2e8f0;
+            border-color: #94a3b8;
+        }
+
+    .periodo-fechas-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1rem;
+    }
+
+    .turnos-detalle-editor-box {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        padding: 0.75rem 0.9rem;
+        margin-bottom: 1rem;
+    }
+
+    .turnos-detalle-editor-header {
+        font-size: 0.72rem;
+        font-weight: 800;
+        color: #475569;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+        margin-bottom: 0.5rem;
+    }
+
+    .turnos-detalle-editor-list {
+        display: flex;
+        flex-direction: column;
+        gap: 0.4rem;
+    }
+
+    .turno-editor-chip-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 6px;
+        padding: 0.4rem 0.65rem;
+    }
+
+    .turno-editor-chip-info {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+
+    .btn-ver-turno-inline {
+        background: #eef4ea;
+        color: #3f5839;
+        border: 1px solid #c3d3bb;
+        border-radius: 6px;
+        padding: 3px 9px;
+        font-size: 0.73rem;
+        font-weight: 700;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background-color 0.15s ease;
+    }
+
+        .btn-ver-turno-inline:hover:not(:disabled) {
+            background: #dfead8;
+        }
+
+        .btn-ver-turno-inline:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+    .acciones-detalle-cell {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+    }
+
+    .btn-cobrar-fila {
+        background: #0d9488;
+        color: #ffffff;
+        border: none;
+        border-radius: 6px;
+        padding: 4px 10px;
+        font-size: 0.73rem;
+        font-weight: 700;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background-color 0.15s ease;
+    }
+
+        .btn-cobrar-fila:hover {
+            background: #0f766e;
+        }
+
+    .modal-error-inline {
+        margin-top: 0.75rem;
+        padding: 0.55rem 0.75rem;
+        border: 1px solid #fca5a5;
+        border-radius: 6px;
+        background: #fef2f2;
+        color: #991b1b;
+        font-size: 0.8rem;
+        font-weight: 600;
+    }
+
+    @@media (max-width: 640px) {
+        .periodo-fechas-grid {
+            grid-template-columns: minmax(0, 1fr);
+        }
+    }
 </style>
 
 @code {
     [Parameter] public int? Id { get; set; }
 
+    [SupplyParameterFromQuery(Name = "detalleId")]
+    public int? DetalleIdDesdeUrl { get; set; }
+
     [CascadingParameter]
     private Task<AuthenticationState> EstadoAutenticacion { get; set; } = default!;
 
+    private const string ClaveAutorizacionCobros = "sdr2026";
+
     private bool EsEdicionLiquidacion => Id.HasValue && Id.Value > 0;
     private int idCargadoActual = -1;
+    private int? detalleUrlAplicado;
+    private string? scrollPendienteElementoId;
+    private IJSObjectReference? moduloLiquidacion;
 
     private bool cargando = true;
     private bool guardando = false;
@@ -2597,6 +2917,36 @@
     private bool mostrarModalHistorialPagos = false;
     private bool mostrarModalAnularCobro = false;
     private bool mostrarModalModificarCobro = false;
+
+    private string claveModificacionCobro = "";
+    private string? errorClaveModificacionCobro;
+    private string claveAnulacionCobro = "";
+    private string? errorClaveAnulacionCobro;
+    private int? socioIdUsuarioActual;
+
+    // Estado de vista previa del turno modal (TurnoDetalle)
+    private bool cargandoPreviewTurno = false;
+    private bool mostrarPreviewTurno = false;
+    private TurnoListadoDTO? turnoPreview;
+    private int? detalleIdOrigenPreview;
+    private bool soloPendientesPreview = false;
+    private bool guardandoMasivaPreview = false;
+    private bool errorMasivoPreview = false;
+    private string mensajeMasivoPreview = string.Empty;
+    private bool confirmarMasivaPreview = false;
+    private int[] pacientesMasivaPreview = Array.Empty<int>();
+    private int? pacienteGuardandoPreview;
+    private int? pacienteMensajePreview;
+    private string mensajeAsistenciaPreview = string.Empty;
+    private bool errorAsistenciaPreview = false;
+    private bool guardandoEstadoPreview = false;
+    private EnumEstadoTurno estadoSeleccionadoPreview;
+    private string mensajeEstadoPreview = string.Empty;
+    private bool errorEstadoPreview = false;
+    private bool confirmarAusenciaPreview = false;
+    private bool confirmarCancelacionPreview = false;
+    private bool cancelarSiguientesPreview = false;
+    private int versionHistorialPreview = 0;
 
     private string? mensajeAlerta;
     private string tipoAlerta = "success"; // "success", "warning", "danger"
@@ -2739,19 +3089,70 @@
         {
             await CargarLiquidacionSiCorresponde(idParam);
         }
+        else if (!cargando && DetalleIdDesdeUrl.HasValue && DetalleIdDesdeUrl.Value > 0 && detalleUrlAplicado != DetalleIdDesdeUrl.Value)
+        {
+            await ExpandirDetallePorIdAsync(DetalleIdDesdeUrl.Value);
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!string.IsNullOrWhiteSpace(scrollPendienteElementoId))
+        {
+            var objetivo = scrollPendienteElementoId;
+            scrollPendienteElementoId = null;
+            try
+            {
+                moduloLiquidacion ??= await JS.InvokeAsync<IJSObjectReference>(
+                    "import", "./Pages/Liquidacion/LiquidacionCrearEditar.razor.js");
+                await moduloLiquidacion.InvokeVoidAsync("scrollToElement", objetivo);
+            }
+            catch
+            {
+            }
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (moduloLiquidacion is not null)
+        {
+            try
+            {
+                await moduloLiquidacion.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+        }
     }
 
     private async Task ResolverUsuarioAutenticado()
     {
         try
         {
+            var rUsuario = await Http.Get<UsuarioActualLiquidacionDTO>("api/liquidacion/usuario-actual");
+            if (!rUsuario.Error && rUsuario.Respuesta != null)
+            {
+                if (!string.IsNullOrWhiteSpace(rUsuario.Respuesta.NombreMostrar))
+                    usuarioLogueadoActual = rUsuario.Respuesta.NombreMostrar.Trim();
+                socioIdUsuarioActual = rUsuario.Respuesta.SocioId;
+                return;
+            }
+        }
+        catch
+        {
+        }
+
+        try
+        {
             if (EstadoAutenticacion != null)
             {
                 var estado = await EstadoAutenticacion;
                 var user = estado.User;
-                var nombre = user?.Identity?.Name
-                    ?? user?.FindFirst(ClaimTypes.Name)?.Value
-                    ?? user?.FindFirst(ClaimTypes.Email)?.Value;
+                var nombre = user?.FindFirst(ClaimTypes.Email)?.Value
+                    ?? user?.Identity?.Name
+                    ?? user?.FindFirst(ClaimTypes.Name)?.Value;
 
                 if (!string.IsNullOrWhiteSpace(nombre))
                     usuarioLogueadoActual = nombre.Trim();
@@ -2813,6 +3214,10 @@
         if (idACargar > 0)
         {
             await RecargarLiquidacionDesdeServidor(idACargar);
+            if (DetalleIdDesdeUrl.HasValue && DetalleIdDesdeUrl.Value > 0)
+            {
+                await ExpandirDetallePorIdAsync(DetalleIdDesdeUrl.Value);
+            }
         }
         else
         {
@@ -2821,7 +3226,7 @@
             var socioMatch = listaSocios.FirstOrDefault(s =>
                 !string.IsNullOrWhiteSpace(s.Profesional) &&
                 s.Profesional.Contains(usuarioLogueadoActual, StringComparison.OrdinalIgnoreCase));
-            socioId = socioMatch?.Id;
+            socioId = socioIdUsuarioActual ?? socioMatch?.Id;
             detallesCargados.Clear();
             historialPagos.Clear();
             hayCambiosSinGuardar = false;
@@ -2902,6 +3307,17 @@
     private void ToggleMenuFacturasPendientes()
     {
         mostrarMenuFacturasPendientes = !mostrarMenuFacturasPendientes;
+    }
+
+    private async Task CambiarMesPeriodo(int deltaMeses)
+    {
+        if (EsEdicionLiquidacion) return;
+
+        var inicioMesBase = new DateTime(fechaDesde.Year, fechaDesde.Month, 1).AddMonths(deltaMeses);
+        fechaDesde = inicioMesBase;
+        fechaHasta = new DateTime(inicioMesBase.Year, inicioMesBase.Month, DateTime.DaysInMonth(inicioMesBase.Year, inicioMesBase.Month));
+
+        await AlCambiarProfesionalOFechas();
     }
 
     private async Task AlCambiarProfesionalOFechas()
@@ -3453,7 +3869,21 @@
         MarcarCambios();
     }
 
-    private void EditarDetalle(int index)
+    private async Task ExpandirDetallePorIdAsync(int detalleId)
+    {
+        detalleUrlAplicado = detalleId;
+        var idx = detallesCargados.FindIndex(d => d.Id == detalleId);
+        if (idx < 0) return;
+
+        if (!detallesExpandidos.Contains(idx))
+        {
+            await ToggleExpandirDetalle(idx);
+        }
+
+        scrollPendienteElementoId = $"detalle-fila-{detalleId}";
+    }
+
+    private void EditarDetalle(int index, bool hacerScroll = true)
     {
         if (index < 0 || index >= detallesCargados.Count) return;
         indiceDetalleEnEdicion = index;
@@ -3496,11 +3926,17 @@
         origMontoMedioMod = d.MontoMedioModuloOriginal;
         origCantidadMedioMod = d.CantidadMedioModuloOriginal;
         origPorcentaje = d.PorcentajeOriginal;
+
+        if (hacerScroll)
+        {
+            scrollPendienteElementoId = "seccion-detalle-liquidacion";
+        }
     }
 
     private void CancelarEdicionDetalle()
     {
         LimpiarFormularioDetalle();
+        seccionDetalleAbierta = false;
     }
 
     private void LimpiarFormularioDetalle()
@@ -3869,7 +4305,7 @@
                 mostrarModalRegistrarCobro = false;
                 await RecargarLiquidacionDesdeServidor(Id.Value);
                 if (indiceDetalleEnEdicion.HasValue)
-                    EditarDetalle(indiceDetalleEnEdicion.Value);
+                    EditarDetalle(indiceDetalleEnEdicion.Value, hacerScroll: false);
                 MostrarAlerta("Cobro registrado exitosamente.", "success");
             }
             else
@@ -3893,12 +4329,22 @@
     {
         pagoAAnular = p;
         motivoAnulacionTexto = "";
+        claveAnulacionCobro = "";
+        errorClaveAnulacionCobro = null;
         mostrarModalAnularCobro = true;
     }
 
     private async Task ConfirmarAnulacionCobro()
     {
         if (pagoAAnular == null || !Id.HasValue) return;
+        errorClaveAnulacionCobro = null;
+
+        if (!string.Equals(claveAnulacionCobro.Trim(), ClaveAutorizacionCobros, StringComparison.Ordinal))
+        {
+            errorClaveAnulacionCobro = "La contraseña de autorización es incorrecta.";
+            return;
+        }
+
         procesandoCobro = true;
         try
         {
@@ -3906,21 +4352,23 @@
             {
                 PagoId = pagoAAnular.Id,
                 AnuladoPor = usuarioLogueadoActual,
-                Motivo = motivoAnulacionTexto.Trim()
+                Motivo = motivoAnulacionTexto.Trim(),
+                ClaveAutorizacion = claveAnulacionCobro.Trim()
             };
 
             var res = await Http.Post<AnularPagoLiquidacionDTO, object>("api/liquidacion/anular-cobro", dto);
             if (!res.Error)
             {
                 mostrarModalAnularCobro = false;
+                claveAnulacionCobro = "";
                 await RecargarLiquidacionDesdeServidor(Id.Value);
                 if (indiceDetalleEnEdicion.HasValue)
-                    EditarDetalle(indiceDetalleEnEdicion.Value);
+                    EditarDetalle(indiceDetalleEnEdicion.Value, hacerScroll: false);
                 MostrarAlerta("Cobro anulado y saldo revertido correctamente.", "success");
             }
             else
             {
-                MostrarAlerta("Error al anular cobro: " + res.ObtenerError(), "danger");
+                errorClaveAnulacionCobro = "Error al anular cobro: " + res.ObtenerError();
             }
         }
         finally
@@ -3934,6 +4382,8 @@
     {
         pagoAModificar = pago;
         motivoModificacionTexto = "";
+        claveModificacionCobro = "";
+        errorClaveModificacionCobro = null;
 
         itemsDetallesModificacion = detallesCargados.Where(d => d.Id > 0).Select(d =>
         {
@@ -4044,6 +4494,14 @@
     private async Task ConfirmarModificacionCobro()
     {
         if (pagoAModificar == null || !Id.HasValue) return;
+        errorClaveModificacionCobro = null;
+
+        if (!string.Equals(claveModificacionCobro.Trim(), ClaveAutorizacionCobros, StringComparison.Ordinal))
+        {
+            errorClaveModificacionCobro = "La contraseña de autorización es incorrecta.";
+            return;
+        }
+
         procesandoCobro = true;
         try
         {
@@ -4053,6 +4511,7 @@
                 LiquidacionId = Id.Value,
                 ModificadoPor = usuarioLogueadoActual,
                 Motivo = motivoModificacionTexto.Trim(),
+                ClaveAutorizacion = claveModificacionCobro.Trim(),
                 Metodos = metodosPagoModificacion,
                 Imputaciones = itemsDetallesModificacion.Where(x => x.Seleccionado && x.MontoACobrar > 0).Select(x => new CobroDetalleImputacionDTO
                 {
@@ -4066,19 +4525,457 @@
             if (!res.Error)
             {
                 mostrarModalModificarCobro = false;
+                claveModificacionCobro = "";
                 await RecargarLiquidacionDesdeServidor(Id.Value);
                 if (indiceDetalleEnEdicion.HasValue)
-                    EditarDetalle(indiceDetalleEnEdicion.Value);
+                    EditarDetalle(indiceDetalleEnEdicion.Value, hacerScroll: false);
                 MostrarAlerta("Cobro modificado correctamente. El registro previo se conservó en el historial.", "success");
             }
             else
             {
-                MostrarAlerta("Error al modificar cobro: " + res.ObtenerError(), "danger");
+                errorClaveModificacionCobro = "Error al modificar cobro: " + res.ObtenerError();
             }
         }
         finally
         {
             procesandoCobro = false;
+        }
+    }
+
+    // ======== VISTA PREVIA DE TURNO EN MODAL ========
+    private static DateTime HoraActualAgendaPreview() =>
+        TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, "America/Argentina/Cordoba");
+
+    private static bool PuedeRegistrarAsistenciaPreview(TurnoListadoDTO turno) =>
+        turno.PacientesDetalle.Count > 0
+        && turno.EstadoTurno != EnumEstadoTurno.cancelado
+        && turno.FechaInicio <= HoraActualAgendaPreview();
+
+    private static string ObtenerCodigoConsultorioPreview(string? nombreConsultorio)
+    {
+        if (string.IsNullOrWhiteSpace(nombreConsultorio))
+            return "SC";
+
+        var numero = new string(nombreConsultorio.Where(char.IsDigit).ToArray());
+        return string.IsNullOrWhiteSpace(numero) ? nombreConsultorio : $"C{numero}";
+    }
+
+    private static string FormatearFechaDetallePreview(DateTime fecha)
+    {
+        var texto = fecha.ToString("dddd, d 'de' MMMM 'de' yyyy", new CultureInfo("es-AR"));
+        return string.IsNullOrEmpty(texto) ? string.Empty : char.ToUpper(texto[0]) + texto[1..];
+    }
+
+    private static string ObtenerTextoEstadoPreview(TurnoListadoDTO turno) => turno.EstadoTurno switch
+    {
+        EnumEstadoTurno.disponible => "Disponible",
+        EnumEstadoTurno.reservado => "Reservado",
+        EnumEstadoTurno.atendido => "Atendido",
+        EnumEstadoTurno.cancelado => "Cancelado",
+        EnumEstadoTurno.ausente => "Ausente",
+        _ => "Sin estado"
+    };
+
+    private static string ObtenerClaseEstadoPreview(TurnoListadoDTO turno) => turno.EstadoTurno switch
+    {
+        EnumEstadoTurno.disponible => "estado-badge estado-disponible",
+        EnumEstadoTurno.reservado => "estado-badge estado-reservado",
+        EnumEstadoTurno.atendido => "estado-badge estado-atendido",
+        EnumEstadoTurno.cancelado => "estado-badge estado-cancelado",
+        EnumEstadoTurno.ausente => "estado-badge estado-ausente",
+        _ => "estado-badge"
+    };
+
+    private static string ObtenerTextoProfesionalesPreview(TurnoListadoDTO turno) =>
+        turno.NombresProfesionales.Count == 0 ? "Sin profesionales" : string.Join(", ", turno.NombresProfesionales);
+
+    private static string ObtenerTextoPrestacionesPreview(TurnoListadoDTO turno)
+    {
+        if (turno.NombresTipoPrestaciones.Count > 0)
+            return string.Join(", ", turno.NombresTipoPrestaciones);
+
+        return string.IsNullOrWhiteSpace(turno.NombreTipoPrestacion) ? "Sin prestación" : turno.NombreTipoPrestacion;
+    }
+
+    private static string ObtenerTextoPacientesPreview(TurnoListadoDTO turno)
+    {
+        if (turno.PacientesDetalle.Count > 0)
+            return string.Join(", ", turno.PacientesDetalle.Select(p => p.NombrePaciente));
+
+        return turno.NombresPacientes.Count == 0 ? "Sin pacientes" : string.Join(", ", turno.NombresPacientes);
+    }
+
+    private static string ObtenerTextoRecurrenciaPreview(TurnoListadoDTO turno)
+    {
+        if (turno.FrecuenciaRecurrencia == EnumFrecuenciaRecurrenciaTurno.semanal) return "Semanal";
+        if (turno.FrecuenciaRecurrencia == EnumFrecuenciaRecurrenciaTurno.cadaQuinceDias) return "Cada 15 días";
+        if (turno.FrecuenciaRecurrencia == EnumFrecuenciaRecurrenciaTurno.mensual) return "Mensual";
+        if (turno.FrecuenciaRecurrencia == EnumFrecuenciaRecurrenciaTurno.personalizado)
+        {
+            var intervalo = turno.IntervaloRecurrencia;
+            var unidad = turno.UnidadRecurrencia switch
+            {
+                EnumUnidadRecurrenciaTurno.dias => intervalo == 1 ? "día" : "días",
+                EnumUnidadRecurrenciaTurno.semanas => intervalo == 1 ? "semana" : "semanas",
+                EnumUnidadRecurrenciaTurno.meses => intervalo == 1 ? "mes" : "meses",
+                _ => "veces"
+            };
+            return $"Cada {intervalo} {unidad}";
+        }
+        return "Recurrente";
+    }
+
+    private async Task AbrirPreviewTurno(int turnoId, int? detalleIdOrigen)
+    {
+        if (turnoId <= 0 || cargandoPreviewTurno) return;
+        cargandoPreviewTurno = true;
+        try
+        {
+            var res = await Http.Get<TurnoListadoDTO>($"api/turno/listado/{turnoId}");
+            if (res.Error || res.Respuesta is null)
+            {
+                MostrarAlerta("No se pudo cargar la vista previa del turno solicitado.", "danger");
+                return;
+            }
+
+            turnoPreview = res.Respuesta;
+            detalleIdOrigenPreview = detalleIdOrigen;
+            estadoSeleccionadoPreview = turnoPreview.EstadoTurno;
+            soloPendientesPreview = false;
+            mensajeMasivoPreview = string.Empty;
+            errorMasivoPreview = false;
+            confirmarMasivaPreview = false;
+            pacientesMasivaPreview = Array.Empty<int>();
+            pacienteGuardandoPreview = null;
+            pacienteMensajePreview = null;
+            mensajeAsistenciaPreview = string.Empty;
+            errorAsistenciaPreview = false;
+            mensajeEstadoPreview = string.Empty;
+            errorEstadoPreview = false;
+            confirmarAusenciaPreview = false;
+            confirmarCancelacionPreview = false;
+            cancelarSiguientesPreview = false;
+            versionHistorialPreview++;
+            mostrarPreviewTurno = true;
+        }
+        finally
+        {
+            cargandoPreviewTurno = false;
+        }
+    }
+
+    private void CerrarPreviewTurno()
+    {
+        if (guardandoEstadoPreview || guardandoMasivaPreview || pacienteGuardandoPreview.HasValue)
+            return;
+
+        mostrarPreviewTurno = false;
+        turnoPreview = null;
+        detalleIdOrigenPreview = null;
+    }
+
+    private async Task IrALiquidacionDesdePreview(TurnoLiquidacionVinculoDTO vinculo)
+    {
+        mostrarPreviewTurno = false;
+        turnoPreview = null;
+
+        if (EsEdicionLiquidacion && Id.HasValue && vinculo.LiquidacionId == Id.Value)
+        {
+            if (vinculo.DetalleLiquidacionId > 0)
+            {
+                await ExpandirDetallePorIdAsync(vinculo.DetalleLiquidacionId);
+            }
+            return;
+        }
+
+        var url = $"/liquidaciones/editar/{vinculo.LiquidacionId}";
+        if (vinculo.DetalleLiquidacionId > 0)
+            url += $"?detalleId={vinculo.DetalleLiquidacionId}";
+
+        Navigation.NavigateTo(url);
+    }
+
+    private void EditarTurnoDesdePreview()
+    {
+        if (turnoPreview is null) return;
+        int turnoId = turnoPreview.Id;
+        var query = EsEdicionLiquidacion && Id.HasValue
+            ? $"?returnLiquidacionId={Id.Value}" + (detalleIdOrigenPreview.HasValue && detalleIdOrigenPreview.Value > 0 ? $"&returnDetalleId={detalleIdOrigenPreview.Value}" : "")
+            : "?returnCrearLiquidacion=true";
+
+        mostrarPreviewTurno = false;
+        Navigation.NavigateTo($"/turnos/editar/{turnoId}{query}");
+    }
+
+    private void DuplicarTurnoPreview()
+    {
+        if (turnoPreview is null) return;
+        int turnoId = turnoPreview.Id;
+        mostrarPreviewTurno = false;
+        Navigation.NavigateTo($"/turnos/crear?duplicarId={turnoId}");
+    }
+
+    private Task SeleccionarEstadoPreview(EnumEstadoTurno estado)
+    {
+        if (guardandoEstadoPreview || guardandoMasivaPreview || pacienteGuardandoPreview.HasValue)
+            return Task.CompletedTask;
+
+        estadoSeleccionadoPreview = estado;
+        mensajeEstadoPreview = string.Empty;
+        errorEstadoPreview = false;
+        return Task.CompletedTask;
+    }
+
+    private async Task SolicitarCambioEstadoPreview()
+    {
+        if (guardandoEstadoPreview || turnoPreview is null) return;
+
+        if (estadoSeleccionadoPreview == EnumEstadoTurno.cancelado)
+        {
+            cancelarSiguientesPreview = false;
+            confirmarCancelacionPreview = true;
+            return;
+        }
+
+        if (estadoSeleccionadoPreview == EnumEstadoTurno.ausente
+            && turnoPreview.PacientesDetalle.Any(p => p.Asistencia == EnumAsistenciaPaciente.asistio))
+        {
+            confirmarAusenciaPreview = true;
+            return;
+        }
+
+        await GuardarEstadoTurnoPreview();
+    }
+
+    private void CerrarConfirmacionAusenciaPreview()
+    {
+        if (guardandoEstadoPreview) return;
+        confirmarAusenciaPreview = false;
+        estadoSeleccionadoPreview = turnoPreview?.EstadoTurno ?? EnumEstadoTurno.reservado;
+    }
+
+    private async Task ConfirmarAusenciaPreview()
+    {
+        if (!confirmarAusenciaPreview || estadoSeleccionadoPreview != EnumEstadoTurno.ausente) return;
+        await GuardarEstadoTurnoPreview(confirmarSobrescritura: true);
+        confirmarAusenciaPreview = false;
+    }
+
+    private void CerrarConfirmacionCancelacionPreview()
+    {
+        if (guardandoEstadoPreview) return;
+        confirmarCancelacionPreview = false;
+        cancelarSiguientesPreview = false;
+        estadoSeleccionadoPreview = turnoPreview?.EstadoTurno ?? EnumEstadoTurno.reservado;
+    }
+
+    private async Task ConfirmarCancelacionPreview()
+    {
+        if (guardandoEstadoPreview || turnoPreview is null) return;
+        guardandoEstadoPreview = true;
+        mensajeEstadoPreview = string.Empty;
+        errorEstadoPreview = false;
+        try
+        {
+            var cancelarSiguientes = turnoPreview.SerieTurnoId.HasValue && cancelarSiguientesPreview;
+            var respuesta = await Http.Put<object, RespuestaDTO>(
+                $"api/turno/{turnoPreview.Id}/cancelar?cancelarSiguientes={cancelarSiguientes.ToString().ToLowerInvariant()}",
+                new { });
+
+            if (respuesta.Error)
+            {
+                errorEstadoPreview = true;
+                mensajeEstadoPreview = respuesta.ObtenerError();
+                confirmarCancelacionPreview = false;
+                estadoSeleccionadoPreview = turnoPreview.EstadoTurno;
+                return;
+            }
+
+            turnoPreview.EstadoTurno = EnumEstadoTurno.cancelado;
+            turnoPreview.CierreAutomaticoUtc = null;
+            estadoSeleccionadoPreview = EnumEstadoTurno.cancelado;
+            mensajeEstadoPreview = respuesta.Respuesta?.mensaje ?? "Cancelación realizada correctamente.";
+            confirmarCancelacionPreview = false;
+            cancelarSiguientesPreview = false;
+            SincronizarEstadoTurnoLocal(turnoPreview.Id, turnoPreview.EstadoTurno);
+        }
+        catch
+        {
+            errorEstadoPreview = true;
+            mensajeEstadoPreview = "No pudimos cancelar el turno. Intentá nuevamente.";
+            confirmarCancelacionPreview = false;
+            estadoSeleccionadoPreview = turnoPreview.EstadoTurno;
+        }
+        finally
+        {
+            guardandoEstadoPreview = false;
+        }
+    }
+
+    private async Task GuardarEstadoTurnoPreview(bool confirmarSobrescritura = false)
+    {
+        if (guardandoEstadoPreview || turnoPreview is null) return;
+        var nuevoEstado = estadoSeleccionadoPreview;
+        if (nuevoEstado == turnoPreview.EstadoTurno) return;
+
+        guardandoEstadoPreview = true;
+        mensajeEstadoPreview = string.Empty;
+        errorEstadoPreview = false;
+        try
+        {
+            var respuesta = await Http.Put<EnumEstadoTurno, RespuestaDTO>(
+                $"api/turno/{turnoPreview.Id}/estado?confirmarSobrescritura={confirmarSobrescritura.ToString().ToLowerInvariant()}",
+                nuevoEstado);
+
+            if (respuesta.Error)
+            {
+                errorEstadoPreview = true;
+                mensajeEstadoPreview = respuesta.ObtenerError();
+                return;
+            }
+
+            turnoPreview.EstadoTurno = nuevoEstado;
+            turnoPreview.CierreAutomaticoUtc = null;
+            var resTurno = await Http.Get<TurnoDTO>($"api/turno/{turnoPreview.Id}");
+            if (!resTurno.Error && resTurno.Respuesta is not null)
+                turnoPreview.PacientesDetalle = resTurno.Respuesta.PacientesDetalle;
+
+            mensajeEstadoPreview = "Estado actualizado correctamente.";
+            versionHistorialPreview++;
+            SincronizarEstadoTurnoLocal(turnoPreview.Id, turnoPreview.EstadoTurno);
+        }
+        catch
+        {
+            errorEstadoPreview = true;
+            mensajeEstadoPreview = "No pudimos confirmar el cambio de estado.";
+        }
+        finally
+        {
+            guardandoEstadoPreview = false;
+        }
+    }
+
+    private void SolicitarAsistenciaMasivaPreview()
+    {
+        if (guardandoEstadoPreview || guardandoMasivaPreview || pacienteGuardandoPreview.HasValue || turnoPreview is null)
+            return;
+
+        pacientesMasivaPreview = turnoPreview.PacientesDetalle
+            .Where(p => !p.Asistencia.HasValue)
+            .Select(p => p.PacienteId)
+            .ToArray();
+        confirmarMasivaPreview = pacientesMasivaPreview.Length > 0;
+    }
+
+    private async Task ConfirmarAsistenciaMasivaPreview()
+    {
+        if (turnoPreview is null || guardandoMasivaPreview) return;
+        guardandoMasivaPreview = true;
+        errorMasivoPreview = false;
+        mensajeMasivoPreview = string.Empty;
+        try
+        {
+            var respuesta = await Http.Put<int[], RespuestaDTO>(
+                $"api/turno/{turnoPreview.Id}/asistencias-pendientes", pacientesMasivaPreview);
+
+            if (respuesta.Error)
+            {
+                errorMasivoPreview = true;
+                mensajeMasivoPreview = respuesta.ObtenerError();
+                return;
+            }
+
+            var actualizado = await Http.Get<TurnoDTO>($"api/turno/{turnoPreview.Id}");
+            if (!actualizado.Error && actualizado.Respuesta is not null)
+            {
+                if (turnoPreview.EstadoTurno != actualizado.Respuesta.EstadoTurno)
+                    turnoPreview.CierreAutomaticoUtc = null;
+                turnoPreview.EstadoTurno = actualizado.Respuesta.EstadoTurno;
+                turnoPreview.PacientesDetalle = actualizado.Respuesta.PacientesDetalle;
+                estadoSeleccionadoPreview = turnoPreview.EstadoTurno;
+                SincronizarEstadoTurnoLocal(turnoPreview.Id, turnoPreview.EstadoTurno);
+            }
+
+            mensajeMasivoPreview = "Asistencias pendientes registradas correctamente.";
+            versionHistorialPreview++;
+        }
+        catch
+        {
+            errorMasivoPreview = true;
+            mensajeMasivoPreview = "No pudimos guardar las asistencias.";
+        }
+        finally
+        {
+            guardandoMasivaPreview = false;
+            confirmarMasivaPreview = false;
+        }
+    }
+
+    private async Task RegistrarAsistenciaDesdePreview((TurnoPacienteDetalleDTO Paciente, EnumAsistenciaPaciente? Asistencia) cambio)
+    {
+        var paciente = cambio.Paciente;
+        var asistencia = cambio.Asistencia;
+        if (turnoPreview is null || guardandoEstadoPreview || guardandoMasivaPreview || pacienteGuardandoPreview.HasValue
+            || !PuedeRegistrarAsistenciaPreview(turnoPreview) || paciente.AsistenciaProtegida || paciente.Asistencia == asistencia)
+        {
+            return;
+        }
+
+        int turnoId = turnoPreview.Id;
+        pacienteGuardandoPreview = paciente.PacienteId;
+        pacienteMensajePreview = paciente.PacienteId;
+        mensajeAsistenciaPreview = string.Empty;
+        errorAsistenciaPreview = false;
+
+        try
+        {
+            var respuesta = await Http.Put<TurnoPacienteAsistenciaDTO, RespuestaDTO>(
+                $"api/turno/{turnoId}/pacientes/{paciente.PacienteId}/asistencia",
+                new TurnoPacienteAsistenciaDTO { Asistencia = asistencia });
+
+            if (respuesta.Error)
+            {
+                errorAsistenciaPreview = true;
+                mensajeAsistenciaPreview = respuesta.ObtenerError();
+                return;
+            }
+
+            paciente.Asistencia = asistencia;
+            paciente.AsistenciaAutomatica = false;
+            versionHistorialPreview++;
+
+            var actualizado = await Http.Get<TurnoDTO>($"api/turno/{turnoId}");
+            if (!actualizado.Error && actualizado.Respuesta is not null)
+            {
+                if (turnoPreview.EstadoTurno != actualizado.Respuesta.EstadoTurno)
+                    turnoPreview.CierreAutomaticoUtc = null;
+                turnoPreview.EstadoTurno = actualizado.Respuesta.EstadoTurno;
+                turnoPreview.PacientesDetalle = actualizado.Respuesta.PacientesDetalle;
+                estadoSeleccionadoPreview = turnoPreview.EstadoTurno;
+                SincronizarEstadoTurnoLocal(turnoId, turnoPreview.EstadoTurno);
+            }
+            mensajeAsistenciaPreview = "Asistencia guardada.";
+        }
+        catch
+        {
+            errorAsistenciaPreview = true;
+            mensajeAsistenciaPreview = "No pudimos guardar la asistencia.";
+        }
+        finally
+        {
+            pacienteGuardandoPreview = null;
+        }
+    }
+
+    private void SincronizarEstadoTurnoLocal(int turnoId, EnumEstadoTurno nuevoEstado)
+    {
+        foreach (var t in turnosAsociadosDetalleActual.Where(x => x.TurnoId == turnoId))
+            t.EstadoTurno = nuevoEstado;
+
+        foreach (var det in detallesCargados)
+        {
+            foreach (var t in det.TurnosAsociados.Where(x => x.TurnoId == turnoId))
+                t.EstadoTurno = nuevoEstado;
         }
     }
 

@@ -13,13 +13,26 @@
 
 <div class="turno-editar-page" inert="@confirmarDescarte">
 
-    <button type="button"
-            class="btn-volver"
-            disabled="@OperacionEnCurso"
-            @onclick="Volver">
-        <i class="bi bi-arrow-left"></i>
-        <span>Volver a la agenda</span>
-    </button>
+    <div class="volver-navegacion-stack">
+        @if (VinoDesdeLiquidacion)
+        {
+            <button type="button"
+                    class="btn-volver btn-volver-liquidacion"
+                    disabled="@OperacionEnCurso"
+                    @onclick="VolverALiquidacion">
+                <i class="bi bi-arrow-left"></i>
+                <span>Volver a la liquidación</span>
+            </button>
+        }
+
+        <button type="button"
+                class="btn-volver"
+                disabled="@OperacionEnCurso"
+                @onclick="Volver">
+            <i class="bi bi-arrow-left"></i>
+            <span>Volver a la agenda</span>
+        </button>
+    </div>
 
     <header class="editar-header">
 
@@ -30,9 +43,28 @@
 
         @if (!cargando && string.IsNullOrWhiteSpace(errorCarga))
         {
-            <span class="turno-identificador">
-                Turno #@id
-            </span>
+            <div class="editar-header-identificadores">
+                @if (modelo.LiquidacionesVinculadas.Count > 0)
+                {
+                    <div class="turno-liquidaciones-vinculos">
+                        @foreach (var liq in modelo.LiquidacionesVinculadas)
+                        {
+                            <button type="button"
+                                    class="btn-liquidacion-vinculo"
+                                    title="Ir a la liquidación y desplegar el detalle correspondiente"
+                                    disabled="@OperacionEnCurso"
+                                    @onclick="() => SolicitarIrALiquidacion(liq)">
+                                <i class="bi bi-receipt"></i>
+                                <span>#@liq.NumeroLiquidacion</span>
+                            </button>
+                        }
+                    </div>
+                }
+
+                <span class="turno-identificador">
+                    Turno #@id
+                </span>
+            </div>
         }
 
     </header>
@@ -1175,6 +1207,19 @@
 
     [SupplyParameterFromQuery(Name = "estados")]
     public string? EstadosDesdeUrl { get; set; }
+
+    [SupplyParameterFromQuery(Name = "returnLiquidacionId")]
+    public int? ReturnLiquidacionId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "returnDetalleId")]
+    public int? ReturnDetalleId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "returnCrearLiquidacion")]
+    public bool ReturnCrearLiquidacion { get; set; }
+
+    private bool VinoDesdeLiquidacion => (ReturnLiquidacionId.HasValue && ReturnLiquidacionId.Value > 0) || ReturnCrearLiquidacion;
+
+    private string? urlDestinoDescarte;
 
     private TurnoDTO modelo = new();
 
@@ -2791,6 +2836,12 @@
 
             await Task.Delay(500);
 
+            if (VinoDesdeLiquidacion)
+            {
+                Nav.NavigateTo(ObtenerUrlLiquidacionOrigen());
+                return;
+            }
+
             var estadoResultado = modelo.ModificarTodaLaSerie
                 ? "serie-actualizada"
                 : "actualizado";
@@ -2849,10 +2900,62 @@
         modelo.EstadoTurno
     });
 
+    private static string ObtenerUrlLiquidacion(int liquidacionId, int detalleId)
+    {
+        var url = $"/liquidaciones/editar/{liquidacionId}";
+        if (detalleId > 0)
+            url += $"?detalleId={detalleId}";
+        return url;
+    }
+
+    private string ObtenerUrlLiquidacionOrigen()
+    {
+        if (ReturnLiquidacionId.HasValue && ReturnLiquidacionId.Value > 0)
+            return ObtenerUrlLiquidacion(ReturnLiquidacionId.Value, ReturnDetalleId ?? 0);
+
+        return "/liquidaciones/crear";
+    }
+
+    private void VolverALiquidacion()
+    {
+        if (OperacionEnCurso || confirmarDescarte)
+            return;
+
+        urlDestinoDescarte = ObtenerUrlLiquidacionOrigen();
+
+        if (estadoInicial is not null && (estadoInicial != CapturarEstado() || asistenciasPendientes.Count > 0))
+        {
+            CerrarSelectores();
+            confirmarDescarte = true;
+            return;
+        }
+
+        SalirDelFormulario();
+    }
+
+    private void SolicitarIrALiquidacion(TurnoLiquidacionVinculoDTO vinculo)
+    {
+        if (OperacionEnCurso || confirmarDescarte)
+            return;
+
+        urlDestinoDescarte = ObtenerUrlLiquidacion(vinculo.LiquidacionId, vinculo.DetalleLiquidacionId);
+
+        if (estadoInicial is not null && (estadoInicial != CapturarEstado() || asistenciasPendientes.Count > 0))
+        {
+            CerrarSelectores();
+            confirmarDescarte = true;
+            return;
+        }
+
+        SalirDelFormulario();
+    }
+
     private void Volver()
     {
         if (OperacionEnCurso || confirmarDescarte)
             return;
+
+        urlDestinoDescarte = null;
 
         if (estadoInicial is not null && (estadoInicial != CapturarEstado() || asistenciasPendientes.Count > 0))
         {
@@ -2868,6 +2971,14 @@
     {
         if (OperacionEnCurso)
         {
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(urlDestinoDescarte))
+        {
+            var destino = urlDestinoDescarte;
+            urlDestinoDescarte = null;
+            Nav.NavigateTo(destino);
             return;
         }
 

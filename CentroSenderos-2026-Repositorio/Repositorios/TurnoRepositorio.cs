@@ -27,7 +27,7 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
 
         public async Task<TurnoDTO?> SelectPorId(int id)
         {
-            return await context.Turnos
+            var turno = await context.Turnos
                 .Include(t => t.SerieTurno)
                 .Include(t => t.TurnoProfesionales)
                     .ThenInclude(tp => tp.Profesionales)
@@ -145,7 +145,7 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                             relacion.Pacientes != null &&
                             relacion.Pacientes.TipoDiagnosticos != null
                                 ? relacion.Pacientes.TipoDiagnosticos.Tipo
-                                : null, 
+                                : null,
                             AsistenciaProtegida = context.DetalleLiquidacionTurnos.Any(dt =>
                                 dt.TurnoId == t.Id &&
                                 dt.EstadoRegistro == EnumEstadoRegistro.activo &&
@@ -180,13 +180,22 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                         .ToList()
                 })
                 .FirstOrDefaultAsync();
+
+            if (turno is not null)
+            {
+                var vinculos = await ObtenerLiquidacionesVinculadasPorTurnosAsync(new[] { id });
+                if (vinculos.TryGetValue(id, out var liqs))
+                    turno.LiquidacionesVinculadas = liqs;
+            }
+
+            return turno;
         }
 
         public Task<List<TurnoListadoDTO>> SelectListaTurnos() => SelectListaTurnos(null);
 
         public async Task<List<TurnoListadoDTO>> SelectListaTurnos(int[]? idsPermitidos)
         {
-            return await context.Turnos
+            var lista = await context.Turnos
                 .Include(t => t.TipoTurnos)
                 .Include(t => t.TipoConsultorios)
                 .Include(t => t.SerieTurno)
@@ -382,6 +391,130 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                         .ToList()
                 })
                 .ToListAsync();
+
+            if (lista.Count > 0)
+            {
+                var ids = lista.Select(t => t.Id).ToArray();
+                var vinculos = await ObtenerLiquidacionesVinculadasPorTurnosAsync(ids);
+                foreach (var item in lista)
+                {
+                    if (vinculos.TryGetValue(item.Id, out var liqs))
+                        item.LiquidacionesVinculadas = liqs;
+                }
+            }
+
+            return lista;
+        }
+
+        private async Task<Dictionary<int, List<TurnoLiquidacionVinculoDTO>>> ObtenerLiquidacionesVinculadasPorTurnosAsync(int[] turnoIds)
+        {
+            var resultado = new Dictionary<int, List<TurnoLiquidacionVinculoDTO>>();
+            if (turnoIds == null || turnoIds.Length == 0)
+                return resultado;
+
+            var porTablaIntermedia = await context.DetalleLiquidacionTurnos
+                .AsNoTracking()
+                .Where(dt =>
+                    turnoIds.Contains(dt.TurnoId) &&
+                    dt.EstadoRegistro == EnumEstadoRegistro.activo &&
+                    dt.DetalleLiquidacion != null &&
+                    dt.DetalleLiquidacion.EstadoRegistro == EnumEstadoRegistro.activo &&
+                    dt.DetalleLiquidacion.Liquidaciones != null &&
+                    dt.DetalleLiquidacion.Liquidaciones.EstadoRegistro == EnumEstadoRegistro.activo)
+                .Select(dt => new
+                {
+                    dt.TurnoId,
+                    LiquidacionId = dt.DetalleLiquidacion!.LiquidacionId,
+                    DetalleLiquidacionId = dt.DetalleLiquidacionId,
+                    NumeroLiquidacion = dt.DetalleLiquidacion.Liquidaciones!.NumeroLiquidacion,
+                    dt.PacienteId
+                })
+                .ToListAsync();
+
+            foreach (var v in porTablaIntermedia)
+            {
+                if (!resultado.TryGetValue(v.TurnoId, out var lista))
+                {
+                    lista = new List<TurnoLiquidacionVinculoDTO>();
+                    resultado[v.TurnoId] = lista;
+                }
+
+                if (!lista.Any(x => x.LiquidacionId == v.LiquidacionId && x.DetalleLiquidacionId == v.DetalleLiquidacionId))
+                {
+                    lista.Add(new TurnoLiquidacionVinculoDTO
+                    {
+                        LiquidacionId = v.LiquidacionId,
+                        DetalleLiquidacionId = v.DetalleLiquidacionId,
+                        NumeroLiquidacion = v.NumeroLiquidacion ?? string.Empty,
+                        PacienteId = v.PacienteId
+                    });
+                }
+            }
+
+            var porLegado = await context.Turnos
+                .AsNoTracking()
+                .Where(t => turnoIds.Contains(t.Id) && (t.DetalleLiquidacionId != null || t.LiquidacionId != null))
+                .Select(t => new
+                {
+                    t.Id,
+                    DetalleId = t.DetalleLiquidacion != null && t.DetalleLiquidacion.EstadoRegistro == EnumEstadoRegistro.activo
+                        ? (int?)t.DetalleLiquidacion.Id
+                        : null,
+                    DetalleLiqId = t.DetalleLiquidacion != null && t.DetalleLiquidacion.EstadoRegistro == EnumEstadoRegistro.activo &&
+                                   t.DetalleLiquidacion.Liquidaciones != null && t.DetalleLiquidacion.Liquidaciones.EstadoRegistro == EnumEstadoRegistro.activo
+                        ? (int?)t.DetalleLiquidacion.Liquidaciones.Id
+                        : null,
+                    DetalleNumLiq = t.DetalleLiquidacion != null && t.DetalleLiquidacion.EstadoRegistro == EnumEstadoRegistro.activo &&
+                                    t.DetalleLiquidacion.Liquidaciones != null && t.DetalleLiquidacion.Liquidaciones.EstadoRegistro == EnumEstadoRegistro.activo
+                        ? t.DetalleLiquidacion.Liquidaciones.NumeroLiquidacion
+                        : null,
+                    DetallePacId = t.DetalleLiquidacion != null ? t.DetalleLiquidacion.PacienteId : null,
+                    LiqId = t.Liquidacion != null && t.Liquidacion.EstadoRegistro == EnumEstadoRegistro.activo
+                        ? (int?)t.Liquidacion.Id
+                        : null,
+                    LiqNum = t.Liquidacion != null && t.Liquidacion.EstadoRegistro == EnumEstadoRegistro.activo
+                        ? t.Liquidacion.NumeroLiquidacion
+                        : null
+                })
+                .ToListAsync();
+
+            foreach (var item in porLegado)
+            {
+                int? liqId = item.DetalleLiqId ?? item.LiqId;
+                string? numLiq = !string.IsNullOrWhiteSpace(item.DetalleNumLiq) ? item.DetalleNumLiq : item.LiqNum;
+                int detId = item.DetalleId ?? 0;
+
+                if (!liqId.HasValue || string.IsNullOrWhiteSpace(numLiq))
+                    continue;
+
+                if (!resultado.TryGetValue(item.Id, out var lista))
+                {
+                    lista = new List<TurnoLiquidacionVinculoDTO>();
+                    resultado[item.Id] = lista;
+                }
+
+                if (!lista.Any(x => x.LiquidacionId == liqId.Value && (x.DetalleLiquidacionId == detId || detId == 0)))
+                {
+                    lista.Add(new TurnoLiquidacionVinculoDTO
+                    {
+                        LiquidacionId = liqId.Value,
+                        DetalleLiquidacionId = detId,
+                        NumeroLiquidacion = numLiq,
+                        PacienteId = item.DetallePacId
+                    });
+                }
+            }
+
+            foreach (var entry in resultado)
+            {
+                entry.Value.Sort((a, b) =>
+                {
+                    int cmp = a.LiquidacionId.CompareTo(b.LiquidacionId);
+                    return cmp != 0 ? cmp : a.DetalleLiquidacionId.CompareTo(b.DetalleLiquidacionId);
+                });
+            }
+
+            return resultado;
         }
 
         public async Task<int> InsertarTurno(TurnoDTO dto)
@@ -936,7 +1069,9 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
                     t.FechaInicio < cierreAgenda && t.FechaFin > apertura)
                 .Select(t => new
                 {
-                    t.TipoConsultorioId, t.FechaInicio, t.FechaFin,
+                    t.TipoConsultorioId,
+                    t.FechaInicio,
+                    t.FechaFin,
                     BloqueaParticipantes = t.TurnoProfesionales.Any(p => profesionalIds.Contains(p.ProfesionalId)) ||
                         t.TurnoPacientes.Any(p => pacienteIds.Contains(p.PacienteId))
                 })
@@ -1853,7 +1988,7 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
             context.RemoveRange(prestacionesExistentes);
         }
 
-        private async Task<bool> ActualizarTodaLaSerie(Turno turnoSeleccionado,TurnoDTO dto,List<int> profesionalIds,List<int> pacienteIds,List<TurnoProfesionalPrestacionDTO> profesionalPrestaciones,HashSet<(int ProfesionalId, int TipoPrestacionId)> seleccionesHistoricas,int tipoTurnoId,int duracionMinutos)
+        private async Task<bool> ActualizarTodaLaSerie(Turno turnoSeleccionado, TurnoDTO dto, List<int> profesionalIds, List<int> pacienteIds, List<TurnoProfesionalPrestacionDTO> profesionalPrestaciones, HashSet<(int ProfesionalId, int TipoPrestacionId)> seleccionesHistoricas, int tipoTurnoId, int duracionMinutos)
         {
             if (!turnoSeleccionado.SerieTurnoId.HasValue)
             {
@@ -1884,7 +2019,7 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
             var fechaInicioAlcance = DateTime.SpecifyKind(
                 fechaTurnoSeleccionado,
                 DateTimeKind.Utc
-            );         
+            );
 
             await using var transaccion = context.Database.CurrentTransaction is null
                 ? await context.Database.BeginTransactionAsync()
@@ -2438,7 +2573,7 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
         }
 
 
-        public async Task<int> CancelarTurnos(int turnoId,bool cancelarSiguientes)
+        public async Task<int> CancelarTurnos(int turnoId, bool cancelarSiguientes)
         {
             await using var transaccion =
                 await context.Database.BeginTransactionAsync();
@@ -2654,7 +2789,7 @@ namespace CentroSenderos_2026_Repositorio.Repositorios
             return true;
         }
 
-        public async Task<bool> CambiarAsistenciaPaciente(int turnoId,int pacienteId,EnumAsistenciaPaciente? asistencia)
+        public async Task<bool> CambiarAsistenciaPaciente(int turnoId, int pacienteId, EnumAsistenciaPaciente? asistencia)
         {
             if (asistencia.HasValue &&
                 asistencia.Value != EnumAsistenciaPaciente.asistio &&
