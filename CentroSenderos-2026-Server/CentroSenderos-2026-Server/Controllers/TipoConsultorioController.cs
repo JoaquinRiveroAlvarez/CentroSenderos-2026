@@ -29,8 +29,6 @@ namespace CentroSenderos_2026_Server.Controllers
         public async Task<IActionResult> GetListaTipoConsultorio()
         {
             var lista = await repositorio.SelectListaTipoConsultorio();
-            if (lista == null || !lista.Any())
-                return NotFound("No hay consultorios registrados.");
             return Ok(lista);
         }
 
@@ -81,6 +79,17 @@ namespace CentroSenderos_2026_Server.Controllers
             {
                 return StatusCode(500, new { mensaje = "Error interno del servidor", detalle = ex.Message });
             }
+        }
+
+        [HttpDelete("{id:int}")]
+        [Authorize(Policy = "EsAdmin")]
+        public async Task<IActionResult> Delete(int id)
+        {
+            var eliminado = await repositorio.DeleteTipoConsultorio(id);
+            if (!eliminado)
+                return NotFound($"No existe el consultorio con el id: {id}.");
+
+            return NoContent();
         }
     }
 }
